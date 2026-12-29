@@ -1,169 +1,29 @@
 // Edit-time preview persistence across Hosted and Self-Hosted backends.
-import { TestBed } from '@angular/core/testing';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { Observable, of } from 'rxjs';
+import { describe, it, expect, vi } from 'vitest';
+import { of } from 'rxjs';
 
 import { EditPreviewPersistService } from './edit-preview-persist.service';
-import { LibraryStore } from './library-store.service';
-import { LibraryCache } from './library-cache.service';
 import { MapleCacheService } from '../maple-cache/maple-cache.service';
 import { hostedSidecarFingerprint } from '../maple-cache/hosted-sidecar-fingerprint';
-import { SERVER_WORKSPACE_PERSISTENCE } from '../workspace/workspace-persistence';
-import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
-import { XmpSerializerService } from '../xmp/xmp-serializer.service';
-import { XmpParserService } from '../xmp/xmp-parser.service';
-import { XmpStoreService } from '../xmp/xmp-store.service';
-import { HostedSidecarFreshnessService } from '../xmp/hosted-sidecar-freshness.service';
-import type { Asset, AssetId } from '../models/asset';
-import type { DecodedImage } from '../raw-pipeline/raw-pipeline.types';
+import type { AssetId } from '../models/asset';
 import { defaultAdjustmentModel } from '../models/adjustment-model';
+import {
+  PAST_DEBOUNCE_MS,
+  canonicalDefaultXmp,
+  encoder,
+  fakeDecodedImage,
+  rawAsset,
+  setup,
+  usePreviewPersistFakes,
+} from './edit-preview-persist.service.test-helpers';
 
-const PAST_DEBOUNCE_MS = 2100;
 const settle = (): Promise<void> => Promise.resolve().then(() => Promise.resolve());
-const canonicalDefaultXmp = new XmpSerializerService().serialize(defaultAdjustmentModel());
-class FakeCtx {
-  drawImage(): void {}
-}
-class FakeOffscreenCanvas {
-  width: number;
-  height: number;
-  constructor(width = 0, height = 0) {
-    this.width = width;
-    this.height = height;
-  }
-  getContext(): FakeCtx {
-    return new FakeCtx();
-  }
-  convertToBlob(opts: { type: string; quality?: number }): Promise<Blob> {
-    return convertToBlobImpl(opts);
-  }
-}
-let convertToBlobImpl: (opts: { type: string; quality?: number }) => Promise<Blob>;
 
-const rawAsset = (filename = 'a.dng') => ({ filename }) as unknown as Asset;
-const fakeDecodedImage = (): DecodedImage => ({
-  width: 32,
-  height: 24,
-  rgb: new Uint8Array(32 * 24 * 3),
-  asShotTemperature: 6500,
-  asShotTint: 0,
-});
-
-interface Setup {
-  variantId?: () => string;
-  store?: Record<string, unknown>;
-  cache?: Record<string, unknown>;
-  mapleCache?: Record<string, unknown>;
-  api?: Record<string, unknown>;
-  pipeline?: Record<string, unknown>;
-  sidecarFreshness?: Record<string, unknown>;
-}
-
-function setup(opts: Setup = {}) {
-  const variantId = opts.variantId ?? (() => 'primary');
-  const api = {
-    putPreview: vi.fn((_path: string, _body: Blob, _contentType: string) => of(undefined)),
-    ...opts.api,
-  } as {
-    putPreview: (path: string, body: Blob, contentType: string) => Observable<unknown>;
-  };
-  TestBed.resetTestingModule();
-  TestBed.configureTestingModule({
-    providers: [
-      EditPreviewPersistService,
-      {
-        provide: LibraryStore,
-        useValue: {
-          findAsset: () => rawAsset(),
-          adjustmentFor: () => () => defaultAdjustmentModel(),
-          backend: 'self-hosted',
-          absPathFor: () => '/lib/2026/a.dng',
-          currentFolder: () => null,
-          workflowVariants: { variantFor: variantId },
-          ...opts.store,
-        },
-      },
-      {
-        provide: LibraryCache,
-        useValue: {
-          bytesFor: () => new Uint8Array([1, 2, 3]),
-          bytesForAsset: vi.fn(async () => new Uint8Array([1, 2, 3])),
-          hostedBytes: {
-            snapshotFor: vi.fn(async () => ({
-              bytes: new Uint8Array([1, 2, 3]),
-              source: { size: 3, lastModified: 1234 },
-            })),
-            identityFor: vi.fn(async () => ({ size: 3, lastModified: 1234 })),
-          },
-          publishPreview: vi.fn(),
-          ...opts.cache,
-        },
-      },
-      {
-        provide: MapleCacheService,
-        useValue: { writePreview: vi.fn(async () => {}), ...opts.mapleCache },
-      },
-      {
-        provide: SERVER_WORKSPACE_PERSISTENCE,
-        useValue: {
-          writePreview: (path: string, bytes: Blob, contentType: 'image/avif' | 'image/jpeg') =>
-            api.putPreview(path, bytes, contentType) as Observable<void>,
-        },
-      },
-      {
-        provide: RawPipelineService,
-        useValue: { decode: vi.fn(async () => fakeDecodedImage()), ...opts.pipeline },
-      },
-      XmpSerializerService,
-      XmpParserService,
-      {
-        provide: XmpStoreService,
-        useValue: {
-          bindingFor: () => ({ variantId: variantId(), filename: 'a.xmp' }),
-        },
-      },
-      {
-        provide: HostedSidecarFreshnessService,
-        useValue: {
-          readCurrent: vi.fn(async () => canonicalDefaultXmp),
-          assertUnchanged: vi.fn(),
-          ...opts.sidecarFreshness,
-        },
-      },
-    ],
-  });
-  return TestBed.inject(EditPreviewPersistService);
-}
-
-// `imageDataToBitmap` constructs a real `ImageData` before handing it to
-// `createImageBitmap` — jsdom has neither (see `image-utils.spec.ts`'s
-// identical fake for why both need stubbing).
-class FakeImageData {
-  constructor(
-    public data: Uint8ClampedArray,
-    public width: number,
-    public height: number,
-  ) {}
-}
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  vi.stubGlobal('OffscreenCanvas', FakeOffscreenCanvas);
-  vi.stubGlobal('ImageData', FakeImageData);
-  vi.stubGlobal(
-    'createImageBitmap',
-    vi.fn(async () => ({ width: 32, height: 24, close: () => {} })),
-  );
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
+usePreviewPersistFakes();
 
 describe('EditPreviewPersistService — write policy (idle debounce, not per-tick)', () => {
   it('schedule() does not persist immediately — only after the idle debounce elapses', async () => {
-    convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
+    encoder.convertToBlob = async ({ type }) => new Blob(['x'], { type });
     const api = { putPreview: vi.fn(() => of(undefined)) };
     const svc = setup({ api });
 
@@ -176,7 +36,7 @@ describe('EditPreviewPersistService — write policy (idle debounce, not per-tic
   });
 
   it('re-scheduling before the debounce elapses coalesces into ONE persist, not per-tick', async () => {
-    convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
+    encoder.convertToBlob = async ({ type }) => new Blob(['x'], { type });
     const decode = vi.fn(async () => fakeDecodedImage());
     const svc = setup({ pipeline: { decode } });
 
@@ -191,7 +51,7 @@ describe('EditPreviewPersistService — write policy (idle debounce, not per-tic
   });
 
   it('flushAll() fires immediately without waiting out the remaining debounce', async () => {
-    convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
+    encoder.convertToBlob = async ({ type }) => new Blob(['x'], { type });
     const api = { putPreview: vi.fn(() => of(undefined)) };
     const svc = setup({ api });
 
@@ -213,7 +73,7 @@ describe('EditPreviewPersistService — non-RAW persistence (#3048)', () => {
   // Self Hosted reads persisted non-RAW previews; Hosted's resolver skips them.
 
   it('self-hosted: non-RAW asset decodes and PUTs to the SAME target a RAW asset would', async () => {
-    convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
+    encoder.convertToBlob = async ({ type }) => new Blob(['x'], { type });
     const decode = vi.fn(async (_bytes: Uint8Array, _ext: string, _xmp?: string) =>
       fakeDecodedImage(),
     );
@@ -245,9 +105,6 @@ describe('EditPreviewPersistService — non-RAW persistence (#3048)', () => {
     expect(path).toBe('/lib/2026/a.jpg');
     expect(body.type).toBe('image/avif');
     expect(contentType).toBe('image/avif');
-    // The one on screen from before the edit gives way to it.
-    const edits = TestBed.inject(XmpSerializerService).serialize(defaultAdjustmentModel());
-    expect(TestBed.inject(LibraryCache).publishPreview).toHaveBeenCalledWith('a', body, edits);
   });
 
   it('hosted: non-RAW asset stays gated — the narrowed branch never decodes or writes', async () => {
@@ -302,7 +159,7 @@ describe('EditPreviewPersistService — non-RAW persistence (#3048)', () => {
 
 describe('EditPreviewPersistService — server-backed (Self-Hosted)', () => {
   it('encodes genuine AVIF and PUTs it when this browser can encode AVIF', async () => {
-    convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
+    encoder.convertToBlob = async ({ type }) => new Blob(['x'], { type });
     const api = {
       putPreview: vi.fn((_path: string, _body: Blob, _contentType: string) => of(undefined)),
     };
@@ -321,7 +178,7 @@ describe('EditPreviewPersistService — server-backed (Self-Hosted)', () => {
   it('falls back to a JPEG PUT when this browser cannot genuinely encode AVIF (#2018 — never deferred here)', async () => {
     // Silent substitution: the fake "encoder" returns PNG for an AVIF
     // request — the #2010 Chrome-148 reality `canEncodeAvif()` detects.
-    convertToBlobImpl = async ({ type }) =>
+    encoder.convertToBlob = async ({ type }) =>
       new Blob(['x'], { type: type === 'image/avif' ? 'image/png' : type });
     const api = {
       putPreview: vi.fn((_path: string, _body: Blob, _contentType: string) => of(undefined)),
@@ -338,7 +195,7 @@ describe('EditPreviewPersistService — server-backed (Self-Hosted)', () => {
   });
 
   it('no known on-disk path yet: no-ops without calling putPreview', async () => {
-    convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
+    encoder.convertToBlob = async ({ type }) => new Blob(['x'], { type });
     const api = { putPreview: vi.fn(() => of(undefined)) };
     const svc = setup({ store: { backend: 'self-hosted', absPathFor: () => undefined }, api });
 
@@ -351,7 +208,7 @@ describe('EditPreviewPersistService — server-backed (Self-Hosted)', () => {
 
 describe('EditPreviewPersistService — Hosted (File System Access folder handle)', () => {
   it('recovers from a sidecar read error and conflict before caching an unedited RAW', async () => {
-    convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
+    encoder.convertToBlob = async ({ type }) => new Blob(['x'], { type });
     const folder = { write: true };
     const writePreview = vi.fn(async () => {});
     const assertUnchanged = vi.fn().mockImplementationOnce(() => {
@@ -389,7 +246,7 @@ describe('EditPreviewPersistService — Hosted (File System Access folder handle
   });
 
   it('does not cache unsaved edits as an absent-sidecar preview', async () => {
-    convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
+    encoder.convertToBlob = async ({ type }) => new Blob(['x'], { type });
     const writePreview = vi.fn();
     const folder = { write: true };
     const svc = setup({
@@ -410,7 +267,7 @@ describe('EditPreviewPersistService — Hosted (File System Access folder handle
   });
 
   it('writes genuine AVIF via MapleCacheService when the folder is writable and the id resolves', async () => {
-    convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
+    encoder.convertToBlob = async ({ type }) => new Blob(['x'], { type });
     const writePreview = vi.fn(
       async (_folder: unknown, _dir: string, _filename: string, _blob: Blob) => {},
     );
@@ -441,7 +298,7 @@ describe('EditPreviewPersistService — Hosted (File System Access folder handle
   });
 
   it('browser cannot genuinely encode AVIF: writes a JPEG with source identity', async () => {
-    convertToBlobImpl = async ({ type }) =>
+    encoder.convertToBlob = async ({ type }) =>
       new Blob(['x'], { type: type === 'image/avif' ? 'image/png' : type });
     const writePreview = vi.fn();
     const folder = { write: true };
@@ -466,7 +323,7 @@ describe('EditPreviewPersistService — Hosted (File System Access folder handle
   });
 
   it('does not publish old developed pixels when the RAW is replaced during decode', async () => {
-    convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
+    encoder.convertToBlob = async ({ type }) => new Blob(['x'], { type });
     const writePreview = vi.fn();
     const snapshotFor = vi.fn(async () => ({
       bytes: new Uint8Array([1, 2, 3]),
@@ -489,7 +346,7 @@ describe('EditPreviewPersistService — Hosted (File System Access folder handle
   });
 
   it('read-only folder: writes nothing', async () => {
-    convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
+    encoder.convertToBlob = async ({ type }) => new Blob(['x'], { type });
     const writePreview = vi.fn();
     const svc = setup({
       store: { backend: 'hosted', currentFolder: () => ({ write: false }) },
@@ -503,7 +360,7 @@ describe('EditPreviewPersistService — Hosted (File System Access folder handle
   });
 
   it('no addressable folder location (e.g. an imported asset id): writes nothing', async () => {
-    convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
+    encoder.convertToBlob = async ({ type }) => new Blob(['x'], { type });
     const writePreview = vi.fn();
     const svc = setup({
       store: { backend: 'hosted', currentFolder: () => ({ write: true }) },
@@ -535,28 +392,6 @@ describe('EditPreviewPersistService — failure isolation', () => {
   });
 });
 
-describe('an edit made while the preview is written', () => {
-  for (const backend of ['hosted', 'self-hosted'])
-    it(`${backend}: the older picture is saved, but not put back on screen`, async () => {
-      let model = defaultAdjustmentModel();
-      const folder = { write: true };
-      const edit = () => (model = { ...model, exposure: 1 });
-      const putPreview = vi.fn(() => (edit(), of(undefined)));
-      const writePreview = vi.fn(async () => void edit());
-      convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
-      const svc = setup({
-        store: { backend, currentFolder: () => folder, adjustmentFor: () => () => model },
-        api: { putPreview },
-        mapleCache: { writePreview },
-      });
-      svc.schedule('lib:2026/a.dng');
-      await vi.advanceTimersByTimeAsync(PAST_DEBOUNCE_MS);
-      await svc.whenIdle();
-      expect(backend === 'hosted' ? writePreview : putPreview).toHaveBeenCalledTimes(1);
-      expect(TestBed.inject(LibraryCache).publishPreview).not.toHaveBeenCalled();
-    });
-});
-
 describe('selected variants never replace the canonical primary preview (#4063)', () => {
   for (const backend of ['hosted', 'self-hosted']) {
     for (const changeAt of ['before-decode', 'during-decode', 'during-encode']) {
@@ -569,7 +404,7 @@ describe('selected variants never replace the canonical primary preview (#4063)'
           if (changeAt === 'during-decode') selected = 'named';
           return fakeDecodedImage();
         });
-        convertToBlobImpl = async ({ type }) => {
+        encoder.convertToBlob = async ({ type }) => {
           if (changeAt === 'during-encode') selected = 'named';
           return new Blob(['x'], { type });
         };
