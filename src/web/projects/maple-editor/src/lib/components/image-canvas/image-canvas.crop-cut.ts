@@ -3,10 +3,8 @@
 // then turns the cut; any other angle turns the photo about its own middle and
 // then cuts.
 
+import { EXACT_ANGLE_EPS } from '../../generated/adjustment-model.generated';
 import { isCropRectValid, isIdentityCrop, type Crop } from '../../models/adjustment-model';
-
-/** The core's `EXACT_ANGLE_EPS`, in degrees. */
-const EXACT_ANGLE_EPS = 0.01;
 
 export interface CropCut {
   /** Size of the result, in the photo's pixels. */
