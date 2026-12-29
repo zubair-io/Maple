@@ -28,7 +28,7 @@ extension EditSession {
   /// Load model + culling from disk; call once after init.
   ///
   /// Flow:
-  ///   1. Read the file's as-shot WB off MainActor (metadata only).
+  ///   1. Read a RAW's as-shot WB off MainActor (metadata only).
   ///   2. Try to load the XMP sidecar.
   ///   3. If the sidecar exists, trust its values (user edits).
   ///   4. If no sidecar, seed `temperature` + `tint` from the as-shot WB
@@ -52,7 +52,12 @@ extension EditSession {
     // many fixtures. Native dims are only consumed by the canvas
     // (frame, fit math), so the read can wait until the user
     // actually opens the asset.
-    if let url = asset.primaryURL {
+    if !asset.isRaw {
+      // White balance is baked in, so the sliders rest at the default pair.
+      // `CIRAWFilter` answers 5000 K / +9.6 for any such file (#6882).
+      asShotCCT = AdjustmentModel.default.temperature
+      asShotTint = AdjustmentModel.default.tint
+    } else if let url = asset.primaryURL {
       let scope = asset.scopeParentURL ?? url.deletingLastPathComponent()
       let metadataTask = Task.detached(priority: .utility) { () -> ImageMetadataReader.AsShotWB? in
         do { try await Self.metadataReadSlots.acquire() } catch { return nil }

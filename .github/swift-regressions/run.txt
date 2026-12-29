@@ -563,3 +563,5 @@ SavedFolderFallbackTests
 ImmichClientTests
 ImmichSidecarSyncTests
 ImmichSourceTests
+# Unedited JPEG, PNG and HEIC keep the file's own white balance (#6882): temp files only.
+NonRawAsShotWhiteBalanceTests
