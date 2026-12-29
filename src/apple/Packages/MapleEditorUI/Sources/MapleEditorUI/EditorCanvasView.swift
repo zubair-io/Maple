@@ -17,6 +17,7 @@ struct EditorCanvasView: View {
   var seedStore: EditorSeedStore { state.seed }
   @Environment(\.mapleLayout) private var layout
   @Environment(\.editorArrangement) private var arrangement
+  @Environment(\.photoCanvasFillsWindow) private var fillsWindow
   private var isRegular: Bool { layout != .phone }
 
   // MARK: - Canvas layer
@@ -118,20 +119,13 @@ struct EditorCanvasView: View {
 
   /// Preview's compact frame: iOS widths below `CompactPhotoFrame`'s.
   private func usesCompactFrame(in geometry: GeometryProxy) -> Bool {
-    #if os(iOS)
-      CompactPhotoFrame.applies(toWidth: geometry.size.width)
-    #else
-      false
-    #endif
+    PhotoCanvasArea(in: geometry, fillsWindow: fillsWindow).isCompact
   }
 
   /// Outside the compact frame the photo is drawn edge to edge, beneath the
   /// status bar, header and controls, so fit is the whole screen (#5710).
   private func isFullBleed(in geometry: GeometryProxy) -> Bool {
-    mirrorsPreview
-      && FullBleedCanvas.isAllowed(
-        idiom: MapleShellKind.currentIdiom, screen: FullBleedCanvas.screen(of: geometry))
-      && !usesCompactFrame(in: geometry)
+    mirrorsPreview && PhotoCanvasArea(in: geometry, fillsWindow: fillsWindow).reachesEdges
   }
 
   /// Fit and centring use Preview's area: the compact frame, else the whole
@@ -165,10 +159,12 @@ struct EditorCanvasView: View {
   /// The crop tool insets the canvas. Elsewhere it spans the editor and
   /// the chrome becomes visible-area insets, so showing, hiding or resizing
   /// it never moves a zoomed photo (#5749).
-  /// A phone on its side keeps the photo beside the solid control column.
+  /// A phone on its side keeps the photo beside the solid control column,
+  /// unless the photo fills the window.
   private func canvasInsets(in geometry: GeometryProxy) -> EdgeInsets {
     let size = geometry.size
-    let isShortRail = arrangement == .rail && RailEditorLayout(size: size) == .short
+    let isShortRail =
+      !fillsWindow && arrangement == .rail && RailEditorLayout(size: size) == .short
     guard state.armedTool == .crop else {
       let safeTrailing = isFullBleed(in: geometry) ? geometry.safeAreaInsets.trailing : 0
       return EdgeInsets(
