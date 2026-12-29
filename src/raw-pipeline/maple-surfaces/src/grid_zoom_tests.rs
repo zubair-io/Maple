@@ -297,7 +297,11 @@ fn the_level_is_kept_through_a_new_folder_and_a_resize() {
     grid.set_items(0, 50);
     assert_eq!((grid.zoom(), grid.columns()), (zoom, 5));
     grid.set_viewport(844.0, 390.0, 3.0);
-    assert!(grid.columns() > 8, "tiles stay about as large");
+    assert_eq!(
+        grid.columns(),
+        5,
+        "the host fixes the columns, not their size"
+    );
     let mut other = phone(0, 900);
     other.set_zoom(zoom);
     assert_eq!(other.columns(), 5);
@@ -305,6 +309,40 @@ fn the_level_is_kept_through_a_new_folder_and_a_resize() {
     assert_eq!(other.columns(), 1);
     other.set_zoom(-1.0);
     assert_eq!(other.columns(), 3);
+}
+
+#[test]
+fn adaptive_tiles_stay_about_as_large_through_a_resize() {
+    let mut grid = phone(0, 900);
+    grid.set_spacing(Spacing::ADAPTIVE);
+    grid.set_viewport(1200.0, 800.0, 2.0);
+    let own = grid.columns();
+    grid.zoom_step(1);
+    settle(&mut grid);
+    let (tile, columns) = (grid.zoom(), grid.columns());
+    assert!(columns > own);
+    assert!((60.0..180.0).contains(&tile));
+    grid.set_viewport(2000.0, 800.0, 2.0);
+    assert!(grid.columns() > columns);
+}
+
+#[test]
+fn a_header_in_view_is_still_there_after_a_small_pinch() {
+    let mut grid = phone(0, 900);
+    grid.set_top_inset(120.0);
+    grid.set_overscroll(-120.0);
+    pinch(&mut grid, (200.0, 400.0), 1.05);
+    assert_eq!(grid.columns(), 3);
+    settle(&mut grid);
+    assert!(
+        (-120.0..-90.0).contains(&grid.offset()),
+        "{}",
+        grid.offset()
+    );
+    assert!((grid.visual_scroll() - grid.offset()).abs() < 0.01);
+    pinch(&mut grid, (200.0, 400.0), 2.5);
+    settle(&mut grid);
+    assert!(grid.offset() > 0.0);
 }
 
 #[test]
