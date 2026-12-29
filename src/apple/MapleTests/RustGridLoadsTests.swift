@@ -79,7 +79,9 @@ final class RustGridLoadsTests: XCTestCase {
     let loads = RustGridLoads(
       fetch: { await photos.answer($0, showStandIn: $1) },
       pause: { _ in try await Task.sleep(for: .milliseconds(5)) })
-    let feeder = RustGridFeeder(loads: loads)
+    let wholes = RustGridWholes(
+      small: { source, _ in await photos.answer(source) { _ in } }, large: { _, _ in nil })
+    let feeder = RustGridFeeder(loads: loads, wholes: wholes)
     feeder.setSpacing(RustGridSpacing(columns: 3, gap: 2, padding: 2, radius: 4))
     feeder.show(folders: [], photos: assets, source: nil, selectedID: nil)
     feeder.attach(to: CAMetalLayer(), screenSize: CGSize(width: 900, height: 900))

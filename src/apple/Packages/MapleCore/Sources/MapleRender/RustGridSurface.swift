@@ -13,7 +13,7 @@ private let renderLogger = Logger(subsystem: "app.justmaple.aperture", category:
 
 @MainActor
 public final class RustGridSurface {
-  private let handle: OpaquePointer
+  let handle: OpaquePointer
   /// Side, in pixels, of the square RGBA8 tiles `deliver` takes.
   public let cell: Int
 
@@ -180,7 +180,7 @@ public final class RustGridSurface {
     let width = CGFloat(image.width) * fill
     let height = CGFloat(image.height) * fill
     return pixels(
-      of: image, side: side,
+      of: image, width: side, height: side,
       in: CGRect(
         x: (CGFloat(side) - width) / 2, y: (CGFloat(side) - height) / 2,
         width: width, height: height))
@@ -192,19 +192,20 @@ public final class RustGridSurface {
     guard image.width > 0, image.height > 0 else { return nil }
     let height = CGFloat(side) * CGFloat(image.height) / CGFloat(image.width)
     return pixels(
-      of: image, side: side,
+      of: image, width: side, height: side,
       in: CGRect(x: 0, y: CGFloat(side) - height, width: CGFloat(side), height: height))
   }
 
-  private nonisolated static func pixels(of image: CGImage, side: Int, in rect: CGRect) -> [UInt8]?
-  {
-    guard side > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-    var pixels = [UInt8](repeating: 0, count: side * side * 4)
+  nonisolated static func pixels(
+    of image: CGImage, width: Int, height: Int, in rect: CGRect
+  ) -> [UInt8]? {
+    guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+    var pixels = [UInt8](repeating: 0, count: width * height * 4)
     let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
       guard
         let context = CGContext(
-          data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
-          bytesPerRow: side * 4, space: space,
+          data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+          bytesPerRow: width * 4, space: space,
           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
       else { return false }
       context.interpolationQuality = .high

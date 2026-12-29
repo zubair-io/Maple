@@ -231,5 +231,15 @@ final class LibraryGridZoomTests: XCTestCase {
     XCTAssertEqual(LibraryGridZoom.validatedColumns(4), 4)
     XCTAssertEqual(LibraryGridZoom.validatedColumns(6), 3)
     XCTAssertEqual(LibraryGridZoom.validatedColumns(-1), 3)
+    XCTAssertEqual(LibraryGridZoom.validatedColumns(13), 7, "as many as this grid has")
+  }
+
+  func testTheRustGridsLevelIsKeptAsColumns() {
+    for columns in [1, 3, 5, 9, 13] {
+      let zoom = LibraryGridZoom.rustZoom(columns: columns)
+      XCTAssertEqual(LibraryGridZoom.columns(rustZoom: zoom), columns)
+    }
+    XCTAssertEqual(LibraryGridZoom.rustZoom(columns: 1), 0, "whole photos")
+    XCTAssertLessThan(LibraryGridZoom.rustZoom(columns: 3), 0, "the grid's own columns")
   }
 }

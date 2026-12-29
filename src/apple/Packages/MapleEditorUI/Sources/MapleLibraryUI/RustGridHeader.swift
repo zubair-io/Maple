@@ -4,6 +4,7 @@
 // header's height, and draws its tiles that far down.
 
 import MapleLibrary
+import MapleRender
 import SwiftUI
 
 /// Where the tiles are while a header of `height` is in the scroller too.
@@ -48,6 +49,8 @@ final class RustGridHeaderHost {
   private(set) var layout = RustGridHeaderLayout()
   private var hosting: Hosting?
   private var width: CGFloat = 0
+  /// How far the header is from its place while the grid zooms.
+  private var shift: CGFloat = 0
   /// Called when the header's height changed, with the layout it had.
   var onResize: (RustGridHeaderLayout) -> Void = { _ in }
 
@@ -73,6 +76,16 @@ final class RustGridHeaderHost {
     } else {
       install(Hosting(rootView: content), in: container)
     }
+  }
+
+  /// Draws the header with the first row of tiles while the grid zooms, and
+  /// in its place in the scroller otherwise.
+  func follow(_ grid: RustGridSurface, scrollerOffset: CGFloat) {
+    let newShift =
+      grid.isZooming ? layout.gridOffset(at: scrollerOffset) - grid.visualOffset : 0
+    guard newShift != shift else { return }
+    shift = newShift
+    hosting?.view.frame.origin.y = newShift
   }
 
   func setWidth(_ newWidth: CGFloat) {
@@ -114,7 +127,7 @@ final class RustGridHeaderHost {
   private func setHeight(_ height: CGFloat) {
     guard let hosting, width > 0, height.isFinite else { return }
     let rounded = height.rounded(.up)
-    hosting.view.frame = CGRect(x: 0, y: 0, width: width, height: rounded)
+    hosting.view.frame = CGRect(x: 0, y: shift, width: width, height: rounded)
     resize(to: rounded)
   }
 

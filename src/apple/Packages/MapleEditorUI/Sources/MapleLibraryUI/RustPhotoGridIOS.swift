@@ -23,6 +23,7 @@
     /// The phone Library's fixed columns and hairline gaps; nil keeps the
     /// adaptive columns.
     var spacing: RustGridSpacing? = nil
+    var level = RustGridLevel.remembered
     let source: (any ImageSource)?
     let selectedID: AssetRef.ID?
     let provider: ThumbnailProvider
@@ -43,6 +44,7 @@
       view.showHeader(header, environment: context.environment)
       view.show(
         folders: foldersReversed ? folders.reversed() : folders, photos: assets, spacing: spacing,
+        level: level,
         source: source,
         selectedID: selectedID, listing: listing,
         colorScheme: context.environment.colorScheme)
@@ -68,6 +70,8 @@
     private var displayLink: CADisplayLink?
     var onOpen: (AssetRef, CGRect) -> Void = { _, _ in }
     var onOpenFolder: (URL) -> Void = { _ in }
+    private let feedback = UISelectionFeedbackGenerator()
+    private var columnsFelt = 0
 
     init(feeder: RustGridFeeder, place: RustGridPlace) {
       self.feeder = feeder
@@ -81,6 +85,10 @@
       let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
       tap.delegate = self
       scroller.addGestureRecognizer(tap)
+      let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
+      pinch.delegate = self
+      scroller.addGestureRecognizer(pinch)
+      feeder.onMoved = { [weak self] in self?.followGrid() }
       header.onResize = { [weak self] old in self?.headerResized(from: old) }
       addSubview(canvas)
       addSubview(scroller)
@@ -123,6 +131,7 @@
       grid.resize(area.size, scale: scale)
       feeder.bottomInset = bottom
       header.setWidth(area.width)
+      grid.setTopInset(header.layout.height)
       syncContentSize()
       if let listing, let rest = place.takeRest(listing: listing) {
         feeder.resume(rest)
@@ -142,7 +151,18 @@
       header.show(view, environment: environment, in: scroller)
     }
 
+    /// The scroller goes where the grid put itself: after a pinch, or when
+    /// the photos above it turned out taller or lower.
+    private func followGrid() {
+      guard let grid = feeder.grid else { return }
+      let shown = header.layout.height + grid.offset
+      syncContentSize()
+      if abs(shown - offset) > 0.01 { scroller.contentOffset.y = shown }
+      follow()
+    }
+
     private func headerResized(from old: RustGridHeaderLayout) {
+      feeder.grid?.setTopInset(header.layout.height)
       let kept = old.offset(keeping: offset, newHeight: header.layout.height)
       syncContentSize()
       if kept != offset { scroller.contentOffset.y = kept }
@@ -162,13 +182,15 @@
     }
 
     func show(
-      folders: [URL], photos: [AssetRef], spacing: RustGridSpacing?, source: (any ImageSource)?,
+      folders: [URL], photos: [AssetRef], spacing: RustGridSpacing?, level: RustGridLevel,
+      source: (any ImageSource)?,
       selectedID: AssetRef.ID?, listing newListing: UInt64, colorScheme: ColorScheme
     ) {
       let isNewFolder = listing != nil && listing != newListing
       listing = newListing
       feeder.colorScheme = colorScheme
       feeder.setSpacing(spacing)
+      feeder.setLevel(level)
       syncContentSize()
       follow()
       let changed = feeder.show(
@@ -201,12 +223,52 @@
         scroller.contentOffset.y = move.offset
         follow()
       }
-      feeder.tick()
+      feeder.tick(at: link.targetTimestamp)
+      if let grid = feeder.grid { header.follow(grid, scrollerOffset: offset) }
     }
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool
     {
-      !header.contains(touch.view)
+      recognizer is UIPinchGestureRecognizer || !header.contains(touch.view)
+    }
+
+    /// A second finger may join a scroll and turn it into a pinch.
+    func gestureRecognizer(
+      _ recognizer: UIGestureRecognizer,
+      shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool {
+      recognizer is UIPinchGestureRecognizer && other === scroller.panGestureRecognizer
+    }
+
+    @objc private func pinched(_ recognizer: UIPinchGestureRecognizer) {
+      guard let grid = feeder.grid else { return }
+      let point = recognizer.location(in: canvas)
+      switch recognizer.state {
+      case .began:
+        // Ends a scroll that still has momentum.
+        scroller.setContentOffset(scroller.contentOffset, animated: false)
+        grid.setCalm(UIAccessibility.isReduceMotionEnabled)
+        guard grid.pinchBegin(at: point) else { return }
+        scroller.isScrollEnabled = false
+        recognizer.scale = 1
+        columnsFelt = grid.columns
+        feedback.prepare()
+      case .changed:
+        // One finger left, so the middle would jump to the other.
+        guard recognizer.numberOfTouches > 1 else {
+          recognizer.isEnabled = false
+          recognizer.isEnabled = true
+          return
+        }
+        grid.pinchMove(to: point, scale: recognizer.scale, time: CACurrentMediaTime())
+        guard grid.columns != columnsFelt else { return }
+        columnsFelt = grid.columns
+        feedback.selectionChanged()
+      default:
+        grid.pinchEnd(time: CACurrentMediaTime())
+        scroller.isScrollEnabled = true
+        if grid.takeMoved() { followGrid() }
+      }
     }
 
     @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
