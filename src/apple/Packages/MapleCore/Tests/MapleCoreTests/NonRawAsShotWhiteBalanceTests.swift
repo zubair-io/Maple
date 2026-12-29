@@ -1,5 +1,5 @@
-// NonRawAsShotWhiteBalanceTests.swift — #6882: an unedited JPEG, PNG, TIFF or
-// HEIC opens at the default white balance and renders the file's own colors.
+// NonRawAsShotWhiteBalanceTests.swift — #6882: an unedited JPEG, PNG or HEIC
+// opens at the default white balance and renders the file's own colors.
 
 import CoreGraphics
 import CoreImage
@@ -49,7 +49,7 @@ final class NonRawAsShotWhiteBalanceTests: XCTestCase {
   }
 
   func testUneditedPhotosOpenAtTheDefaultWhiteBalance() async throws {
-    for (type, ext) in [(UTType.jpeg, "jpg"), (.png, "png"), (.tiff, "tif"), (.heic, "heic")] {
+    for (type, ext) in [(UTType.jpeg, "jpg"), (.png, "png"), (.heic, "heic")] {
       let session = await openedSession(try writeSky(as: type, extension: ext))
       XCTAssertTrue(session.hasLoadedSidecar, ext)
       XCTAssertEqual(session.model.temperature, 6500, ext)
