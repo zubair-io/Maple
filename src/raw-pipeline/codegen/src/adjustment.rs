@@ -319,6 +319,12 @@ pub(crate) fn emit_ts(schema: &[FieldSpec]) -> String {
     ));
     s.push_str("} as const;\n");
 
+    s.push_str("\n/** A crop angle this close to a quarter turn, in degrees, counts as one. */\n");
+    s.push_str(&format!(
+        "export const EXACT_ANGLE_EPS = {};\n",
+        f(raw_core::stages::crop::EXACT_ANGLE_EPS)
+    ));
+
     s
 }
 
@@ -433,6 +439,8 @@ mod tests {
         }
         // The interface is hand-written in `models/adjustment-model.ts`.
         assert!(!out.contains("export interface ToneCurve"));
+        // As written in raw-core, not as an f32 widened to an f64.
+        assert!(out.contains("export const EXACT_ANGLE_EPS = 0.01;\n"));
         // ADJUSTMENT_RANGES itself moved to `emit_ts_tables` (#2683); a
         // curve field must not appear there either — pinned in
         // `ts_tables_emits_ranges_and_groups_disjoint_from_model_file`.
