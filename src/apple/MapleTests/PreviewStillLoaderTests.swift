@@ -21,7 +21,8 @@ final class PreviewStillLoaderTests: XCTestCase {
     try encodedImage(size: 32).write(to: url)
     await ThumbnailDiskCache.shared.configure(folderURL: directory)
     await ThumbnailDiskCache.shared.storeThumbnailData(try encodedImage(size: 8), for: url)
-    let sink = LocalDisplayPreviewSink(previewURL: MapleSidecarPaths.previewURL(for: url))
+    let sink = LocalDisplayPreviewSink(
+      previewURL: MapleSidecarPaths.previewURL(for: url), assetURL: url)
     await sink.write(try encodedImage(size: 32))
 
     let loader = PreviewStillLoader(asset: AssetRef(url: url), source: nil, provider: .local())
@@ -60,7 +61,8 @@ final class PreviewStillLoaderTests: XCTestCase {
     try encodedImage(size: 40).write(to: url)
     await ThumbnailDiskCache.shared.configure(folderURL: directory)
     await ThumbnailDiskCache.shared.storeThumbnailData(try encodedImage(size: 8), for: url)
-    let sink = LocalDisplayPreviewSink(previewURL: MapleSidecarPaths.previewURL(for: url))
+    let sink = LocalDisplayPreviewSink(
+      previewURL: MapleSidecarPaths.previewURL(for: url), assetURL: url)
     await sink.write(try encodedImage(size: 40))
     let handed = try XCTUnwrap(
       CGImageSourceCreateWithData(try encodedImage(size: 24) as CFData, nil).flatMap {
