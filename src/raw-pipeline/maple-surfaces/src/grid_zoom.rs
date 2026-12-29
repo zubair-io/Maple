@@ -28,8 +28,8 @@ pub(super) enum Wish {
     /// The host's own spacing.
     Base,
     Whole,
-    /// Square tiles about this large.
-    Tile(f32),
+    /// Square tiles, about as many or as large as [`GridModel::squares`] says.
+    Squares(f32),
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -188,13 +188,13 @@ impl GridModel {
                 }
             })
             .collect();
-        let nearest = |tile: f32| {
-            let away = |level: &usize| (self.zoom.rests[*level].tile / tile).ln().abs();
+        let nearest = |squares: f32| {
+            let away = |level: &usize| (self.squares(*level) / squares).ln().abs();
             (1..self.zoom.rests.len()).min_by(|a, b| away(a).total_cmp(&away(b)))
         };
         let level = match self.zoom.wish {
             Wish::Whole => 0,
-            Wish::Tile(tile) => nearest(tile).unwrap_or(1),
+            Wish::Squares(squares) => nearest(squares).unwrap_or(1),
             Wish::Base => self.zoom.base,
         };
         let skip =
@@ -317,7 +317,7 @@ impl GridModel {
         self.zoom.wish = if zoom == 0.0 {
             Wish::Whole
         } else if zoom > 0.0 {
-            Wish::Tile(zoom)
+            Wish::Squares(zoom)
         } else {
             Wish::Base
         };
@@ -329,15 +329,31 @@ impl GridModel {
         self.refresh();
     }
 
-    /// The reader's level: 0 for whole photos, the side of a square tile in
-    /// points, or a negative number for the host's own spacing.
+    /// The reader's level: 0 for whole photos, a negative number for the
+    /// host's own spacing, or else how large the squares are: the columns
+    /// across when the host fixes those, their side in points when it doesn't.
     #[must_use]
     pub fn zoom(&self) -> f32 {
         match self.zoom.wish {
             Wish::Base => -1.0,
             Wish::Whole => 0.0,
-            Wish::Tile(tile) => tile,
+            Wish::Squares(squares) => squares,
         }
+    }
+
+    pub(super) fn squares(&self, level: usize) -> f32 {
+        let rest = self.zoom.rests[level];
+        match self.spacing.columns {
+            Some(_) => rest.columns as f32,
+            None => rest.tile,
+        }
+    }
+
+    /// Where the grid is, in points down from its first row: past either end
+    /// by what the host's header or scroller adds.
+    #[must_use]
+    pub fn offset(&self) -> f32 {
+        self.scroll + self.overscroll
     }
 
     /// Columns at the level shown now; 1 for whole photos.

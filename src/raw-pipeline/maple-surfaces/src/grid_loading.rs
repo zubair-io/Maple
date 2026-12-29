@@ -251,6 +251,12 @@ impl GridModel {
         Some(whole)
     }
 
+    /// The load for `id` waits for a download or a retry and leaves its place
+    /// to the next photo.
+    pub fn wait_whole(&mut self, id: u32) {
+        self.wholes.wait(id);
+    }
+
     pub fn fail_whole(&mut self, id: u32) {
         self.wholes.fail(id);
     }

@@ -145,16 +145,17 @@ impl GridModel {
             self.zoom.wish = match level {
                 0 => Wish::Whole,
                 _ if level == self.zoom.base => Wish::Base,
-                _ => Wish::Tile(self.zoom.rests[level].tile),
+                _ => Wish::Squares(self.squares(level)),
             };
             self.layout = layout.with_skip(skip);
         }
         self.zoom.shown = level;
-        self.scroll = 0.0;
+        (self.scroll, self.overscroll) = (0.0, 0.0);
         let rest = self.rest_rect();
         let hold = self.zoom.hold;
-        self.scroll =
-            (rest.y + hold.1 * rest.height - y).clamp(0.0, self.layout.max_scroll(self.count));
+        let offset = (rest.y + hold.1 * rest.height - y)
+            .clamp(-self.top_inset, self.layout.max_scroll(self.count));
+        (self.scroll, self.overscroll) = (offset.max(0.0), offset.min(0.0));
         let sizes = self.sizes();
         self.zoom.motion = Motion::Settle(Release {
             size: Spring {
@@ -166,7 +167,7 @@ impl GridModel {
                 speed: speed.x,
             },
             y: Spring {
-                offset: y - (rest.y + hold.1 * rest.height - self.scroll),
+                offset: y - (rest.y + hold.1 * rest.height - offset),
                 speed: speed.y,
             },
         });

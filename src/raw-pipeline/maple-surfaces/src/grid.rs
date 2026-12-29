@@ -84,6 +84,7 @@ pub struct GridModel {
     count: u32,
     folders: u32,
     bottom_inset: f32,
+    top_inset: f32,
     spacing: Spacing,
     layout: Layout,
     scale: f32,
@@ -120,6 +121,7 @@ impl GridModel {
             count: 0,
             folders: 0,
             bottom_inset: 0.0,
+            top_inset: 0.0,
             spacing: Spacing::ADAPTIVE,
             layout: Layout::new(1.0, 1.0),
             scale: 1.0,
@@ -163,6 +165,7 @@ impl GridModel {
     fn set_from(&mut self, before: &Self, folders: u32, photos: u32) {
         self.scale = before.scale;
         self.bottom_inset = before.bottom_inset;
+        self.top_inset = before.top_inset;
         self.spacing = before.spacing;
         self.folders = folders;
         self.count = folders.saturating_add(photos);
@@ -184,6 +187,12 @@ impl GridModel {
         self.dirty = true;
         self.shown_rows = 0..0;
         self.refresh();
+    }
+
+    /// The height of what the host shows above the first row and scrolls with
+    /// it, so a pinch near the top can end with that in view.
+    pub fn set_top_inset(&mut self, inset: f32) {
+        self.top_inset = inset.max(0.0);
     }
 
     #[must_use]

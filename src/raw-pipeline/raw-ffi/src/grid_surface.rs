@@ -5,6 +5,8 @@
 //! the grid asks for. Every entry runs on the host's main thread. The grid
 //! shares the process GPU device with the editor but keeps its own surface.
 
+mod zoom;
+
 use std::ffi::c_void;
 use std::time::Instant;
 

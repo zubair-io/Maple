@@ -58,6 +58,8 @@ pub(crate) struct Wholes {
     /// Best first, never more than there are layers.
     wanted: Vec<u32>,
     in_flight: HashSet<u32>,
+    /// Started, but now waiting for a download or a retry.
+    waiting: HashSet<u32>,
     failed: HashSet<u32>,
 }
 
@@ -69,6 +71,7 @@ impl Wholes {
             free: (0..shape.layers).rev().collect(),
             wanted: Vec::with_capacity(MAX_LAYERS),
             in_flight: HashSet::new(),
+            waiting: HashSet::new(),
             failed: HashSet::new(),
         }
     }
@@ -104,22 +107,36 @@ impl Wholes {
 
     fn needs_load(&self, id: u32) -> bool {
         !self.in_flight.contains(&id)
+            && !self.waiting.contains(&id)
             && !self.failed.contains(&id)
             && !self.held.get(&id).is_some_and(|whole| whole.is_sharp)
     }
 
     pub(crate) fn next_dropped(&mut self) -> Option<u32> {
-        let id = self
-            .in_flight
-            .iter()
+        let id = [&self.in_flight, &self.waiting]
+            .into_iter()
+            .flatten()
             .copied()
             .find(|id| !self.wanted.contains(id))?;
-        self.in_flight.remove(&id);
+        self.finish(id);
         Some(id)
+    }
+
+    /// The load takes long and leaves its place to the next photo.
+    pub(crate) fn wait(&mut self, id: u32) {
+        if self.in_flight.remove(&id) {
+            self.waiting.insert(id);
+        }
+    }
+
+    fn finish(&mut self, id: u32) {
+        self.in_flight.remove(&id);
+        self.waiting.remove(&id);
     }
 
     pub(crate) fn cancel_requests(&mut self) {
         self.in_flight.clear();
+        self.waiting.clear();
     }
 
     pub(crate) fn deliver(
@@ -131,7 +148,7 @@ impl Wholes {
     ) -> Option<Whole> {
         let is_wanted = self.wanted.contains(&id) && self.needs_sharper(id, is_sharp);
         if is_sharp {
-            self.in_flight.remove(&id);
+            self.finish(id);
         }
         if !is_wanted || !self.shape.fits(width, height) {
             return None;
@@ -168,7 +185,7 @@ impl Wholes {
     }
 
     pub(crate) fn fail(&mut self, id: u32) {
-        self.in_flight.remove(&id);
+        self.finish(id);
         self.failed.insert(id);
     }
 
@@ -176,7 +193,7 @@ impl Wholes {
         if let Some(whole) = self.held.remove(&id) {
             self.free.push(whole.layer);
         }
-        self.in_flight.remove(&id);
+        self.finish(id);
         self.failed.remove(&id);
     }
 
@@ -272,6 +289,23 @@ mod tests {
         assert_eq!(wholes.next_dropped(), None);
         wholes.want([2].into_iter());
         assert_eq!(wholes.next_request(), Some(2));
+    }
+
+    #[test]
+    fn a_slow_load_leaves_its_place_and_can_still_arrive_or_be_dropped() {
+        let mut wholes = Wholes::new(WholeShape { side: 8, layers: 4 });
+        wholes.want([1, 2, 3].into_iter());
+        assert_eq!(wholes.next_request(), Some(1));
+        assert_eq!(wholes.next_request(), Some(2));
+        assert_eq!(wholes.next_request(), None);
+        wholes.wait(1);
+        wholes.wait(2);
+        assert_eq!(wholes.next_request(), Some(3));
+        assert_eq!(wholes.next_request(), None, "nothing is asked for twice");
+        assert!(wholes.deliver(1, 8, 8, true).is_some());
+        wholes.want([1, 3].into_iter());
+        assert_eq!(wholes.next_dropped(), Some(2));
+        assert_eq!(wholes.next_dropped(), None);
     }
 
     #[test]
