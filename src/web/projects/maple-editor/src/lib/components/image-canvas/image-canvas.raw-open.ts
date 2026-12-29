@@ -48,7 +48,7 @@ export class ImageCanvasRawOpen {
     const request = ++this.loadGeneration;
     this.deps.byteLoadError.set(null);
     const sourceExt = filename.split('.').pop()?.toLowerCase() ?? '';
-    if (!isNonRawExtension(sourceExt) && sourceExt !== 'x3f' && !this.deps.hasHandedPicture?.()) {
+    if (this.wantsEmbeddedPreview(sourceExt)) {
       void this.showEmbeddedPreview(assetId, bytes, sourceExt);
     }
 
@@ -62,6 +62,10 @@ export class ImageCanvasRawOpen {
       }
     }
     await this.openCpuInput(assetId, filename, input, request);
+  }
+
+  private wantsEmbeddedPreview(ext: string): boolean {
+    return !isNonRawExtension(ext) && ext !== 'x3f' && !this.deps.hasHandedPicture?.();
   }
 
   private async openCpuInput(
