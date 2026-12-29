@@ -7,7 +7,7 @@ import { computeEffectivePx } from './image-canvas.draw2d';
 import {
   ImageCanvasFrameHandoff,
   MAX_FRAME_LONG_EDGE,
-  MAX_ZOOMED_FRAME_LONG_EDGE,
+  MAX_ZOOMED_FRAME_PIXELS,
   pixelScaleFor,
   shownFrameOf,
   snapshotFrame,
@@ -129,7 +129,11 @@ describe('snapshotFrame', () => {
     const source = { pixels: picture(1, 1), width: 12000, height: 8000 };
     expect(snapshotFrame(source, null, 6000)?.width).toBe(6000);
     expect(snapshotFrame(source, null, 2560)?.width).toBe(MAX_FRAME_LONG_EDGE);
-    expect(snapshotFrame(source, null, 48000)?.width).toBe(MAX_ZOOMED_FRAME_LONG_EDGE);
+    const largest = snapshotFrame(source, null, 48000)!;
+    expect((largest.width * largest.height) / MAX_ZOOMED_FRAME_PIXELS).toBeCloseTo(1, 3);
+    // At 100% a 51 megapixel photo keeps its own size: any other would soften it.
+    const camera = { ...source, width: 8256, height: 6192 };
+    expect(snapshotFrame(camera, null, 8256)?.width).toBe(8256);
     expect(snapshotFrame({ ...source, width: 5000, height: 4000 }, null, 6000)?.width).toBe(5000);
   });
 
