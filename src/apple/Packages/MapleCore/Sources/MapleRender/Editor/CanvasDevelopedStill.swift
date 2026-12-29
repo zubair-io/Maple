@@ -15,10 +15,12 @@ extension EditorState {
   /// it Preview gets the still the editor opened with.
   static let developedStillLimit: Duration = .seconds(2)
 
-  /// `handOffCanvas()` with the picture on the canvas as the still.
+  /// `handOffCanvas()` with the picture on the canvas as the still. The edit
+  /// starts saving at once, not after the read.
   public func handOffDevelopedCanvas() async {
     handOffCanvas()
     let session = self.session
+    Task.detached { await session.flushPendingSidecarWrite() }
     let reading = Task { await session.developedStill() }
     guard let image = await reading.value(within: Self.developedStillLimit) else { return }
     session.canvasHandoff = zoom.handoff(
@@ -51,19 +53,27 @@ extension EditSession {
     guard model == wanted, driver.isOpen(coveringWidth: 1, height: 1, identity: identity) else {
       return nil
     }
+    guard let live = driver.session, let size = driver.sessionDims else { return nil }
+    let revision = driver.sessionRevision
+    // The canvas's own colors: the driver's sRGB readback would clip vivid ones.
+    let colors = CanvasColorSpace.current
     // The white balance anchor of the live present, whose chain this reruns.
-    let frame = await driver.renderCurrentFrameBytes(
+    let bytes = try? await live.renderToBuffer(
       model: wanted,
       asShotCCT: isRaw ? (wbDeltaAnchor?.temperature ?? asShotCCT) : 6500,
-      asShotTint: isRaw ? (wbDeltaAnchor?.tint ?? asShotTint) : 0)
-    guard let frame, model == wanted else { return nil }
-    return Self.still(rgb: frame.bytes, width: frame.width, height: frame.height)
+      asShotTint: isRaw ? (wbDeltaAnchor?.tint ?? asShotTint) : 0,
+      inputShape: driver.inputShape, wbFrame: driver.uploadedWbFrame, targetColorSpace: colors)
+    guard let bytes, revision == driver.sessionRevision, model == wanted else { return nil }
+    return Self.still(rgb: bytes, width: size.width, height: size.height, colors: colors)
   }
 
-  /// The driver's sRGB readback, three bytes to a pixel, as an image.
-  nonisolated static func still(rgb: [UInt8], width: Int, height: Int) -> CGImage? {
+  /// A readback, three bytes to a pixel, as an image.
+  nonisolated static func still(
+    rgb: [UInt8], width: Int, height: Int, colors: CanvasColorSpace
+  ) -> CGImage? {
     guard width > 0, height > 0, rgb.count == width * height * 3,
-      let space = CGColorSpace(name: CGColorSpace.sRGB),
+      let space = CGColorSpace(
+        name: colors == .displayP3 ? CGColorSpace.displayP3 : CGColorSpace.sRGB),
       let provider = CGDataProvider(data: Data(rgb) as CFData)
     else { return nil }
     return CGImage(
