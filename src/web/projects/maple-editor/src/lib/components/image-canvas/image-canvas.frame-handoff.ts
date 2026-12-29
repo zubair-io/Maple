@@ -23,6 +23,8 @@ import type {
 
 /** The longest edge a frame is kept at: every browser can hold a canvas this size. */
 export const MAX_FRAME_LONG_EDGE = 4096;
+/** The same for a photo zoomed in so far that it shows more pixels than that. */
+export const MAX_ZOOMED_FRAME_LONG_EDGE = 8192;
 
 export interface FramePixels {
   readonly pixels: ImageBitmap | HTMLCanvasElement;
@@ -87,14 +89,29 @@ function isBlank(canvas: HTMLCanvasElement): boolean {
   return !ctx.getImageData(0, 0, 8, 8).data.some((value, i) => i % 4 === 3 && value > 0);
 }
 
-/** Copies the picture, since the canvas and its GPU session go with the editor. */
+/** Copies the picture, since the canvas and its GPU session go with the editor.
+ * `shownLongEdge`: how many screen pixels the whole photo is long at its zoom. */
 export function snapshotFrame(
+  source: FramePixels,
+  crop: Crop | null,
+  shownLongEdge = 0,
+): HTMLCanvasElement | null {
+  const zoomed = Math.min(Math.ceil(shownLongEdge), MAX_ZOOMED_FRAME_LONG_EDGE);
+  // A browser that can't hold the larger canvas gives a blank one.
+  return (
+    (zoomed > MAX_FRAME_LONG_EDGE ? copyFrame(source, crop, zoomed) : null) ??
+    copyFrame(source, crop, MAX_FRAME_LONG_EDGE)
+  );
+}
+
+function copyFrame(
   { pixels, width, height }: FramePixels,
   crop: Crop | null,
+  maxLongEdge: number,
 ): HTMLCanvasElement | null {
   if (!width || !height) return null;
   const cut = cropCut(crop, width, height);
-  const scale = Math.min(1, MAX_FRAME_LONG_EDGE / Math.max(cut.width, cut.height));
+  const scale = Math.min(1, maxLongEdge / Math.max(cut.width, cut.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(cut.width * scale));
   canvas.height = Math.max(1, Math.round(cut.height * scale));
@@ -191,16 +208,18 @@ export class ImageCanvasFrameHandoff {
 
   private close(shown: ShownFrame): void {
     const { canvasSvc } = this.host;
+    const px = canvasSvc.effectivePx();
+    const shownLongEdge = px ? Math.max(px.canvasW, px.canvasH) * window.devicePixelRatio : 0;
     this.service.hand({
       assetId: shown.assetId,
       from: 'editor',
       image: shown.source
-        ? snapshotFrame(shown.source, shown.pendingCrop)
+        ? snapshotFrame(shown.source, shown.pendingCrop, shownLongEdge)
         : // Closed before its own pixels came up: the viewer gets its picture back.
           this.picture(),
       view: shown.pendingCrop
         ? { zoom: 1, x: 0, y: 0 }
-        : viewOf(canvasSvc.effectivePx(), canvasSvc.pan(), shown.wrapW, shown.wrapH),
+        : viewOf(px, canvasSvc.pan(), shown.wrapW, shown.wrapH),
     });
   }
 
