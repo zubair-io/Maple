@@ -77,6 +77,50 @@ final class PreviewStillLoaderTests: XCTestCase {
     XCTAssertEqual(loader.image?.width, 40)
   }
 
+  /// Closing the editor: its own picture replaces the preview from before the
+  /// edit, and nothing older or smaller comes back over it.
+  func testTheEditorsOwnPictureStaysUntilALargerOneOfItsSaveLands() async throws {
+    let source = ScriptedPreviewSource([
+      .bytes(try encodedImage(size: 32)), .bytes(try encodedImage(size: 90)),
+      .bytes(try encodedImage(size: 64)), .bytes(try encodedImage(size: 60)),
+    ])
+    let loader = PreviewStillLoader(asset: makeShareRef(), source: source, provider: .local())
+    loader.prepare(for: "opened")
+    await loader.loadDisplayTier(maxDimension: 2048)
+    XCTAssertEqual(loader.image?.width, 32)
+
+    let developed = try decoded(size: 64)
+    loader.showHandedOff(
+      CanvasHandoffStill(image: developed, isDisplayPreview: false, isDeveloped: true))
+    XCTAssertTrue(loader.image === developed)
+    XCTAssertTrue(loader.isDisplayTierSettled, "zoomed past it, the photo renders at once")
+
+    // A page made anew, as on the Mac: the preview on disk predates the edit.
+    let fresh = PreviewStillLoader(asset: makeShareRef(), source: source, provider: .local())
+    fresh.showHandedOff(
+      CanvasHandoffStill(image: developed, isDisplayPreview: false, isDeveloped: true))
+    fresh.prepare(for: "opened")
+    await fresh.loadDisplayTier(maxDimension: 2048)
+    XCTAssertTrue(fresh.image === developed, "a larger preview from before the edit")
+
+    fresh.prepare(for: "saved")
+    await fresh.loadDisplayTier(maxDimension: 2048)
+    XCTAssertTrue(fresh.image === developed, "the saved preview is the same, compressed")
+
+    fresh.prepare(for: "changed elsewhere")
+    XCTAssertTrue(fresh.image === developed)
+    await fresh.loadDisplayTier(maxDimension: 2048)
+    XCTAssertEqual(fresh.image?.width, 60, "a later change to the photo shows")
+  }
+
+  private func decoded(size: Int) throws -> CGImage {
+    let data = try encodedImage(size: size) as CFData
+    return try XCTUnwrap(
+      CGImageSourceCreateWithData(data, nil).flatMap {
+        CGImageSourceCreateImageAtIndex($0, 0, nil)
+      })
+  }
+
   func testAFailedDisplayTierIsRetriedUntilItLands() async throws {
     let script = ScriptedPreviewSource([.unreachable, .bytes(try encodedImage(size: 48))])
     let loader = PreviewStillLoader(

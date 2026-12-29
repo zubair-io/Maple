@@ -7,6 +7,11 @@ import MapleRender
 import MapleTheme
 import SwiftUI
 
+extension EnvironmentValues {
+  /// Close was asked for: only the photo stays, until Preview takes it over.
+  @Entry public var editorIsClosing = false
+}
+
 /// iPad/Mac measure the offered width, including Split View or an Info
 /// inspector. iPhone keeps its compact control family in both orientations.
 public struct EditorView: View {
@@ -84,6 +89,7 @@ struct EditorSurface: View {
   /// Presets sheet / popover.
   @State private var presetsOpen = false
   @Environment(\.editorExportPanel) private var exportPanel
+  @Environment(\.editorIsClosing) private var isClosing
   @State private var presetStore = PresetStore()
 
   /// Export panel (#3403). Owned here, not by the hosts, so the pill's
@@ -132,10 +138,15 @@ struct EditorSurface: View {
         hasFilmstrip: !filmstripAssets.isEmpty
       )
 
-      switch arrangement {
-      case .inspector: inspectorChrome
-      case .rail: railChrome
+      ZStack {
+        switch arrangement {
+        case .inspector: inspectorChrome
+        case .rail: railChrome
+        }
       }
+      .opacity(isClosing ? 0 : 1)
+      .allowsHitTesting(!isClosing)
+      .animation(MapleTokens.Motion.chromeHide, value: isClosing)
 
       // Keep per-frame rendering observations inside the status leaf.
       EditorRenderStatus(session: state.session)

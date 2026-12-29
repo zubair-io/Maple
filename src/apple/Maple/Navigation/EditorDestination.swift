@@ -35,6 +35,7 @@ import MapleLibraryUI
     let sessionBuffer: BrowseSessionBuffer<AssetRef.ID, EditSession>
 
     @State private var state: EditorState?
+    @State private var isClosing = false
 
     /// Whether the Info inspector sheet is presented. On iPhone the S5
     /// editor is a full-screen NavigationStack push with no room for a
@@ -63,6 +64,7 @@ import MapleLibraryUI
             filmstripSource: filmstripSource
           )
           .environment(\.editorArrangement, .rail)
+          .environment(\.editorIsClosing, isClosing)
           .environment(\.editorExportPanel) { session in AnyView(ExportPanel(session: session)) }
           .sheet(isPresented: $showInfo) {
             NavigationStack {
@@ -130,8 +132,13 @@ import MapleLibraryUI
     /// The editor is only reached from Preview, which picks up the canvas
     /// where the editor left it (#5764).
     private func closeToPreview() {
-      state?.handOffCanvas()
-      onClose()
+      guard !isClosing else { return }
+      isClosing = true
+      Task {
+        await state?.handOffDevelopedCanvas()
+        onClose()
+        isClosing = false
+      }
     }
   }
 

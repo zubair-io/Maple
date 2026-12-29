@@ -17,6 +17,8 @@ interface RawOpenDependencies {
   readonly openGpu: (assetId: AssetId, bytes: Uint8Array, ext: string) => Promise<boolean>;
   readonly setCurrentInput: (bytes: Uint8Array, ext: string) => void;
   readonly recordPaintedDims: (width: number, height: number) => void;
+  /** The viewer's picture is up, which is at least as good as the camera's preview. */
+  readonly hasHandedPicture?: () => boolean;
 }
 
 /** Coordinates embedded-preview presentation with the final GPU/CPU RAW open. */
@@ -46,7 +48,7 @@ export class ImageCanvasRawOpen {
     const request = ++this.loadGeneration;
     this.deps.byteLoadError.set(null);
     const sourceExt = filename.split('.').pop()?.toLowerCase() ?? '';
-    if (!isNonRawExtension(sourceExt) && sourceExt !== 'x3f') {
+    if (this.wantsEmbeddedPreview(sourceExt)) {
       void this.showEmbeddedPreview(assetId, bytes, sourceExt);
     }
 
@@ -60,6 +62,10 @@ export class ImageCanvasRawOpen {
       }
     }
     await this.openCpuInput(assetId, filename, input, request);
+  }
+
+  private wantsEmbeddedPreview(ext: string): boolean {
+    return !isNonRawExtension(ext) && ext !== 'x3f' && !this.deps.hasHandedPicture?.();
   }
 
   private async openCpuInput(

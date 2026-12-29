@@ -40,7 +40,6 @@ import {
   computeEffectivePx,
   computeRefineTargetLongEdge,
   computeViewportTargetLongEdge,
-  drawCanvas2d,
   clearCanvas2d,
 } from './image-canvas.draw2d';
 import { TwoPhaseRenderScheduler, type RenderSizing } from './image-canvas.two-phase';
@@ -66,6 +65,9 @@ import { ImageCanvasFilmSync } from './image-canvas.film';
 import { FilmLutService } from '../../film/film-lut.service';
 import { ImageCanvasZoomHost } from './image-canvas.zoom-host';
 import { createImageExtent, createNativeDetail } from './image-canvas.native-detail-host';
+import { ImageCanvasFrameHandoff, shownFrameOf } from './image-canvas.frame-handoff';
+import { PhotoFrameHandoffService } from './photo-frame-handoff.service';
+import { paintCanvas } from './image-canvas.paint';
 import { ImageCanvasNativeDetail } from './image-canvas.native-detail';
 import { HOST_CLASS, beforeAfterBtnClass as beforeAfterBtnClassFn } from './image-canvas.classes';
 
@@ -129,6 +131,15 @@ export class ImageCanvasComponent
     inject(WorkflowVariantSelectionService),
   );
   private cleanupComparison?: () => void;
+  /** Opens on the viewer's picture and view, and leaves them its own on close. */
+  readonly frameHandoff = new ImageCanvasFrameHandoff(
+    {
+      canvasSvc: this.canvasSvc,
+      imageBitmap: this.imageBitmap,
+      gpuShown: computed(() => this.gpuPresent.active()),
+    },
+    inject(PhotoFrameHandoffService),
+  );
   readonly filmSync = new ImageCanvasFilmSync(this, () => this.forceRerenderForFilm()); // #2683, public for Render2dHost (#3171)
 
   private ro?: ResizeObserver;
@@ -177,6 +188,7 @@ export class ImageCanvasComponent
       this.currentExt = ext;
     },
     recordPaintedDims: (width, height) => this.recordPaintedDims(width, height),
+    hasHandedPicture: () => this.frameHandoff.picture() !== null,
   });
   // Public for `GpuPresentHost` (the helper drops stale session renders on it); component-bumped.
   renderGeneration = 0;
@@ -289,6 +301,7 @@ export class ImageCanvasComponent
         this.canvasSvc.nativeDimensions.set(null);
         this.paintedLongEdge = 0;
         this.canvasSvc.paintedAspect.set(null);
+        this.frameHandoff.open(a.id);
         this.byteLoadError.set(null);
 
         const bytes = this.state.bytesFor(a.id);
@@ -313,6 +326,7 @@ export class ImageCanvasComponent
       { injector: this.injector },
     );
     this.cleanupDecodeEffect = () => decodeEff.destroy();
+    this.frameHandoff.wire(this.injector);
 
     // Re-render the live canvas whenever the focused asset's adjustment model
     // changes (#846). Reading `adjustmentFor(id)()` registers a dependency on
@@ -333,7 +347,8 @@ export class ImageCanvasComponent
         void this.wrapH();
         void this.imageBitmap();
         if (this.gpuPresent.active()) this.gpuPresent.applyView();
-        if (this.gpuPresent.active() && this.canvasSvc.beforeAfterSplitX() === null) {
+        const covered = this.gpuPresent.active() && !this.frameHandoff.picture();
+        if (covered && this.canvasSvc.beforeAfterSplitX() === null) {
           if (this.canvasRef?.nativeElement) clearCanvas2d(this.canvasRef.nativeElement);
         } else this.draw();
       },
@@ -377,6 +392,7 @@ export class ImageCanvasComponent
   }
 
   ngOnDestroy(): void {
+    this.frameHandoff.leave(shownFrameOf(this));
     this.nativeDetail.reset();
     this.ro?.disconnect();
     this.detachGestures?.();
@@ -532,29 +548,9 @@ export class ImageCanvasComponent
     await runRender2d(this, xmp, generation, sizing, bytes, this.currentExt);
   }
 
-  /**
-   * Draw into the viewport-sized backing store (#1101) — the paint path lives
-   * in `image-canvas.draw2d.ts` (`drawCanvas2d`); this gathers the signal
-   * inputs. The signal reads stay inside the draw effect's synchronous call,
-   * so its dependency set is unchanged by the extraction.
-   */
+  /** Draw into the viewport-sized backing store (#1101). */
   private draw(): void {
-    const canvas = this.canvasRef?.nativeElement;
-    if (!canvas) return;
-    const { canvasW, canvasH } = this.effectivePx();
-    drawCanvas2d(canvas, {
-      wrapW: this.wrapW(),
-      wrapH: this.wrapH(),
-      canvasW,
-      canvasH,
-      pan: this.canvasSvc.pan(),
-      bitmap: this.imageBitmap(),
-      before: this.comparison.bitmap(),
-      overlayOnly: this.gpuPresent.active(),
-      detail: this.nativeDetail.visibleOverlay(),
-      split: this.canvasSvc.beforeAfterSplitX(),
-      gradientUrl: this.state.focusedAsset()?.thumbnailGradient,
-    });
+    paintCanvas(this, this.effectivePx());
   }
 
   // ── Gestures (#1100, spec §5.0/§5.2) — routing lives in CanvasZoomGestures ─

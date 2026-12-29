@@ -83,6 +83,7 @@ public struct EditorSessionHost: View {
   /// two can never disagree.
   @State private var builtAssetID: UUID?
   @State private var exit = EditorExit()
+  @State private var isClosing = false
 
   public var body: some View {
     let _ = keepExitCurrent()
@@ -100,6 +101,7 @@ public struct EditorSessionHost: View {
           onSelectAsset: onSelectAsset,
           filmstripSource: filmstripSource
         )
+        .environment(\.editorIsClosing, isClosing)
       } else {
         Color.clear
       }
@@ -142,10 +144,17 @@ public struct EditorSessionHost: View {
     }
   }
 
-  /// The one way out of the editor: its own button, and the host's (`EditorCloser`).
+  /// Every way back to Preview. Preview takes over the picture on the canvas,
+  /// so it is read first: the tools leave at once, the photo stays, and
+  /// `onDismiss` follows. A second call meanwhile does nothing.
   private func close(_ state: EditorState) {
-    state.handOffCanvas()
-    onDismiss()
+    guard !isClosing else { return }
+    isClosing = true
+    Task {
+      await state.handOffDevelopedCanvas()
+      onDismiss()
+      isClosing = false
+    }
   }
 
   /// `.task(id:)` can fire more than once for the same asset (a re-appear, or
