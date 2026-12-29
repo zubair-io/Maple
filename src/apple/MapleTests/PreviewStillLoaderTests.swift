@@ -79,7 +79,7 @@ final class PreviewStillLoaderTests: XCTestCase {
 
   /// Closing the editor: its own picture replaces the preview from before the
   /// edit, and nothing older or smaller comes back over it.
-  func testTheEditorsOwnPictureStaysUntilALargerOneOfItsSaveLands() async throws {
+  func testTheEditorsOwnPictureIsNotReplacedByASavedOne() async throws {
     let source = ScriptedPreviewSource([
       .bytes(try encodedImage(size: 32)), .bytes(try encodedImage(size: 90)),
       .bytes(try encodedImage(size: 64)), .bytes(try encodedImage(size: 60)),
@@ -106,11 +106,36 @@ final class PreviewStillLoaderTests: XCTestCase {
     fresh.prepare(for: "saved")
     await fresh.loadDisplayTier(maxDimension: 2048)
     XCTAssertTrue(fresh.image === developed, "the saved preview is the same, compressed")
+  }
 
-    fresh.prepare(for: "changed elsewhere")
-    XCTAssertTrue(fresh.image === developed)
-    await fresh.loadDisplayTier(maxDimension: 2048)
-    XCTAssertEqual(fresh.image?.width, 60, "a later change to the photo shows")
+  /// A photo on a server reloads twice for one save: when the app has sent
+  /// the preview, and when Maple has finished saving.
+  func testNoReloadOfItsOwnSaveReplacesTheEditorsPicture() async throws {
+    let asset = makeShareRef()
+    let source = ScriptedPreviewSource(
+      [.bytes(try encodedImage(size: 80))], thumb: try encodedImage(size: 32))
+    let loader = PreviewStillLoader(asset: asset, source: source, provider: .local())
+    loader.prepare(for: "opened")
+    await loader.loadFirstPaint(displayTierDimension: 2048, isVisible: true)
+    XCTAssertEqual(loader.image?.width, 32)
+
+    let developed = try decoded(size: 64)
+    loader.showHandedOff(
+      CanvasHandoffStill(image: developed, isDisplayPreview: false, isDeveloped: true))
+    for reload in ["preview sent", "saved", "saved again in the background"] {
+      loader.prepare(for: reload)
+      await loader.loadFirstPaint(displayTierDimension: 2048, isVisible: true)
+      XCTAssertTrue(loader.image === developed, "the thumbnail after: \(reload)")
+      await loader.loadDisplayTier(maxDimension: 2048)
+      XCTAssertTrue(loader.image === developed, "the saved preview after: \(reload)")
+    }
+    let calls = await source.calls
+    XCTAssertEqual(calls, 0, "nothing is fetched that would not be shown")
+
+    let next = try decoded(size: 48)
+    loader.showHandedOff(
+      CanvasHandoffStill(image: next, isDisplayPreview: false, isDeveloped: true))
+    XCTAssertTrue(loader.image === next, "the next edit shows")
   }
 
   private func decoded(size: Int) throws -> CGImage {
@@ -211,12 +236,16 @@ private actor ScriptedPreviewSource: ImageSource {
   }
 
   private let steps: [Step]
+  private let thumb: Data?
   private(set) var calls = 0
 
-  init(_ steps: [Step]) { self.steps = steps }
+  init(_ steps: [Step], thumb: Data? = nil) {
+    self.steps = steps
+    self.thumb = thumb
+  }
 
   func images() async throws -> [ImageRef] { [] }
-  func thumb(for ref: ImageRef) async throws -> Data? { nil }
+  func thumb(for ref: ImageRef) async throws -> Data? { thumb }
   func rawBytes(for ref: ImageRef) async throws -> Data { Data() }
   func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
 
