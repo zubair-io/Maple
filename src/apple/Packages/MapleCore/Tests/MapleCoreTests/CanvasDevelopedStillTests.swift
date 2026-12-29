@@ -10,9 +10,9 @@ import XCTest
 
 @MainActor
 final class CanvasDevelopedStillTests: XCTestCase {
-  private let full = CGSize(width: 512, height: 384)
-  private let crop = Crop(top: 0.2, left: 0.25, bottom: 0.85, right: 0.8, angle: 0)
-  private let mask = LocalAdjustment(
+  let full = CGSize(width: 512, height: 384)
+  let crop = Crop(top: 0.2, left: 0.25, bottom: 0.85, right: 0.8, angle: 0)
+  let mask = LocalAdjustment(
     mask: .radial(
       center: MaskPoint(x: 0.55, y: 0.45), radii: MaskPoint(x: 0.3, y: 0.2),
       angle: 0.4, feather: 0.5, invert: false),
@@ -105,17 +105,18 @@ final class CanvasDevelopedStillTests: XCTestCase {
 
   // MARK: - Helpers
 
-  private func cropWindow() throws -> CGRect {
+  func cropWindow() throws -> CGRect {
     let yUp = try XCTUnwrap(CropImageStage.cropRect(crop, bufferSize: full, nativeSize: full))
     return CGRect(
       x: yUp.minX, y: full.height - yUp.maxY, width: yUp.width, height: yUp.height)
   }
 
   /// A session whose canvas holds a flat gray upload of `size`.
-  private func makeCanvas(
-    of model: AdjustmentModel, size: CGSize
+  func makeCanvas(
+    of model: AdjustmentModel, size: CGSize, previewSink: (any DisplayPreviewSink)? = nil
   ) async throws -> (EditSession, GpuLiveDriver) {
-    let session = EditSession.preview(model: model)
+    let session = EditSession(
+      asset: AssetRef.preview(displayName: "IMG_0042.dng"), model: model, previewSink: previewSink)
     session.nativeImageSize = full
     session.hasLoadedSidecar = true
     let driver = GpuLiveDriver()
@@ -137,13 +138,15 @@ final class CanvasDevelopedStillTests: XCTestCase {
     return (session, driver)
   }
 
-  private func render(
-    _ model: AdjustmentModel, size: CGSize, for session: EditSession
+  func render(
+    _ model: AdjustmentModel, size: CGSize, for session: EditSession,
+    colors: CanvasColorSpace = .current
   ) async throws -> [UInt8] {
     let live = try GpuLiveSession(
       pixels: flat(size), width: Int(size.width), height: Int(size.height))
     let bytes = try await live.renderToBuffer(
-      model: model, asShotCCT: session.asShotCCT, asShotTint: session.asShotTint)
+      model: model, asShotCCT: session.asShotCCT, asShotTint: session.asShotTint,
+      targetColorSpace: colors)
     await live.close()
     return try XCTUnwrap(bytes)
   }
@@ -157,14 +160,14 @@ final class CanvasDevelopedStillTests: XCTestCase {
     return [UInt8](data)
   }
 
-  private func slice(_ pixels: [UInt8], window: CGRect) -> [UInt8] {
+  func slice(_ pixels: [UInt8], window: CGRect) -> [UInt8] {
     (Int(window.minY)..<Int(window.maxY)).flatMap { y in
       let row = (y * Int(full.width) + Int(window.minX)) * 3
       return pixels[row..<(row + Int(window.width) * 3)]
     }
   }
 
-  private func meanDifference(_ a: [UInt8], _ b: [UInt8]) -> Double {
+  func meanDifference(_ a: [UInt8], _ b: [UInt8]) -> Double {
     XCTAssertEqual(a.count, b.count)
     let total = zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
     return Double(total) / Double(max(a.count, 1))
