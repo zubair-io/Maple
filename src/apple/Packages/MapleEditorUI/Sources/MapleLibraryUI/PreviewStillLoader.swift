@@ -38,8 +38,8 @@ final class PreviewStillLoader {
   @ObservationIgnored private var displayTierUnavailable = false
   @ObservationIgnored private var firstPaintFailed = false
   @ObservationIgnored private var preparedKey: String?
-  /// The still the editor opened with, handed back: nothing smaller replaces
-  /// it before the page reloads.
+  /// The still the editor opened with, handed back: no smaller thumbnail
+  /// replaces it before the page reloads.
   @ObservationIgnored private var handedOffLongEdge = 0
   /// The edits in the editor's own picture, while that is on screen. A saved
   /// preview is from before them, or this picture compressed, so none is
@@ -204,15 +204,16 @@ final class PreviewStillLoader {
     preparedKey = preparedKey ?? ""
   }
 
-  /// Nothing smaller replaces the display tier, or the still the editor
-  /// handed back, once it is shown.
+  /// No thumbnail replaces the display tier, or a larger still the editor
+  /// handed back. The display tier may be the smaller one, of a tight crop.
   private func show(_ still: CGImage, isDisplayTier: Bool) {
     if isDisplayTier {
       hasDisplayTier = true
       isDisplayTierSettled = true
     }
-    guard !showsEditorPicture, max(still.width, still.height) >= handedOffLongEdge,
-      isDisplayTier || !hasDisplayTier
+    guard !showsEditorPicture,
+      isDisplayTier
+        || (!hasDisplayTier && max(still.width, still.height) >= handedOffLongEdge)
     else { return }
     image = still
     phase = .loaded
