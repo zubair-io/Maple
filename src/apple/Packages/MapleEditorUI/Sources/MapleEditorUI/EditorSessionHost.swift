@@ -83,7 +83,7 @@ public struct EditorSessionHost: View {
   /// two can never disagree.
   @State private var builtAssetID: UUID?
   @State private var exit = EditorExit()
-  @State private var isClosing = false
+  @State private var closing = EditorClose()
 
   public var body: some View {
     let _ = keepExitCurrent()
@@ -101,7 +101,7 @@ public struct EditorSessionHost: View {
           onSelectAsset: onSelectAsset,
           filmstripSource: filmstripSource
         )
-        .environment(\.editorIsClosing, isClosing)
+        .environment(\.editorIsClosing, closing.isUnderWay)
       } else {
         Color.clear
       }
@@ -127,6 +127,7 @@ public struct EditorSessionHost: View {
       if closer?.editor === exit { closer?.editor = nil }
       // It holds this view, and so the photo, until it is let go.
       exit.close = nil
+      closing.drop()
       // S5 spec risk #4b — flush the debounced sidecar write before
       // tear-down so an undo-then-leave persists the right value.
       let session = self.session
@@ -146,15 +147,9 @@ public struct EditorSessionHost: View {
 
   /// Every way back to Preview. Preview takes over the picture on the canvas,
   /// so it is read first: the tools leave at once, the photo stays, and
-  /// `onDismiss` follows. A second call meanwhile does nothing.
+  /// `onDismiss` follows, if this editor still shows this photo.
   private func close(_ state: EditorState) {
-    guard !isClosing else { return }
-    isClosing = true
-    Task {
-      await state.handOffDevelopedCanvas()
-      onDismiss()
-      isClosing = false
-    }
+    closing.start(after: { await state.handOffDevelopedCanvas() }, then: onDismiss)
   }
 
   /// `.task(id:)` can fire more than once for the same asset (a re-appear, or
@@ -165,8 +160,8 @@ public struct EditorSessionHost: View {
   /// with no way to zoom out (#3540). One state per asset.
   private func buildState() {
     if let state, state.session === session, builtAssetID == session.asset.id { return }
-    let built = EditorState(session: session)
-    state = built
+    closing.drop()
+    state = EditorState(session: session)
     builtAssetID = session.asset.id
   }
 }
