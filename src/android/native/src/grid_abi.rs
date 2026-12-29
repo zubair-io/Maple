@@ -144,6 +144,16 @@ pub unsafe extern "C" fn maple_android_grid_set_scroll(handle: *mut c_void, scro
     })
 }
 
+/// Pulls the tiles past the top (negative) or the bottom (positive) edge by a
+/// finger's travel in dp.
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_set_pull(handle: *mut c_void, pull: f32) {
+    guarded((), || {
+        grid(handle)?.set_pull(pull);
+        Ok(())
+    });
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn maple_android_grid_next_request(handle: *mut c_void) -> i32 {
     guarded(-1, || {
