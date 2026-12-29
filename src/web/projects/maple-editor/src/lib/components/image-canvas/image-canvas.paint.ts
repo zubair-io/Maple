@@ -14,7 +14,7 @@ export function paintCanvas(host: ImageCanvasComponent, { canvasW, canvasH }: Ef
     canvasW,
     canvasH,
     pan: host.canvasSvc.pan(),
-    bitmap: host.imageBitmap() ?? handed,
+    bitmap: host.frameHandoff.ownBitmap() ?? handed ?? host.imageBitmap(),
     before: host.comparison.bitmap(),
     overlayOnly: host.gpuPresent.active() && !handed,
     detail: host.nativeDetail.visibleOverlay(),

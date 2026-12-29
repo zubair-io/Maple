@@ -135,7 +135,8 @@ export class ImageCanvasComponent
   readonly frameHandoff = new ImageCanvasFrameHandoff(
     {
       canvasSvc: this.canvasSvc,
-      ownFrameShown: computed(() => this.gpuPresent.active() || this.imageBitmap() !== null),
+      imageBitmap: this.imageBitmap,
+      gpuShown: computed(() => this.gpuPresent.active()),
     },
     inject(PhotoFrameHandoffService),
   );
