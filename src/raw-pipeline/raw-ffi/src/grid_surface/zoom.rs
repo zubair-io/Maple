@@ -6,7 +6,7 @@
 //! `maple_grid_render` of that refresh, and takes the grid's scroll offset
 //! and height over whenever `maple_grid_take_moved` says so.
 
-use super::{with_grid, MapleGrid};
+use super::{with_grid, MapleGrid, Upload};
 use crate::error::{catch_panic_rc, set_last_error};
 
 /// Two fingers came down around a point of the viewport (points). Returns
@@ -247,11 +247,9 @@ pub unsafe extern "C" fn maple_grid_deliver_whole(
         let pixels = std::slice::from_raw_parts(rgba, len);
         match grid.model.deliver_whole(id, width, height, is_sharp) {
             Some(whole) => {
-                let (device, queue) = (&grid.device, &grid.queue);
-                i32::from(
-                    grid.renderer
-                        .upload_whole(device, queue, shape, whole, pixels),
-                )
+                grid.uploads
+                    .push(Upload::Whole(shape, whole, pixels.to_vec()));
+                1
             }
             None => 0,
         }

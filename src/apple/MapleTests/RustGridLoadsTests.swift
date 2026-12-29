@@ -199,8 +199,7 @@ final class RustGridLoadsTests: XCTestCase {
       feeder.grid?.moveSelection(columns: 0, rows: 0), 2, "the changed photo stays selected")
   }
 
-  /// A second frame in a refresh has no drawable to go to and holds up the
-  /// main thread.
+  /// A second frame in a refresh would hold up the next refresh's.
   func testARefreshDrawsOnceHoweverOftenItScrolls() async throws {
     let photos = try Photos()
     let (feeder, loads) = makeGrid(photos, showing: assets(0..<300))
@@ -215,9 +214,8 @@ final class RustGridLoadsTests: XCTestCase {
       feeder.tick()
       try await Task.sleep(for: .milliseconds(17))
     }
-    // A refresh is left out when the display has not caught up.
     let drawn = feeder.framesDrawn - before
-    XCTAssertTrue((5...10).contains(drawn), "\(drawn) frames for 10 refreshes")
+    XCTAssertEqual(drawn, 10, "one frame for each refresh, and none left out")
     for _ in 1...2 { feeder.tick() }
     XCTAssertGreaterThan(feeder.framesDrawn - before, drawn, "the last position is drawn too")
   }

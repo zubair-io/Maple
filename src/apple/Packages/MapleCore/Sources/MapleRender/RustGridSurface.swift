@@ -162,7 +162,8 @@ public final class RustGridSurface {
     return id < 0 ? nil : Int(id)
   }
 
-  /// Draws if anything changed; returns whether it drew.
+  /// Has the grid drawn on its own thread if anything changed; returns whether
+  /// anything did. Never waits for the display.
   @discardableResult
   public func render() -> Bool {
     let rc = maple_grid_render(handle)
@@ -199,7 +200,9 @@ public final class RustGridSurface {
   nonisolated static func pixels(
     of image: CGImage, width: Int, height: Int, in rect: CGRect
   ) -> [UInt8]? {
-    guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+    guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else {
+      return nil
+    }
     var pixels = [UInt8](repeating: 0, count: width * height * 4)
     let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
       guard

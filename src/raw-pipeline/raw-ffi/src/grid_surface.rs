@@ -2,23 +2,25 @@
 //!
 //! The host owns scrolling, reading files and decoding tiles; it passes the
 //! scroll offset in and hands back `cell` × `cell` RGBA8 tiles for the ids
-//! the grid asks for. Every entry runs on the host's main thread. The grid
-//! shares the process GPU device with the editor but keeps its own surface.
+//! the grid asks for. Every entry runs on the host's main thread and none
+//! waits for the display: drawing has its own thread (`grid_drawing`). The
+//! grid shares the process GPU device with the editor but keeps its own
+//! surface.
 
 mod zoom;
 
 use std::ffi::c_void;
-use std::time::Instant;
 
 use maple_surfaces::atlas::{AtlasShape, Slot};
 use maple_surfaces::grid::{slots_needed, GridModel, TileInstance};
 use maple_surfaces::layout::Spacing;
 use maple_surfaces::render::GridRenderer;
 use maple_surfaces::theme::GridColours;
+use maple_surfaces::wholes::{Whole, WholeShape};
 
-use crate::drawable_backlog::DrawableBacklog;
 use crate::error::{catch_panic, catch_panic_rc, set_last_error};
 use crate::gpu_live::{shared_device, SharedDevice};
+use crate::grid_drawing::{GridDrawing, Screen};
 
 /// 320 px cells cover a 180 pt tile at 2x with little upscaling.
 const CELL: u32 = 320;
@@ -26,16 +28,83 @@ const MIN_LAYERS: u32 = 3;
 const MAX_ATLAS_SIDE: u32 = 4096;
 
 pub struct MapleGrid {
+    drawing: GridDrawing<GridScreen>,
+    model: GridModel,
+    colours: GridColours,
+    /// Photos that arrived since the last render.
+    uploads: Vec<Upload>,
+    max_side: u32,
+    /// The last frame could not be drawn; draw again even if nothing changed.
+    redraw: bool,
+}
+
+/// A photo's RGBA8 pixels and where they go.
+enum Upload {
+    Tile(Slot, Vec<u8>),
+    /// `WholeShape` is the model's when the photo arrived.
+    Whole(WholeShape, Whole, Vec<u8>),
+}
+
+struct Scene {
+    tiles: Vec<TileInstance>,
+    scale: f32,
+    colours: GridColours,
+}
+
+/// The host's layer, used by the drawing thread only.
+struct GridScreen {
     surface: wgpu::Surface<'static>,
     device: std::sync::Arc<wgpu::Device>,
     queue: std::sync::Arc<wgpu::Queue>,
     config: wgpu::SurfaceConfiguration,
     renderer: GridRenderer,
-    model: GridModel,
-    tiles: Vec<TileInstance>,
-    /// The last frame could not be drawn; draw again even if nothing changed.
-    redraw: bool,
-    backlog: DrawableBacklog,
+}
+
+impl Screen for GridScreen {
+    type Scene = Scene;
+    type Upload = Upload;
+    type Frame = wgpu::SurfaceTexture;
+
+    fn upload(&mut self, upload: Upload) {
+        let (device, queue) = (&self.device, &self.queue);
+        match upload {
+            Upload::Tile(slot, pixels) => self.renderer.upload(queue, slot, &pixels),
+            Upload::Whole(shape, whole, pixels) => self
+                .renderer
+                .upload_whole(device, queue, shape, whole, &pixels),
+        };
+    }
+
+    fn next_frame(&mut self, size: (u32, u32)) -> Result<Self::Frame, String> {
+        if size != (self.config.width, self.config.height) {
+            (self.config.width, self.config.height) = size;
+            self.surface.configure(&self.device, &self.config);
+        }
+        match self.surface.get_current_texture() {
+            Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+                self.surface.configure(&self.device, &self.config);
+                self.surface.get_current_texture()
+            }
+            frame => frame,
+        }
+        .map_err(|error| format!("grid frame: {error}"))
+    }
+
+    fn draw(&mut self, frame: Self::Frame, scene: &Scene) {
+        let view = frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        self.renderer.set_colours(scene.colours);
+        self.renderer.draw(
+            &self.device,
+            &self.queue,
+            &view,
+            (self.config.width, self.config.height),
+            scene.scale,
+            &scene.tiles,
+        );
+        frame.present();
+    }
 }
 
 fn atlas_shape(adapter: &wgpu::Adapter, screen_width: f32, screen_height: f32) -> AtlasShape {
@@ -82,9 +151,8 @@ unsafe fn create(
         width: 1,
         height: 1,
         present_mode: wgpu::PresentMode::Fifo,
-        // Three drawables. With two, one on screen and one queued, asking for
-        // the next blocks the main thread until the display lets one go,
-        // which on a 120 Hz phone missed almost every refresh while scrolling.
+        // Three drawables. With two, one on screen and one queued, a 120 Hz
+        // phone missed almost every refresh while scrolling.
         desired_maximum_frame_latency: 2,
         alpha_mode: wgpu::CompositeAlphaMode::Opaque,
         view_formats: vec![],
@@ -92,72 +160,42 @@ unsafe fn create(
     surface.configure(device, &config);
     let shape = atlas_shape(adapter, screen_width, screen_height);
     let renderer = GridRenderer::new(device, format, shape);
-    Ok(MapleGrid {
+    let drawing = GridDrawing::start(GridScreen {
         surface,
         device: device.clone(),
         queue: queue.clone(),
         config,
         renderer,
+    })?;
+    Ok(MapleGrid {
+        drawing,
         model: GridModel::new(shape),
-        tiles: Vec::new(),
+        colours: GridColours::dark(),
+        uploads: Vec::new(),
+        max_side: device.limits().max_texture_dimension_2d,
         redraw: false,
-        backlog: DrawableBacklog::default(),
     })
 }
 
 impl MapleGrid {
-    fn resize(&mut self, width: f32, height: f32, scale: f32) {
-        self.model.set_viewport(width, height, scale);
-        let max_side = self.device.limits().max_texture_dimension_2d;
-        let (device_width, device_height) = self.model.device_size();
-        let size = (device_width.min(max_side), device_height.min(max_side));
-        if size != (self.config.width, self.config.height) {
-            (self.config.width, self.config.height) = size;
-            self.surface.configure(&self.device, &self.config);
-        }
-    }
-
+    /// Hands what changed to the drawing thread; true when there is a new
+    /// scene to draw.
     fn render(&mut self) -> Result<bool, String> {
-        let dirty = self.model.take_dirty();
-        if !dirty && !self.redraw {
-            return Ok(false);
-        }
-        if self.backlog.takes_a_break() {
-            self.redraw = true;
-            return Ok(false);
-        }
-        let drawn = self.draw();
-        self.redraw = drawn.is_err();
-        drawn.map(|()| true)
-    }
-
-    fn draw(&mut self) -> Result<(), String> {
-        let asked = Instant::now();
-        let frame = match self.surface.get_current_texture() {
-            Ok(frame) => frame,
-            Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
-                self.surface.configure(&self.device, &self.config);
-                self.surface
-                    .get_current_texture()
-                    .map_err(|error| format!("grid frame: {error}"))?
+        let is_new = self.model.take_dirty() || self.redraw;
+        let scene = is_new.then(|| {
+            let mut tiles = Vec::new();
+            self.model.fill_instances(&mut tiles);
+            Scene {
+                tiles,
+                scale: self.model.scale(),
+                colours: self.colours,
             }
-            Err(error) => return Err(format!("grid frame: {error}")),
-        };
-        self.backlog.waited(asked.elapsed());
-        let view = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-        self.model.fill_instances(&mut self.tiles);
-        self.renderer.draw(
-            &self.device,
-            &self.queue,
-            &view,
-            (self.config.width, self.config.height),
-            self.model.scale(),
-            &self.tiles,
-        );
-        frame.present();
-        Ok(())
+        });
+        let (width, height) = self.model.device_size();
+        let size = (width.min(self.max_side), height.min(self.max_side));
+        let shown = self.drawing.show(&mut self.uploads, scene, size);
+        self.redraw = shown.is_err();
+        shown.map(|()| is_new)
     }
 }
 
@@ -223,7 +261,7 @@ pub unsafe extern "C" fn maple_grid_resize(
     scale: f32,
 ) {
     with_grid("grid_resize", grid, (), |grid| {
-        grid.resize(width, height, scale)
+        grid.model.set_viewport(width, height, scale)
     });
 }
 
@@ -295,11 +333,11 @@ pub unsafe extern "C" fn maple_grid_set_spacing(
 #[no_mangle]
 pub unsafe extern "C" fn maple_grid_set_light(grid: *mut MapleGrid, light: bool) {
     with_grid("grid_set_light", grid, (), |grid| {
-        grid.renderer.set_colours(if light {
+        grid.colours = if light {
             GridColours::light()
         } else {
             GridColours::dark()
-        });
+        };
         grid.redraw = true;
     });
 }
@@ -435,7 +473,10 @@ unsafe fn deliver(
         }
         let pixels = std::slice::from_raw_parts(rgba, len);
         match place(&mut grid.model, id) {
-            Some(slot) => i32::from(grid.renderer.upload(&grid.queue, slot, pixels)),
+            Some(slot) => {
+                grid.uploads.push(Upload::Tile(slot, pixels.to_vec()));
+                1
+            }
             None => 0,
         }
     })
@@ -522,9 +563,10 @@ pub unsafe extern "C" fn maple_grid_select(grid: *mut MapleGrid, index: u32) -> 
     })
 }
 
-/// Draws if anything changed. Returns 1 when it drew, 0 when nothing
-/// changed, -1 when the surface failed (see `maple_last_error`), 99 for a
-/// contained panic.
+/// Has the grid drawn on its own thread if anything changed. Returns 1 when
+/// there is something new to draw, 0 when nothing changed, -1 when the surface
+/// failed since the last call (see `maple_last_error`), 99 for a contained
+/// panic.
 ///
 /// # Safety
 /// `grid` is null or a live grid.
