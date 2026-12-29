@@ -84,6 +84,7 @@ struct EditorSurface: View {
 
   @Environment(\.mapleLayout) private var layout
   @Environment(\.editorArrangement) private var arrangement
+  @Environment(\.editorControlsKeepBottomSafeArea) private var keepsBottomSafeArea
 
   /// Presets sheet / popover.
   @State private var presetsOpen = false
@@ -306,7 +307,7 @@ struct EditorSurface: View {
             .coversCanvas()
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .ignoresSafeArea(edges: .bottom)
+          .ignoresSafeArea(edges: keepsBottomSafeArea ? [] : .bottom)
         }
       } else {
         EditorControls(
