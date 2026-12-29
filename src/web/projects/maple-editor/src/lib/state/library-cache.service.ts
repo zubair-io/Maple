@@ -197,20 +197,22 @@ export class LibraryCache {
     return unsubscribe;
   }
 
-  /** The edits in each preview published below. */
-  private readonly publishedEdits = new Map<AssetId, string>();
+  /** The edits in each preview published below. They count only while its URL is cached. */
+  private readonly publishedEdits = new Map<AssetId, { url: string; edits: string }>();
 
   /** The preview just saved with these edits replaces the one from before them,
    * where one is loaded, loading or shown. */
   publishPreview(id: AssetId, preview: Blob, edits: string): void {
     if (!this.previewChannel.isInUse(id)) return;
-    this.publishedEdits.set(id, edits);
-    this.previewChannel.cacheUrl(id, URL.createObjectURL(preview));
+    const url = URL.createObjectURL(preview);
+    this.publishedEdits.set(id, { url, edits });
+    this.previewChannel.cacheUrl(id, url);
   }
 
   /** Whether the preview is known to show exactly these edits. */
   previewShows(id: AssetId, edits: string): boolean {
-    return this.publishedEdits.get(id) === edits;
+    const published = this.publishedEdits.get(id);
+    return published?.edits === edits && this.previewChannel.get(id) === published.url;
   }
 
   // ── Reset ──────────────────────────────────────────────────────────────────

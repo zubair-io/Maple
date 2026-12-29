@@ -79,6 +79,23 @@ final class PreviewStillLoaderTests: XCTestCase {
     XCTAssertEqual(loader.image?.width, 40)
   }
 
+  /// The editor's own picture could not be read, and its edit is a tight crop:
+  /// the saved preview is smaller than the still the editor opened with.
+  func testASmallerSavedPreviewReplacesTheStillTheEditorOpenedWith() async throws {
+    let source = ScriptedPreviewSource(
+      [.bytes(try encodedImage(size: 48))], thumb: try encodedImage(size: 32))
+    let loader = PreviewStillLoader(asset: makeShareRef(), source: source, provider: .local())
+    let opened = try decoded(size: 64)
+    loader.showHandedOff(CanvasHandoffStill(image: opened, isDisplayPreview: true))
+    loader.prepare(for: loader.reloadKey)
+    await loader.loadFirstPaint(displayTierDimension: 2048, isVisible: true)
+    XCTAssertTrue(loader.image === opened, "the thumbnail does not replace it")
+    await loader.loadDisplayTier(maxDimension: 2048)
+    XCTAssertEqual(loader.image?.width, 48)
+    await loader.loadFirstPaint(displayTierDimension: 2048, isVisible: true)
+    XCTAssertEqual(loader.image?.width, 48, "no thumbnail comes back over it")
+  }
+
   /// Closing the editor: its own picture replaces the preview from before the
   /// edit, and nothing older or smaller comes back over it.
   func testTheEditorsOwnPictureIsNotReplacedByASavedOne() async throws {

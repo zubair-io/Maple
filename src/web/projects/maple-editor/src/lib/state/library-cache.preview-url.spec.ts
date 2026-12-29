@@ -118,6 +118,37 @@ describe('LibraryCache.subscribePreviewUrl', () => {
     }
   });
 
+  it('forgets which edits a saved preview shows once it has left the cache', async () => {
+    const previewBlob = vi.fn(async () => new Blob(['loaded']));
+    const { svc } = setup({ previewBlob, thumbBlob: vi.fn() });
+    const id = 'lib:2026/a.jpg' as AssetId;
+
+    const { createObjectURL, revokeObjectURL } = URL;
+    let made = 0;
+    URL.createObjectURL = vi.fn(() => `blob:${++made}`);
+    URL.revokeObjectURL = vi.fn();
+    try {
+      svc.subscribePreviewUrl(id, () => {})();
+      await settle();
+      svc.publishPreview(id, new Blob(['saved']), 'exposure 1');
+      expect(svc.previewShows(id, 'exposure 1')).toBe(true);
+
+      for (let i = 0; i < 64; i++) {
+        svc.subscribePreviewUrl(`lib:2026/other-${i}.jpg` as AssetId, () => {})();
+      }
+      await settle();
+      expect(svc.previewShows(id, 'exposure 1'), 'evicted').toBe(false);
+
+      const seen: (string | undefined)[] = [];
+      svc.subscribePreviewUrl(id, (url) => seen.push(url))();
+      expect(seen, 'it is gone from the cache').toEqual([undefined]);
+      await settle();
+      expect(svc.previewShows(id, 'exposure 1'), 'another one loaded').toBe(false);
+    } finally {
+      Object.assign(URL, { createObjectURL, revokeObjectURL });
+    }
+  });
+
   it('Hosted (FS-Access) id routes through HostedPreviewResolver and shows its blob', async () => {
     const resolve = vi.fn(async (_id, _getBytes, getSourceIdentity, getSourceSnapshot) => {
       expect(await getSourceIdentity('lib:2026/a.dng')).toEqual({
