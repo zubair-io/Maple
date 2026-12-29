@@ -122,11 +122,17 @@ describe('snapshotFrame', () => {
   });
 
   it('applies the crop when the Crop tool was showing the whole photo', () => {
-    const crop = { top: 0.1, left: 0.25, bottom: 0.6, right: 0.75, angle: 90 };
+    const crop = { top: 0.1, left: 0.25, bottom: 0.6, right: 0.75, angle: 10 };
     const copy = snapshotFrame({ pixels: picture(1, 1), width: 1000, height: 800 }, crop);
     expect([copy?.width, copy?.height]).toEqual([500, 400]);
     expect(calls).toContainEqual(['translate', 250, 320]);
-    expect(calls).toContainEqual(['rotate', Math.PI / 2]);
+    expect(calls).toContainEqual(['rotate', (10 * Math.PI) / 180]);
+  });
+
+  it('turns the shape with a crop turned a quarter', () => {
+    const crop = { top: 0.1, left: 0.25, bottom: 0.6, right: 0.75, angle: 90 };
+    const copy = snapshotFrame({ pixels: picture(1, 1), width: 1000, height: 800 }, crop);
+    expect([copy?.width, copy?.height]).toEqual([400, 500]);
   });
 
   it('hands nothing when the surface reads back empty', () => {
@@ -137,6 +143,8 @@ describe('snapshotFrame', () => {
   it('leaves the viewer to its own preview when the surface cannot be read', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       scale: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
       drawImage: () => {
         throw new DOMException('no', 'InvalidStateError');
       },
