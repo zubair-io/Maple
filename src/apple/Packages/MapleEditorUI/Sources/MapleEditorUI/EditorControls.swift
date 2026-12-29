@@ -1,5 +1,5 @@
-import MapleRender
 import MapleCanvasUI
+import MapleRender
 import MapleTheme
 import SwiftUI
 
@@ -25,6 +25,7 @@ public struct EditorControls: View {
   @Environment(\.mapleLayout) private var layout
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.statusRegions) private var statusRegions
+  @Environment(\.editorControlsKeepBottomSafeArea) private var keepsBottomSafeArea
 
   public var body: some View {
     GeometryReader { geometry in
@@ -54,7 +55,7 @@ public struct EditorControls: View {
       .coversCanvas()
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .ignoresSafeArea(edges: .bottom)
+    .ignoresSafeArea(edges: keepsBottomSafeArea ? [] : .bottom)
   }
 
   @ViewBuilder private func tabletControls(in geometry: GeometryProxy) -> some View {
