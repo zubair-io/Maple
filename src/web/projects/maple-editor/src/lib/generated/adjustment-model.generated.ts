@@ -478,3 +478,6 @@ export const PARAMETRIC_AXIS = {
   top: 105.92414,
   referenceMax: 4.0,
 } as const;
+
+/** A crop angle this close to a quarter turn, in degrees, counts as one. */
+export const EXACT_ANGLE_EPS = 0.01;
