@@ -24,7 +24,7 @@ struct RailEditorChrome: View {
       let layout = RailEditorLayout(size: geometry.size)
       ZStack {
         #if os(iOS)
-          if geometry.safeAreaInsets.top > 0 { StatusBarFade() }
+          StatusFade()
         #endif
         // A hidden panel shows no value, so the photo does.
         if isFolded { EditorValueHUD(state: state) }
@@ -141,31 +141,6 @@ struct RailEditorChrome: View {
     }
   }
 }
-
-#if os(iOS)
-  /// Keeps the clock and battery readable over a bright photo, with the fade
-  /// Preview's bar has at the bottom.
-  private struct StatusBarFade: View {
-    var body: some View {
-      Color.clear
-        .frame(height: TransitTokens.space[1])
-        .background {
-          LinearGradient(
-            stops: [
-              .init(color: MuiTokens.bg.opacity(0.86), location: 0),
-              .init(color: MuiTokens.bg.opacity(0.55), location: 0.55),
-              .init(color: MuiTokens.bg.opacity(0), location: 1),
-            ],
-            startPoint: .top, endPoint: .bottom
-          )
-          .ignoresSafeArea(edges: [.top, .horizontal])
-        }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-  }
-#endif
 
 /// The controls own the wheel over them, and bound where a photo can be
 /// panned clear of them.
