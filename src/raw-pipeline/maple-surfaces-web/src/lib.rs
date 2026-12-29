@@ -6,6 +6,8 @@
 
 #![cfg(target_arch = "wasm32")]
 
+mod zoom;
+
 use maple_surfaces::atlas::AtlasShape;
 use maple_surfaces::grid::GridModel;
 use maple_surfaces::grid::TileInstance;
