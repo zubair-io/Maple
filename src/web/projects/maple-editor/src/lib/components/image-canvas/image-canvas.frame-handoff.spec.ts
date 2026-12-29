@@ -13,6 +13,7 @@ import {
   snapshotFrame,
   viewOf,
 } from './image-canvas.frame-handoff';
+import type { DetailOverlay } from './image-canvas.native-detail';
 import { ImageCanvasService } from './image-canvas.service';
 import {
   PhotoFrameHandoffService,
@@ -132,6 +133,22 @@ describe('snapshotFrame', () => {
     expect(snapshotFrame({ ...source, width: 5000, height: 4000 }, null, 6000)?.width).toBe(5000);
   });
 
+  it('keeps the sharp patch of a zoomed photo, in its place and at its own pixels', () => {
+    const base = picture(1, 1);
+    const detail = {
+      bitmap: { width: 1600, height: 1200 } as ImageBitmap,
+      rect: { x: 2000, y: 1000, width: 1600, height: 1200 },
+      nativeW: 6000,
+      nativeH: 4000,
+    };
+    const copy = snapshotFrame({ pixels: base, width: 2560, height: 1707, detail }, null, 6000);
+    expect([copy?.width, copy?.height]).toEqual([6000, 4000]);
+    expect(calls.filter(([name]) => name === 'drawImage').slice(0, 2)).toEqual([
+      ['drawImage', base, 0, 0, 6000, 4000],
+      ['drawImage', detail.bitmap, 2000, 1000, 1600, 1200],
+    ]);
+  });
+
   it('applies the crop when the Crop tool was showing the whole photo', () => {
     const crop = { top: 0.1, left: 0.25, bottom: 0.6, right: 0.75, angle: 10 };
     const copy = snapshotFrame({ pixels: picture(1, 1), width: 1000, height: 800 }, crop);
@@ -213,12 +230,14 @@ describe('ImageCanvasFrameHandoff', () => {
   it("never takes the last photo's bitmap for the one that is still loading", () => {
     const { service, handoff, imageBitmap } = harness();
     const bitmapOf = (width: number) => ({ width, height: 10 }) as ImageBitmap;
+    const detail = { nativeW: 60 } as DetailOverlay;
     const shownFor = (assetId: AssetId) =>
       shownFrameOf({
         currentAssetId: assetId,
         frameHandoff: handoff,
         imageBitmap,
         gpuPresent: { surface: null },
+        nativeDetail: { visibleOverlay: () => detail },
         canvasSvc: { paintedAspect: () => null },
         cropSession: { active: () => false },
         hasProvisionalPreview: () => false,
@@ -229,6 +248,7 @@ describe('ImageCanvasFrameHandoff', () => {
     handoff.open(A);
     imageBitmap.set(bitmapOf(20));
     expect(shownFor(A)?.source?.width).toBe(20);
+    expect(shownFor(A)?.source?.detail).toBe(detail);
 
     // B is open but not decoded: A's bitmap is still the one on the canvas.
     handoff.open(B);

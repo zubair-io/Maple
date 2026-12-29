@@ -50,6 +50,10 @@ extension EditSession {
     let isRaw = await renderActor.resolvedIsRaw(for: asset.id) ?? asset.isRaw
     let identity = GpuUploadIdentity(
       decodeGeneration: snapshot.decodeGeneration, crop: wanted.crop)
+    // As the live present draws them: masks in place on the cropped upload,
+    // the ones switched off left out.
+    let shown = await renderModel(
+      remappedThrough: .cropToFullFrame(wanted.crop, nativeSize: nativeImageSize))
     guard model == wanted, driver.isOpen(coveringWidth: 1, height: 1, identity: identity) else {
       return nil
     }
@@ -59,7 +63,7 @@ extension EditSession {
     let colors = CanvasColorSpace.current
     // The white balance anchor of the live present, whose chain this reruns.
     let bytes = try? await live.renderToBuffer(
-      model: wanted,
+      model: shown,
       asShotCCT: isRaw ? (wbDeltaAnchor?.temperature ?? asShotCCT) : 6500,
       asShotTint: isRaw ? (wbDeltaAnchor?.tint ?? asShotTint) : 0,
       inputShape: driver.inputShape, wbFrame: driver.uploadedWbFrame, targetColorSpace: colors)
