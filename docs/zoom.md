@@ -333,3 +333,12 @@ The state length, op codes, query codes and stop codes have one definition, `src
 ## Desktop shell (GPUI)
 
 The GPUI desktop editor (`src/desktop/src/editor/zoom.rs`) runs the shared zoom model in Preview's frame, the whole window less the Info pane, with the chrome floating over the photo. Its frames develop the whole photo on the GPU at the size it is drawn, held to what one storage binding carries (8 MP on a device at wgpu's 128 MiB floor). From 100% up, `src/desktop/src/editor/detail.rs` draws the native-detail patch over that frame: `native_detail_should_render`, `detail_rect`, `patch_rect` and `published_patch_covers` pick the part and decide when a pan has left it, and `render_detail_base_cancellable` with `render_detail_tile_cancellable` develop it on the CPU, 150 ms after the zoom, the pan and the edit rest. The patch is dropped as soon as the edit changes, so a slider drag shows the GPU frame alone. A JPEG or TIFF takes the same patch from `RasterDetailImage`, decoded once per photo and kept while it stays open. A model the tile entry refuses keeps the bounded frame.
+
+## Photo grid pinch (#6876)
+
+The photo grid's pinch has nothing to do with `pixelScale`. It is a separate model in `src/raw-pipeline/maple-surfaces/src/zoom.rs`, shared by Apple, Android and the web; the Windows and Linux app draws its own grid and has none.
+
+- **Levels:** whole photos (one to a row, uncropped, full width), then a few fixed numbers of columns around the grid's own spacing. On a phone: 1, 3, 5, 9 and 13 across.
+- **Motion:** the photo under the fingers stays there and leads, and its row reflows around it. The other rows cross-fade between the two levels. `Feel::DEFAULT` holds every number that decides the feel: how far a pinch has to go to change level, the settle, the bounce, the fade, how a pull past the last level gives, and how much a flick counts. A host with Reduce Motion on calls `set_calm`.
+- **Host contract:** stop scrolling at the start of a pinch and pass the fingers in; call `advance` once a frame, before that frame's one draw; when `take_moved` says so, take the content height and scroll position from the grid. A pinch update never draws by itself.
+- **Remembered level:** the host stores `zoom()` once the zoom rests: 0 for whole photos, negative for the host's own spacing, otherwise the columns across, or the tile's side in points where the host sizes tiles by width.
