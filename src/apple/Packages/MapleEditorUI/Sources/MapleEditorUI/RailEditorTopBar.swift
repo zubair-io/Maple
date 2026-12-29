@@ -19,6 +19,7 @@ struct RailEditorTopBar: View {
   @Binding var showsScopesPanel: Bool
 
   @Environment(\.editorCommandRouter) private var router
+  @Environment(\.photoShowsClose) private var showsClose
 
   /// The pill's buttons and Close leave no room for the histogram below this.
   private static let narrowest: CGFloat = 446
@@ -34,13 +35,13 @@ struct RailEditorTopBar: View {
       if layout == .side {
         ZStack(alignment: .trailing) {
           pill.frame(maxWidth: .infinity)
-          close
+          if showsClose { close }
         }
       } else {
         HStack(spacing: 6) {
           Spacer(minLength: 0)
           pill
-          close
+          if showsClose { close }
         }
       }
     }
