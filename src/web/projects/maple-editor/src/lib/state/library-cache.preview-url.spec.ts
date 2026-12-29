@@ -14,6 +14,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, vi } from 'vitest';
 
+import { BlobUrlChannel } from './blob-url-channel';
 import { LibraryCache } from './library-cache.service';
 import { LibraryStore } from './library-store.service';
 import { HostedPreviewResolver } from './hosted-preview-resolver.service';
@@ -46,6 +47,16 @@ function setup(
     ],
   });
   return { svc: TestBed.inject(LibraryCache), hostedPreview };
+}
+
+/** Every `edits …` the cache holds on to, in its own maps or its channels'. */
+function rememberedEdits(svc: LibraryCache): string[] {
+  const channels = Object.values(svc).filter((it) => it instanceof BlobUrlChannel);
+  return [svc, ...channels]
+    .flatMap((owner) => Object.values(owner))
+    .filter((it): it is Map<unknown, unknown> => it instanceof Map)
+    .flatMap((map) => [...map.values()].map((it) => JSON.stringify(it) ?? ''))
+    .filter((it) => it.includes('edits '));
 }
 
 describe('LibraryCache.subscribePreviewUrl', () => {
@@ -144,6 +155,31 @@ describe('LibraryCache.subscribePreviewUrl', () => {
       expect(seen, 'it is gone from the cache').toEqual([undefined]);
       await settle();
       expect(svc.previewShows(id, 'exposure 1'), 'another one loaded').toBe(false);
+    } finally {
+      Object.assign(URL, { createObjectURL, revokeObjectURL });
+    }
+  });
+
+  it('remembers the edits of no more previews than it keeps', async () => {
+    const { svc } = setup({ previewBlob: vi.fn(async () => null), thumbBlob: vi.fn() });
+    const { createObjectURL, revokeObjectURL } = URL;
+    let made = 0;
+    URL.createObjectURL = vi.fn(() => `blob:${++made}`);
+    URL.revokeObjectURL = vi.fn();
+    try {
+      const id = (i: number) => `lib:2026/${i}.jpg` as AssetId;
+      for (let i = 0; i < 100; i++) {
+        const unsubscribe = svc.subscribePreviewUrl(id(i), () => {});
+        svc.publishPreview(id(i), new Blob(['saved']), `edits ${i}`);
+        unsubscribe();
+      }
+      expect(URL.revokeObjectURL, 'previews evicted').toHaveBeenCalledTimes(36);
+      expect(rememberedEdits(svc)).toHaveLength(64);
+      expect(svc.previewShows(id(35), 'edits 35')).toBe(false);
+      expect(svc.previewShows(id(36), 'edits 36')).toBe(true);
+
+      svc.clearAll();
+      expect(rememberedEdits(svc)).toEqual([]);
     } finally {
       Object.assign(URL, { createObjectURL, revokeObjectURL });
     }
