@@ -66,6 +66,8 @@ import { ImageCanvasFilmSync } from './image-canvas.film';
 import { FilmLutService } from '../../film/film-lut.service';
 import { ImageCanvasZoomHost } from './image-canvas.zoom-host';
 import { createImageExtent, createNativeDetail } from './image-canvas.native-detail-host';
+import { ImageCanvasFrameHandoff, shownFrameOf } from './image-canvas.frame-handoff';
+import { PhotoFrameHandoffService } from './photo-frame-handoff.service';
 import { ImageCanvasNativeDetail } from './image-canvas.native-detail';
 import { HOST_CLASS, beforeAfterBtnClass as beforeAfterBtnClassFn } from './image-canvas.classes';
 
@@ -129,6 +131,10 @@ export class ImageCanvasComponent
     inject(WorkflowVariantSelectionService),
   );
   private cleanupComparison?: () => void;
+  /** Opens on the viewer's picture and view, and leaves them its own on close. */
+  readonly frameHandoff = new ImageCanvasFrameHandoff(this, inject(PhotoFrameHandoffService));
+  readonly ownFrameShown = computed(() => this.gpuPresent.active() || this.imageBitmap() !== null);
+  private cleanupFrameHandoff?: () => void;
   readonly filmSync = new ImageCanvasFilmSync(this, () => this.forceRerenderForFilm()); // #2683, public for Render2dHost (#3171)
 
   private ro?: ResizeObserver;
@@ -177,6 +183,7 @@ export class ImageCanvasComponent
       this.currentExt = ext;
     },
     recordPaintedDims: (width, height) => this.recordPaintedDims(width, height),
+    hasHandedPicture: () => this.frameHandoff.picture() !== null,
   });
   // Public for `GpuPresentHost` (the helper drops stale session renders on it); component-bumped.
   renderGeneration = 0;
@@ -289,6 +296,7 @@ export class ImageCanvasComponent
         this.canvasSvc.nativeDimensions.set(null);
         this.paintedLongEdge = 0;
         this.canvasSvc.paintedAspect.set(null);
+        this.frameHandoff.open(a.id);
         this.byteLoadError.set(null);
 
         const bytes = this.state.bytesFor(a.id);
@@ -313,6 +321,7 @@ export class ImageCanvasComponent
       { injector: this.injector },
     );
     this.cleanupDecodeEffect = () => decodeEff.destroy();
+    this.cleanupFrameHandoff = this.frameHandoff.wire(this.injector);
 
     // Re-render the live canvas whenever the focused asset's adjustment model
     // changes (#846). Reading `adjustmentFor(id)()` registers a dependency on
@@ -333,7 +342,8 @@ export class ImageCanvasComponent
         void this.wrapH();
         void this.imageBitmap();
         if (this.gpuPresent.active()) this.gpuPresent.applyView();
-        if (this.gpuPresent.active() && this.canvasSvc.beforeAfterSplitX() === null) {
+        const covered = this.gpuPresent.active() && !this.frameHandoff.picture();
+        if (covered && this.canvasSvc.beforeAfterSplitX() === null) {
           if (this.canvasRef?.nativeElement) clearCanvas2d(this.canvasRef.nativeElement);
         } else this.draw();
       },
@@ -377,6 +387,9 @@ export class ImageCanvasComponent
   }
 
   ngOnDestroy(): void {
+    const shown = shownFrameOf(this);
+    if (shown) this.frameHandoff.close(shown);
+    this.cleanupFrameHandoff?.();
     this.nativeDetail.reset();
     this.ro?.disconnect();
     this.detachGestures?.();
@@ -548,9 +561,9 @@ export class ImageCanvasComponent
       canvasW,
       canvasH,
       pan: this.canvasSvc.pan(),
-      bitmap: this.imageBitmap(),
+      bitmap: this.imageBitmap() ?? this.frameHandoff.picture(),
       before: this.comparison.bitmap(),
-      overlayOnly: this.gpuPresent.active(),
+      overlayOnly: this.gpuPresent.active() && !this.frameHandoff.picture(),
       detail: this.nativeDetail.visibleOverlay(),
       split: this.canvasSvc.beforeAfterSplitX(),
       gradientUrl: this.state.focusedAsset()?.thumbnailGradient,

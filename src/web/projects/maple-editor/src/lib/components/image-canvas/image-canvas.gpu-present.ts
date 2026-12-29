@@ -125,6 +125,10 @@ export class ImageCanvasGpuPresent {
   readonly active = signal(false);
   readonly colorSpace = signal<string>('unknown');
   private canvasEl: HTMLCanvasElement | null = null;
+  /** The canvas a live session is presenting to. */
+  get surface(): HTMLCanvasElement | null {
+    return this.active() ? this.canvasEl : null;
+  }
   // A scalar request cannot replace frozen prefix fields such as Profile.
   // Establish a compatible prefix through full XMP before using the fast path.
   private scalarPrefixRevision: number | undefined;

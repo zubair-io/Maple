@@ -19,6 +19,8 @@ import { CanvasZoomGestures } from './image-canvas.zoom-gestures';
 import { canvasZoomModule, loadCanvasZoomWasm } from './image-canvas.zoom-wasm';
 import type { LibraryStateService } from '../../state/library-state.service';
 import type { ImageCanvasService } from './image-canvas.service';
+import type { PhotoFrameView } from './photo-frame-handoff.service';
+import { pixelScaleFor, type ImageCanvasFrameHandoff } from './image-canvas.frame-handoff';
 
 /** The slice of `ImageCanvasComponent` the zoom host reaches back into. */
 export interface ZoomHostHost {
@@ -29,6 +31,7 @@ export interface ZoomHostHost {
   readonly wrapH: Signal<number>;
   /** The extent the draw sizes the photo by; the model must size by the same one. */
   readonly imageExtent: Signal<{ w: number; h: number } | null>;
+  readonly frameHandoff: Pick<ImageCanvasFrameHandoff, 'openingView'>;
 }
 
 export class ImageCanvasZoomHost {
@@ -92,7 +95,10 @@ export class ImageCanvasZoomHost {
     let focusedId: string | null = null;
     let viewAtOpen: { pixelScale: number; x: number; y: number } | null = null;
     let hadNativeDimensions = false;
+    let handed: { pixelScale: number; x: number; y: number } | null = null;
     effect(() => {
+      const openingView = this.host.frameHandoff.openingView();
+      const zoomModel = canvasZoomModule();
       this.host.wrapW();
       this.host.wrapH();
       this.nativeSize();
@@ -101,7 +107,18 @@ export class ImageCanvasZoomHost {
       const hasNativeDimensions = this.host.canvasSvc.nativeDimensions() !== null;
       const realSizeLanded = hasNativeDimensions && !hadNativeDimensions;
       hadNativeDimensions = hasNativeDimensions;
-      if (!canvasZoomModule()) return;
+      if (openingView) {
+        // The viewer's view, resolved afresh against each better size of the
+        // photo until the real one is in, or the user zooms.
+        focusedId = id;
+        viewAtOpen = null;
+        untracked(() => {
+          handed = this.openAt(openingView, handed, hasNativeDimensions);
+        });
+        return;
+      }
+      handed = null;
+      if (!zoomModel) return;
       untracked(() => {
         const { canvasSvc } = this.host;
         if (id !== focusedId) {
@@ -136,6 +153,29 @@ export class ImageCanvasZoomHost {
       answered = request.seq;
       untracked(() => this.gestures.stepZoom(request.direction));
     });
+  }
+
+  private openAt(
+    view: PhotoFrameView,
+    last: { pixelScale: number; x: number; y: number } | null,
+    sizeIsReal: boolean,
+  ): { pixelScale: number; x: number; y: number } | null {
+    const { canvasSvc, frameHandoff } = this.host;
+    const now = { pixelScale: canvasSvc.pixelScale(), ...canvasSvc.pan() };
+    if (last && (last.pixelScale !== now.pixelScale || last.x !== now.x || last.y !== now.y)) {
+      frameHandoff.openingView.set(null);
+      this.gestures.reframe(sizeIsReal);
+      return null;
+    }
+    const extent = this.nativeSize();
+    if (!extent) return last;
+    canvasSvc.pixelScale.set(
+      pixelScaleFor(view, extent, this.host.wrapW(), this.host.wrapH(), this.dpr()),
+    );
+    canvasSvc.pan.set({ x: view.x, y: view.y });
+    this.gestures.reclamp();
+    if (sizeIsReal && canvasZoomModule()) frameHandoff.openingView.set(null);
+    return { pixelScale: canvasSvc.pixelScale(), ...canvasSvc.pan() };
   }
 
   /** Cmd/Ctrl+0 → fit, Cmd/Ctrl+1 → 100% (bare 0/1 stay S5 tool/rating keys). */
