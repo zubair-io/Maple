@@ -93,7 +93,8 @@ export class BlobUrlChannel<TId extends string> {
     this.loadingIds.add(id);
     void loader(id)
       .then((blob) => {
-        if (blob) this.cacheUrl(id, URL.createObjectURL(blob));
+        // A picture published meanwhile is newer than the one asked for.
+        if (blob && this.lru.get(id) === undefined) this.cacheUrl(id, URL.createObjectURL(blob));
       })
       .catch((err) => {
         console.warn('[state] blob load failed for', id, err);
