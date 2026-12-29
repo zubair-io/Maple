@@ -15,6 +15,7 @@
 
 import CoreGraphics
 import Foundation
+import MapleRender
 
 enum LibraryGridZoom {
 
@@ -25,9 +26,29 @@ enum LibraryGridZoom {
     /// Gap between cells, both axes (S2 spec: 2pt on phone).
     static let spacing: CGFloat = 2
 
-    /// A persisted column count is only trusted if it is a tier.
+    /// A persisted column count is only trusted if it is a tier. The Rust grid
+    /// stores more columns than this grid has, which show as the most it has.
     static func validatedColumns(_ stored: Int) -> Int {
-        columnTiers.contains(stored) ? stored : defaultColumns
+        if let most = columnTiers.last, stored > most { return most }
+        return columnTiers.contains(stored) ? stored : defaultColumns
+    }
+
+    // MARK: - The Rust grid's levels, kept as columns too
+
+    static func rustZoom(columns: Int) -> CGFloat {
+        switch columns {
+        case 1: 0
+        case ...0, defaultColumns: RustGridSurface.ownZoom
+        default: CGFloat(columns)
+        }
+    }
+
+    static func columns(rustZoom: CGFloat) -> Int {
+        switch rustZoom {
+        case 0: 1
+        case ..<0: defaultColumns
+        default: Int(rustZoom.rounded())
+        }
     }
 
     // MARK: - One tier's layout

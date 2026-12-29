@@ -149,6 +149,7 @@ final class RustGridHeaderTests: XCTestCase {
   func testANewListAtTheTopStaysBelowTheHeader() throws {
     let feeder = RustGridFeeder(provider: .local())
     let frame = CGRect(origin: .zero, size: viewport)
+    let level = RustGridLevel(zoom: RustGridSurface.ownZoom) { _ in }
     #if os(macOS)
       let host = RustGridHostView(feeder: feeder, place: RustGridPlace())
       let window = NSWindow(
@@ -158,7 +159,7 @@ final class RustGridHeaderTests: XCTestCase {
       let layOut = { host.layoutSubtreeIfNeeded() }
       let show = { (photos: [AssetRef]) in
         host.show(
-          folders: [], photos: photos, source: nil, selectedID: nil, listing: 1,
+          folders: [], photos: photos, level: level, source: nil, selectedID: nil, listing: 1,
           colorScheme: .dark)
       }
     #else
@@ -169,8 +170,8 @@ final class RustGridHeaderTests: XCTestCase {
       let layOut = { host.layoutIfNeeded() }
       let show = { (photos: [AssetRef]) in
         host.show(
-          folders: [], photos: photos, spacing: nil, source: nil, selectedID: nil, listing: 1,
-          colorScheme: .dark)
+          folders: [], photos: photos, spacing: nil, level: level, source: nil, selectedID: nil,
+          listing: 1, colorScheme: .dark)
       }
     #endif
     defer { host.teardown() }

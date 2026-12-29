@@ -41,9 +41,15 @@ final class RustGridLoads {
     let state: String
   }
 
+  private struct Tile: Sendable {
+    let rgba: [UInt8]
+    /// The whole photo's width over its height; nil for a folder.
+    var aspect: CGFloat?
+  }
+
   private enum Event {
-    case standIn([UInt8])
-    case final([UInt8], LoadedFile?)
+    case standIn(Tile)
+    case final(Tile, LoadedFile?)
     case waiting
     case unavailable
   }
@@ -82,24 +88,24 @@ final class RustGridLoads {
     let load = begin(index)
     load.task = Task { [weak self, fetch, pause] in
       var file: LoadedFile?
-      let rgba = await ThumbnailRetry.load(
+      let tile = await ThumbnailRetry.load(
         delays: ThumbnailRetry.schedule(for: source), sleep: pause,
         onEmpty: { count in
           let looksUnavailable = ThumbnailRetry.looksUnavailable(afterEmptyAnswers: count)
           self?.report(looksUnavailable ? .unavailable : .waiting, for: load)
         }
-      ) { () async -> [UInt8]? in
+      ) { () async -> Tile? in
         // Before the read, so a change during it is not missed.
         file = await Self.file(of: source)
         let data = await fetch(source) { [weak self] standIn in
-          guard let rgba = await Self.tile(from: standIn, side: side) else { return }
-          await self?.report(.standIn(rgba), for: load)
+          guard let tile = await Self.tile(from: standIn, side: side) else { return }
+          await self?.report(.standIn(tile), for: load)
         }
         guard !Task.isCancelled, let data else { return nil }
         return await Self.tile(from: data, side: side)
       }
       guard !Task.isCancelled else { return }
-      self?.report(rgba.map { .final($0, file) } ?? .unavailable, for: load)
+      self?.report(tile.map { .final($0, file) } ?? .unavailable, for: load)
     }
   }
 
@@ -108,7 +114,7 @@ final class RustGridLoads {
     let load = begin(index)
     load.task = Task { [weak self] in
       let rgba = await RustGridFolderTile.rgba(for: url, side: side, colorScheme: colorScheme)
-      self?.report(rgba.map { .final($0, nil) } ?? .unavailable, for: load)
+      self?.report(rgba.map { .final(Tile(rgba: $0), nil) } ?? .unavailable, for: load)
     }
   }
 
@@ -168,11 +174,13 @@ final class RustGridLoads {
       case .unavailable:
         load.holdsPlace = false
         grid.fail(index)
-      case .standIn(let rgba):
-        if grid.deliverPreview(index, rgba: rgba) { standInsShown += 1 }
+      case .standIn(let tile):
+        if let aspect = tile.aspect { grid.setAspect(index, aspect) }
+        if grid.deliverPreview(index, rgba: tile.rgba) { standInsShown += 1 }
         LaunchTimeline.shared.mark(.firstThumbnail)
-      case .final(let rgba, let file):
-        grid.deliver(index, rgba: rgba)
+      case .final(let tile, let file):
+        if let aspect = tile.aspect { grid.setAspect(index, aspect) }
+        grid.deliver(index, rgba: tile.rgba)
         loadedFiles[index] = file
         LaunchTimeline.shared.mark(.firstThumbnail)
         loads[index] = nil
@@ -202,10 +210,12 @@ final class RustGridLoads {
     return try? await FileReads.run(url) { LoadedFile(url: url, state: FileState.of(url)) }
   }
 
-  private nonisolated static func tile(from data: Data, side: Int) async -> [UInt8]? {
-    let decoded = try? await PictureDecoding.run { () -> [UInt8]? in
-      guard let image = ThumbnailDecoder.decodeSync(data) else { return nil }
-      return RustGridSurface.tile(from: image, side: side)
+  private nonisolated static func tile(from data: Data, side: Int) async -> Tile? {
+    let decoded = try? await PictureDecoding.run { () -> Tile? in
+      guard let image = ThumbnailDecoder.decodeSync(data),
+        let rgba = RustGridSurface.tile(from: image, side: side)
+      else { return nil }
+      return Tile(rgba: rgba, aspect: CGFloat(image.width) / CGFloat(image.height))
     }
     return decoded ?? nil
   }
