@@ -43,6 +43,7 @@ import { EditorStateService } from '../../editor/editor-state.service';
 import { ControlCardComponent } from '../../components/editor/control-card.component';
 import { editRouteCommands, viewRouteCommands } from '../../addressing/route-address';
 import { AdjustmentClipboardService } from '../../editor/copy-paste/adjustment-clipboard.service';
+import { HOST_WAY_BACK } from '../host-way-back';
 import { basenameOf } from '../shell-helpers';
 import { applyRouteAddress as applyEditorRouteAddress } from './editor-shell-route';
 import { handleEditorKeydown, handleEditorKeyup } from './editor-shell-keyboard';
@@ -128,6 +129,7 @@ export class EditorShellComponent implements OnInit, AfterViewInit, OnDestroy {
   private router = inject(Router);
   private layoutService = inject(LayoutService);
   private readonly sidecarSave = inject(SidecarSaveStateService);
+  protected readonly hostWayBack = inject(HOST_WAY_BACK);
 
   @ViewChild('canvasWrap') canvasWrapRef?: ElementRef<HTMLElement>;
   @ViewChild(ControlCardComponent) controlCard?: ControlCardComponent;

@@ -114,17 +114,19 @@
       aria-label="Editor top bar"
       data-editor-region="top-bar"
     >
-      <!-- Back button -->
-      <button
-        data-editor-region="navigation"
-        class="flex shrink-0 items-center gap-1 rounded-md border-[0.5px] border-[color:var(--pro-border)] bg-white/5 px-2 py-1 outline-none transition-colors duration-[120ms] ease-out appearance-none hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--pro-accent)]"
-        title="Back to Library (Esc)"
-        aria-label="Back to Library"
-        [attr.aria-keyshortcuts]="keyshortcuts('nav.back')"
-        (click)="goBack()"
-      >
-        <maple-icon name="back" [size]="14" color="var(--pro-text-muted)" />
-      </button>
+      <!-- Back button, unless the host draws its own way back -->
+      @if (!hostWayBack) {
+        <button
+          data-editor-region="navigation"
+          class="flex shrink-0 items-center gap-1 rounded-md border-[0.5px] border-[color:var(--pro-border)] bg-white/5 px-2 py-1 outline-none transition-colors duration-[120ms] ease-out appearance-none hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--pro-accent)]"
+          title="Back to Library (Esc)"
+          aria-label="Back to Library"
+          [attr.aria-keyshortcuts]="keyshortcuts('nav.back')"
+          (click)="goBack()"
+        >
+          <maple-icon name="back" [size]="14" color="var(--pro-text-muted)" />
+        </button>
+      }
 
       <!-- Asset name -->
       <span

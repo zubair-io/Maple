@@ -153,6 +153,7 @@ export * from './lib/components/asset-grid/asset-grid.component';
 export * from './lib/components/asset-grid/asset-open-handler';
 export { provideFolderScreen } from './lib/shells/browse-shell/browse-screen';
 export { provideViewerBar } from './lib/shells/preview-shell/preview-screen';
+export * from './lib/shells/host-way-back';
 export * from './lib/components/asset-grid/asset-context-menu';
 export { rememberRustGridChoice } from './lib/components/rust-grid/rust-grid.pref';
 export * from './lib/components/asset-thumb/asset-thumb.component';
