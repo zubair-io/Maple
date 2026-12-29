@@ -124,6 +124,8 @@ final class PreviewStillLoaderTests: XCTestCase {
       CanvasHandoffStill(image: developed, isDisplayPreview: false, isDeveloped: true))
     for reload in ["preview sent", "saved", "saved again in the background"] {
       loader.prepare(for: reload)
+      XCTAssertTrue(
+        loader.isDisplayTierSettled, "zoomed past it, the photo renders after: \(reload)")
       await loader.loadFirstPaint(displayTierDimension: 2048, isVisible: true)
       XCTAssertTrue(loader.image === developed, "the thumbnail after: \(reload)")
       await loader.loadDisplayTier(maxDimension: 2048)

@@ -76,7 +76,8 @@ final class PreviewStillLoader {
     preparedKey = key
     guard isReload else { return }
     hasDisplayTier = false
-    isDisplayTierSettled = false
+    // Nothing sharper will load over the editor's picture: zoomed past it, render.
+    isDisplayTierSettled = showsEditorPicture
     displayTierUnavailable = false
     firstPaintFailed = false
     handedOffLongEdge = 0
