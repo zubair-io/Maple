@@ -24,8 +24,11 @@ import type {
 
 /** The longest edge a frame is kept at: every browser can hold a canvas this size. */
 export const MAX_FRAME_LONG_EDGE = 4096;
-/** The same for a photo zoomed in so far that it shows more pixels than that. */
-export const MAX_ZOOMED_FRAME_LONG_EDGE = 8192;
+/** A photo zoomed in so far that it shows more pixels than that is kept at the size it
+ * shows, up to this many pixels: the sharp patch goes soft at any other size. */
+export const MAX_ZOOMED_FRAME_PIXELS = 8192 * 8192;
+/** No browser draws a canvas longer than this. */
+const MAX_CANVAS_EDGE = 16384;
 
 export interface FramePixels {
   readonly pixels: ImageBitmap | HTMLCanvasElement;
@@ -102,7 +105,11 @@ export function snapshotFrame(
   crop: Crop | null,
   shownLongEdge = 0,
 ): HTMLCanvasElement | null {
-  const zoomed = Math.min(Math.ceil(shownLongEdge), MAX_ZOOMED_FRAME_LONG_EDGE);
+  const { width, height } = cropCut(crop, frameSize(source).width, frameSize(source).height);
+  const longest = Math.sqrt(
+    (MAX_ZOOMED_FRAME_PIXELS * Math.max(width, height)) / Math.min(width, height),
+  );
+  const zoomed = Math.floor(Math.min(Math.ceil(shownLongEdge), longest, MAX_CANVAS_EDGE));
   // A browser that can't hold the larger canvas gives a blank one.
   return (
     (zoomed > MAX_FRAME_LONG_EDGE ? copyFrame(source, crop, zoomed) : null) ??
