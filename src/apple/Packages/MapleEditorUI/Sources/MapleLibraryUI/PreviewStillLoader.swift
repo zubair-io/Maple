@@ -198,8 +198,10 @@ final class PreviewStillLoader {
     guard let shown = editorPictureEdits, shown != edits else { return }
     editorPictureEdits = nil
     releasedPictures += 1
-    preparedKey = reloadKey
     forgetTiers()
+    // A load from before may still land until the page's loads restart, and
+    // must not count as the new one: `prepare` forgets the tiers once more.
+    preparedKey = preparedKey ?? ""
   }
 
   /// Nothing smaller replaces the display tier, or the still the editor

@@ -196,6 +196,25 @@ final class PreviewStillLoaderTests: XCTestCase {
     XCTAssertEqual(loader.image?.width, 48)
   }
 
+  /// A load that began before the release may land just after it.
+  func testAnOlderLoadLandingAfterTheReleaseDoesNotStand() async throws {
+    let source = ScriptedPreviewSource([
+      .bytes(try encodedImage(size: 40)), .bytes(try encodedImage(size: 48)),
+    ])
+    let loader = PreviewStillLoader(asset: makeShareRef(), source: source, provider: .local())
+    loader.prepare(for: loader.reloadKey)
+    let picture = try decoded(size: 64)
+    loader.showHandedOff(
+      CanvasHandoffStill(
+        image: picture, isDisplayPreview: false, developedFrom: edited(exposure: 1)))
+    loader.releaseEditorPicture(unlessShowing: edited(exposure: 2))
+    await loader.loadDisplayTier(maxDimension: 2048)
+    XCTAssertEqual(loader.image?.width, 40)
+    loader.prepare(for: loader.reloadKey)
+    await loader.loadDisplayTier(maxDimension: 2048)
+    XCTAssertEqual(loader.image?.width, 48, "the page's own load still runs")
+  }
+
   func testReopeningWithoutAnEditKeepsTheEditorsPicture() async throws {
     let source = ScriptedPreviewSource([.bytes(try encodedImage(size: 80))])
     let loader = PreviewStillLoader(asset: makeShareRef(), source: source, provider: .local())
