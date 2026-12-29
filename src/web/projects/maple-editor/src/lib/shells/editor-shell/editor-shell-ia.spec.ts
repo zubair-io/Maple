@@ -15,12 +15,13 @@ import { LensCorrectionCapabilities } from '../../state/library-store-lens-corre
 // Boilerplate follows editor-shell-subtool-row.spec.ts's full-render harness.
 
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { signal, type WritableSignal } from '@angular/core';
+import { signal, type Provider, type WritableSignal } from '@angular/core';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
 
 import { EditorShellComponent } from './editor-shell.component';
+import { provideHostWayBack } from '../host-way-back';
 import { LibraryStateService } from '../../state/library-state.service';
 import { ImageCanvasService } from '../../components/image-canvas/image-canvas.service';
 import { RawPipelineService } from '../../raw-pipeline/raw-pipeline.service';
@@ -96,7 +97,7 @@ describe('EditorShellComponent — responsive IA (#2449)', () => {
     return { id, filename, width: 6240, height: 4160 } as Asset;
   }
 
-  function setup(width: number): void {
+  function setup(width: number, host: Provider[] = []): void {
     stubGlobals();
     setWindowWidth(width);
 
@@ -145,6 +146,7 @@ describe('EditorShellComponent — responsive IA (#2449)', () => {
     TestBed.configureTestingModule({
       imports: [EditorShellComponent],
       providers: [
+        ...host,
         XmpSerializerService,
         { provide: ActivatedRoute, useValue: route },
         { provide: Router, useValue: { navigate: vi.fn() } },
@@ -224,6 +226,17 @@ describe('EditorShellComponent — responsive IA (#2449)', () => {
         fixture.nativeElement.querySelector('[role="toolbar"][aria-label="Editor tools"]'),
       ).not.toBeNull();
     }, 20000);
+
+    it('leaves the Back button out for a host with its own way back, and Escape still goes back', () => {
+      setup(1440, [provideHostWayBack()]);
+      expect(regions()).not.toContain('navigation');
+      expect(regions().filter((r) => TOP_BAR_REGIONS.includes(r))).toEqual(
+        TOP_BAR_REGIONS.filter((r) => r !== 'navigation'),
+      );
+      const goBack = vi.spyOn(fixture.componentInstance, 'goBack').mockImplementation(() => {});
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(goBack).toHaveBeenCalledTimes(1);
+    });
 
     it('phone exposes the same regions in the same order, with the bottom dock and no filmstrip', () => {
       setup(390);
