@@ -266,6 +266,31 @@ final class EditorCanvasHandBackTests: XCTestCase {
     XCTAssertEqual(handed?.isDeveloped, false)
   }
 
+  /// Opened with a picture an earlier editor drew and closed again before
+  /// drawing its own: Preview gets it back with the edits it shows, and can
+  /// tell whether the photo still has those.
+  func testAnEarlierEditorsPictureKeepsItsEditsThroughTheNextOne() async {
+    let session = EditSession.preview()
+    session.nativeImageSize = CGSize(width: 6000, height: 4000)
+    let preview = CanvasZoomController(session: session, rendersSession: false)
+    preview.viewportChanged(points: CGSize(width: 402, height: 874), displayScale: 3)
+    let picture = CGContext(
+      data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
+    let edits = session.model
+    session.canvasHandoff = preview.handoff(
+      still: CanvasHandoffStill(image: picture, isDisplayPreview: true, developedFrom: edits))
+
+    let state = EditorState(session: session)
+    session.model.exposure = 1.25
+    await state.handOffDevelopedCanvas()
+    let handed = session.takeCanvasHandoff()?.still
+    XCTAssertTrue(handed?.image === picture)
+    XCTAssertEqual(handed?.developedFrom, edits)
+    XCTAssertNotEqual(handed?.developedFrom, session.model)
+  }
+
   func testAReadbackKeepsItsPixels() throws {
     let image = try XCTUnwrap(
       EditSession.still(

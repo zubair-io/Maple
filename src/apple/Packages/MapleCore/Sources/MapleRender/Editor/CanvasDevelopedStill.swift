@@ -21,10 +21,11 @@ extension EditorState {
     handOffCanvas()
     let session = self.session
     Task.detached { await session.flushPendingSidecarWrite() }
+    let edits = session.model
     let reading = Task { await session.developedStill() }
     guard let image = await reading.value(within: Self.developedStillLimit) else { return }
     session.canvasHandoff = zoom.handoff(
-      still: CanvasHandoffStill(image: image, isDisplayPreview: false, isDeveloped: true))
+      still: CanvasHandoffStill(image: image, isDisplayPreview: false, developedFrom: edits))
   }
 }
 

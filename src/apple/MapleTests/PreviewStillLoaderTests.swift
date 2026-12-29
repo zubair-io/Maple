@@ -93,14 +93,16 @@ final class PreviewStillLoaderTests: XCTestCase {
 
     let developed = try decoded(size: 64)
     loader.showHandedOff(
-      CanvasHandoffStill(image: developed, isDisplayPreview: false, isDeveloped: true))
+      CanvasHandoffStill(
+        image: developed, isDisplayPreview: false, developedFrom: AdjustmentModel()))
     XCTAssertTrue(loader.image === developed)
     XCTAssertTrue(loader.isDisplayTierSettled, "zoomed past it, the photo renders at once")
 
     // A page made anew, as on the Mac: the preview on disk predates the edit.
     let fresh = PreviewStillLoader(asset: makeShareRef(), source: source, provider: .local())
     fresh.showHandedOff(
-      CanvasHandoffStill(image: developed, isDisplayPreview: false, isDeveloped: true))
+      CanvasHandoffStill(
+        image: developed, isDisplayPreview: false, developedFrom: AdjustmentModel()))
     fresh.prepare(for: "opened")
     await fresh.loadDisplayTier(maxDimension: 2048)
     XCTAssertTrue(fresh.image === developed, "a larger preview from before the edit")
@@ -123,7 +125,8 @@ final class PreviewStillLoaderTests: XCTestCase {
 
     let developed = try decoded(size: 64)
     loader.showHandedOff(
-      CanvasHandoffStill(image: developed, isDisplayPreview: false, isDeveloped: true))
+      CanvasHandoffStill(
+        image: developed, isDisplayPreview: false, developedFrom: AdjustmentModel()))
     for reload in ["preview sent", "saved", "saved again in the background"] {
       loader.prepare(for: reload)
       XCTAssertTrue(
@@ -138,8 +141,84 @@ final class PreviewStillLoaderTests: XCTestCase {
 
     let next = try decoded(size: 48)
     loader.showHandedOff(
-      CanvasHandoffStill(image: next, isDisplayPreview: false, isDeveloped: true))
+      CanvasHandoffStill(image: next, isDisplayPreview: false, developedFrom: AdjustmentModel()))
     XCTAssertTrue(loader.image === next, "the next edit shows")
+  }
+
+  /// The next edit closed without a picture of it. Its save reloads the page
+  /// before the editor is gone, or only after.
+  func testAnEditClosedWithoutAPictureIsLoadedWhenItsSaveCameFirst() async throws {
+    try await editClosedWithoutAPicture(savedFirst: true)
+  }
+
+  func testAnEditClosedWithoutAPictureIsLoadedWhenItsSaveCameLast() async throws {
+    try await editClosedWithoutAPicture(savedFirst: false)
+  }
+
+  private func editClosedWithoutAPicture(savedFirst: Bool) async throws {
+    let source = ScriptedPreviewSource([.bytes(try encodedImage(size: 48))])
+    let loader = PreviewStillLoader(asset: makeShareRef(), source: source, provider: .local())
+    loader.prepare(for: loader.reloadKey)
+    let first = edited(exposure: 1)
+    let picture = try decoded(size: 64)
+    loader.showHandedOff(
+      CanvasHandoffStill(image: picture, isDisplayPreview: false, developedFrom: first))
+
+    if savedFirst {
+      // Its reload runs while the picture still keeps every load out.
+      DevelopedImageRevision.shared.didReplaceThumbnail(of: loader.asset)
+      loader.prepare(for: loader.reloadKey)
+      await loader.loadDisplayTier(maxDimension: 2048)
+      XCTAssertTrue(loader.image === picture)
+    }
+    let before = loader.reloadKey
+    loader.releaseEditorPicture(unlessShowing: edited(exposure: 2))
+    XCTAssertNotEqual(loader.reloadKey, before, "the page's loads restart")
+    XCTAssertTrue(loader.image === picture, "nothing goes blank meanwhile")
+    if !savedFirst { DevelopedImageRevision.shared.didReplaceThumbnail(of: loader.asset) }
+    loader.prepare(for: loader.reloadKey)
+    await loader.loadDisplayTier(maxDimension: 2048)
+    XCTAssertEqual(loader.image?.width, 48, "the new edit, though its preview is smaller")
+  }
+
+  /// A page made anew, as on the Mac, gets the still the editor opened with.
+  func testAnOutdatedPictureHandedToANewPageGivesWay() async throws {
+    let source = ScriptedPreviewSource([.bytes(try encodedImage(size: 48))])
+    let loader = PreviewStillLoader(asset: makeShareRef(), source: source, provider: .local())
+    let picture = try decoded(size: 64)
+    loader.showHandedOff(
+      CanvasHandoffStill(
+        image: picture, isDisplayPreview: true, developedFrom: edited(exposure: 1)))
+    loader.releaseEditorPicture(unlessShowing: edited(exposure: 2))
+    loader.prepare(for: loader.reloadKey)
+    XCTAssertTrue(loader.image === picture)
+    await loader.loadDisplayTier(maxDimension: 2048)
+    XCTAssertEqual(loader.image?.width, 48)
+  }
+
+  func testReopeningWithoutAnEditKeepsTheEditorsPicture() async throws {
+    let source = ScriptedPreviewSource([.bytes(try encodedImage(size: 80))])
+    let loader = PreviewStillLoader(asset: makeShareRef(), source: source, provider: .local())
+    loader.prepare(for: loader.reloadKey)
+    let edits = edited(exposure: 1)
+    let picture = try decoded(size: 64)
+    loader.showHandedOff(
+      CanvasHandoffStill(image: picture, isDisplayPreview: false, developedFrom: edits))
+    XCTAssertEqual(loader.handoffStill?.developedFrom, edits, "the editor opens with it")
+
+    let before = loader.reloadKey
+    loader.releaseEditorPicture(unlessShowing: edits)
+    XCTAssertEqual(loader.reloadKey, before)
+    await loader.loadDisplayTier(maxDimension: 2048)
+    XCTAssertTrue(loader.image === picture)
+    let calls = await source.calls
+    XCTAssertEqual(calls, 0)
+  }
+
+  private func edited(exposure: Double) -> AdjustmentModel {
+    var model = AdjustmentModel()
+    model.exposure = exposure
+    return model
   }
 
   private func decoded(size: Int) throws -> CGImage {
