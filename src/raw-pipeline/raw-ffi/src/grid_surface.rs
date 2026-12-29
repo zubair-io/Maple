@@ -16,6 +16,7 @@ use maple_surfaces::grid::{slots_needed, GridModel, TileInstance};
 use maple_surfaces::layout::Spacing;
 use maple_surfaces::render::GridRenderer;
 use maple_surfaces::theme::GridColours;
+use maple_surfaces::wholes::{Whole, WholeShape};
 
 use crate::error::{catch_panic, catch_panic_rc, set_last_error};
 use crate::gpu_live::{shared_device, SharedDevice};
@@ -30,11 +31,18 @@ pub struct MapleGrid {
     drawing: GridDrawing<GridScreen>,
     model: GridModel,
     colours: GridColours,
-    /// Tiles that arrived since the last render.
-    uploads: Vec<(Slot, Vec<u8>)>,
+    /// Photos that arrived since the last render.
+    uploads: Vec<Upload>,
     max_side: u32,
     /// The last frame could not be drawn; draw again even if nothing changed.
     redraw: bool,
+}
+
+/// A photo's RGBA8 pixels and where they go.
+enum Upload {
+    Tile(Slot, Vec<u8>),
+    /// `WholeShape` is the model's when the photo arrived.
+    Whole(WholeShape, Whole, Vec<u8>),
 }
 
 struct Scene {
@@ -54,11 +62,17 @@ struct GridScreen {
 
 impl Screen for GridScreen {
     type Scene = Scene;
-    type Upload = (Slot, Vec<u8>);
+    type Upload = Upload;
     type Frame = wgpu::SurfaceTexture;
 
-    fn upload(&mut self, (slot, pixels): Self::Upload) {
-        self.renderer.upload(&self.queue, slot, &pixels);
+    fn upload(&mut self, upload: Upload) {
+        let (device, queue) = (&self.device, &self.queue);
+        match upload {
+            Upload::Tile(slot, pixels) => self.renderer.upload(queue, slot, &pixels),
+            Upload::Whole(shape, whole, pixels) => self
+                .renderer
+                .upload_whole(device, queue, shape, whole, &pixels),
+        };
     }
 
     fn next_frame(&mut self, size: (u32, u32)) -> Result<Self::Frame, String> {
@@ -460,7 +474,7 @@ unsafe fn deliver(
         let pixels = std::slice::from_raw_parts(rgba, len);
         match place(&mut grid.model, id) {
             Some(slot) => {
-                grid.uploads.push((slot, pixels.to_vec()));
+                grid.uploads.push(Upload::Tile(slot, pixels.to_vec()));
                 1
             }
             None => 0,

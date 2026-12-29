@@ -290,9 +290,9 @@ final class RustGridFeeder {
     return asset(at: max(folders.count, first))?.id
   }
 
-  /// Moves the tiles with a scroll, in the same callback. A refresh has one
-  /// free drawable: a second frame would make the main thread wait for the
-  /// next refresh, so what comes later is drawn then.
+  /// Moves the tiles with a scroll, in the same callback. A refresh shows
+  /// one frame: a second would only hold up the next refresh's, so what comes
+  /// later is drawn then.
   func scrolled() {
     guard !isAdvancing else { return }
     advance(draws: !hasDrawn)
