@@ -201,6 +201,9 @@ public struct PreviewView: View {
           .background(photoAreaAtRestReporter(inset: Self.photoAreaInset(photo)))
       }
       .padding(.bottom, photo.isCompact ? CompactPhotoFrame.bottomBand : 0)
+      #if os(iOS)
+        if photo.reachesEdges { StatusFade().opacity(chromeOpacity) }
+      #endif
     }
     .onChange(of: asset.id) { _, _ in
       // A committed pull is tied to the photo it started on.

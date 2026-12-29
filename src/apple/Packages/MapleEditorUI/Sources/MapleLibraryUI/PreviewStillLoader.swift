@@ -38,13 +38,14 @@ final class PreviewStillLoader {
   @ObservationIgnored private var displayTierUnavailable = false
   @ObservationIgnored private var firstPaintFailed = false
   @ObservationIgnored private var preparedKey: String?
-  /// A still the editor handed back: nothing smaller replaces it, and its own
-  /// picture only gives way to a larger one. Saved, it is the same, compressed.
+  /// The still the editor opened with, handed back: nothing smaller replaces
+  /// it before the page reloads.
   @ObservationIgnored private var handedOffLongEdge = 0
-  @ObservationIgnored private var handedOffIsDeveloped = false
-  /// The editor's own picture is on screen. The preview on disk may predate
-  /// its edits, so none replaces it before the editor's save reloads the page.
-  private var awaitsEditorSave = false
+  /// The editor's own picture is on screen, for as long as the page lives. A
+  /// saved preview is from before the edit, or this picture compressed, so
+  /// none is loaded over it; zoomed past it, the page renders the photo. One
+  /// save reloads the page more than once where the photo is on a server.
+  private var showsEditorPicture = false
 
   init(asset: AssetRef, source: (any ImageSource)?, provider: ThumbnailProvider) {
     self.asset = asset
@@ -78,8 +79,7 @@ final class PreviewStillLoader {
     isDisplayTierSettled = false
     displayTierUnavailable = false
     firstPaintFailed = false
-    if !awaitsEditorSave { handedOffLongEdge = 0 }
-    awaitsEditorSave = false
+    handedOffLongEdge = 0
   }
 
   /// The grid tile, then the grid thumbnail. A missing thumbnail falls back
@@ -87,6 +87,7 @@ final class PreviewStillLoader {
   /// on a single-tier source the visible page's own display-tier load is that
   /// same artifact, so it is not fetched twice.
   func loadFirstPaint(displayTierDimension: CGFloat, isVisible: Bool) async {
+    guard !showsEditorPicture else { return }
     let key = await DevelopedImageRevision.shared.decodedKeyAsync(
       for: seedKey, source: source, priority: .interactive)
     if image == nil, !Task.isCancelled, let tile = ThumbnailDecoder.cachedImage(forKey: key) {
@@ -129,7 +130,7 @@ final class PreviewStillLoader {
   /// failure for as long as the calling task runs.
   func loadDisplayTier(maxDimension: CGFloat) async {
     var backoff = PreviewRefinementBackoff()
-    while !Task.isCancelled, !hasDisplayTier, !displayTierUnavailable {
+    while !Task.isCancelled, !hasDisplayTier, !displayTierUnavailable, !showsEditorPicture {
       let started = ContinuousClock.now
       log(.refine, .start, targetPx: maxDimension)
       let outcome = await provider.previewOutcome(for: source, maxDimension: maxDimension)
@@ -161,7 +162,8 @@ final class PreviewStillLoader {
   /// The still on screen, for the editor to open with (#5764).
   var handoffStill: CanvasHandoffStill? {
     image.map {
-      CanvasHandoffStill(image: $0, isDisplayPreview: hasDisplayTier || handedOffLongEdge > 0)
+      CanvasHandoffStill(
+        image: $0, isDisplayPreview: hasDisplayTier || handedOffLongEdge > 0 || showsEditorPicture)
     }
   }
 
@@ -173,8 +175,7 @@ final class PreviewStillLoader {
     image = still.image
     phase = .loaded
     handedOffLongEdge = max(still.image.width, still.image.height)
-    awaitsEditorSave = still.isDeveloped
-    handedOffIsDeveloped = still.isDeveloped
+    showsEditorPicture = still.isDeveloped
     // Zoomed past it, the photo renders at once.
     if still.isDeveloped { isDisplayTierSettled = true }
   }
@@ -186,8 +187,7 @@ final class PreviewStillLoader {
       hasDisplayTier = true
       isDisplayTierSettled = true
     }
-    let needed = handedOffLongEdge + (handedOffLongEdge > 0 && handedOffIsDeveloped ? 1 : 0)
-    guard !awaitsEditorSave, max(still.width, still.height) >= needed,
+    guard !showsEditorPicture, max(still.width, still.height) >= handedOffLongEdge,
       isDisplayTier || !hasDisplayTier
     else { return }
     image = still
