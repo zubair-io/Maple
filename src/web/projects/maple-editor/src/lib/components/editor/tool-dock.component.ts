@@ -184,7 +184,7 @@ export class ToolDockComponent {
    *  tool-dock.component.spec.ts. */
   protected dockGlassClass(): string {
     const base =
-      'dock-glass flex rounded-[var(--pro-glass-radius-card)] border-[0.5px] border-[color:var(--pro-glass-border)] bg-[color:var(--pro-glass-bg)] shadow-[var(--pro-glass-shadow)] [backdrop-filter:var(--pro-glass-blur)] [--mui-tool-dock-panel:transparent] [--mui-tool-dock-max-height:calc(100dvh-6rem)] md:rounded-[var(--pro-glass-radius-card-desktop)] md:bg-[color:var(--pro-glass-bg-heavy)] md:[backdrop-filter:var(--pro-glass-blur-heavy)]';
+      'dock-glass flex rounded-[var(--pro-glass-radius-card)] border-[0.5px] border-[color:var(--pro-glass-border)] bg-[color:var(--pro-glass-bg)] shadow-[var(--pro-glass-shadow)] [backdrop-filter:var(--pro-glass-blur)] [--mui-tool-dock-panel:transparent] [--mui-tool-dock-max-height:calc(100dvh-6rem-var(--editor-chrome-foot,0px))] md:rounded-[var(--pro-glass-radius-card-desktop)] md:bg-[color:var(--pro-glass-bg-heavy)] md:[backdrop-filter:var(--pro-glass-blur-heavy)]';
     return this.orientation() === 'horizontal' ? `${base} dock-glass--horizontal w-full` : base;
   }
   /** Currently active tool group. */
