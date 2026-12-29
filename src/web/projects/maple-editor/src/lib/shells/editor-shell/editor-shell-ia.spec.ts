@@ -238,6 +238,17 @@ describe('EditorShellComponent — responsive IA (#2449)', () => {
       expect(goBack).toHaveBeenCalledTimes(1);
     });
 
+    it('ends the tools, never the canvas, above a bar the host has over the foot', () => {
+      setup(1440);
+      const root = fixture.nativeElement as HTMLElement;
+      const foot = root.querySelector('[class*="--editor-chrome-foot,0px"]')!;
+      expect(foot.querySelectorAll('[data-editor-region]').length).toBeGreaterThan(0);
+      expect(foot.querySelector('editor-image-canvas')).toBeNull();
+      expect(
+        root.querySelector('editor-image-canvas')!.closest('[class*="chrome-foot"]'),
+      ).toBeNull();
+    });
+
     it('phone exposes the same regions in the same order, with the bottom dock and no filmstrip', () => {
       setup(390);
       const found = regions();
