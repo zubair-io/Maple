@@ -65,12 +65,53 @@
       window.contentView = nil
     }
 
+    /// Closing waits for the canvas's picture. Someone who leaves another way meanwhile, and
+    /// opens an editor again, keeps that editor.
+    func testALateCloseLeavesTheNextEditorOpen() async throws {
+      let closer = EditorCloser()
+      let shell = Shell()
+      let (window, editor) = show(shell, closer)
+      await wait { closer.editor?.close != nil }
+      XCTAssertTrue(closer())
+      window.contentView = nil
+      window.contentView = editor
+      window.layoutIfNeeded()
+      try await Task.sleep(for: .seconds(3))
+      XCTAssertEqual(shell.closed, [], "the first editor's close ended the one opened after it")
+
+      await wait { closer.editor?.close != nil }
+      XCTAssertTrue(closer())
+      await wait { shell.closed.count == 1 }
+      XCTAssertEqual(shell.closed.count, 1, "the editor opened after it no longer closes")
+      window.contentView = nil
+    }
+
+    /// The same editor on to another photo, as from the filmstrip.
+    func testALateCloseLeavesTheNextPhotoOpen() async throws {
+      let closer = EditorCloser()
+      let shell = Shell()
+      let (window, _) = show(shell, closer)
+      await wait { closer.editor?.close != nil }
+      XCTAssertTrue(closer())
+      shell.session = Shell.photo("b")
+      try await Task.sleep(for: .seconds(3))
+      XCTAssertEqual(shell.closed, [], "the first photo's close ended the next one's editor")
+
+      XCTAssertTrue(closer())
+      await wait { shell.closed.count == 1 }
+      XCTAssertEqual(shell.closed.count, 1, "the next photo no longer closes")
+      window.contentView = nil
+    }
+
     @Observable @MainActor
     final class Shell {
       var place = "before"
+      var session = photo("a")
       @ObservationIgnored var closed: [String] = []
-      @ObservationIgnored let session = EditSession(
-        asset: AssetRef(url: URL(fileURLWithPath: "/nonexistent/a.jpg")))
+
+      static func photo(_ name: String) -> EditSession {
+        EditSession(asset: AssetRef(url: URL(fileURLWithPath: "/nonexistent/\(name).jpg")))
+      }
     }
 
     private struct Pane: View {
