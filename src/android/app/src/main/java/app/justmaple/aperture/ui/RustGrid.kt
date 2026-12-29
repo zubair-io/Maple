@@ -93,6 +93,7 @@ internal fun RustPhotoGrid(
             host.frame(this)
         }
     }
+    val elastic = remember(host, density) { ElasticOverscroll { pull -> host.pull(-pull / density) } }
     val scrolling = rememberScrollableState { delta -> host.scrollBy(-delta / density) * -density }
     Box(modifier.onSizeChanged { host.resize(it.width / density, it.height / density, density) }) {
         AndroidView(
@@ -101,7 +102,7 @@ internal fun RustPhotoGrid(
         )
         Box(
             Modifier.fillMaxSize()
-                .scrollable(scrolling, Orientation.Vertical)
+                .scrollable(scrolling, Orientation.Vertical, overscrollEffect = elastic)
                 .pointerInput(folders, photos) {
                     detectTapGestures { offset ->
                         val id = host.click(offset.x / density, offset.y / density)
@@ -180,6 +181,10 @@ private class RustGridHost(
         val before = scroll
         scroll = NativeBridge.gridSetScroll(grid, before + delta)
         return scroll - before
+    }
+
+    fun pull(travel: Float) {
+        if (grid != 0L) NativeBridge.gridSetPull(grid, travel)
     }
 
     fun click(x: Float, y: Float): Int = if (grid == 0L) -1 else NativeBridge.gridClick(grid, x, y)
@@ -277,6 +282,7 @@ private class RustGridHost(
 
     /** Off screen: loads stop and the surface goes, the tiles stay. */
     fun park() {
+        pull(0f)
         generation += 1
         loads.values.forEach { it.cancel() }
         loads.clear()

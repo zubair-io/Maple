@@ -148,6 +148,8 @@ object NativeBridge {
     external fun gridContentHeight(grid: Long): Float
     /** Sets the scroll offset in dp; returns it after clamping. */
     external fun gridSetScroll(grid: Long, scroll: Float): Float
+    /** A finger's travel in dp past the top (negative) or bottom (positive) edge; the tiles follow, resisting. */
+    external fun gridSetPull(grid: Long, pull: Float)
     /** The next photo index to load, or -1. */
     external fun gridNextRequest(grid: Long): Int
     /** [pixels] is a direct buffer of `cell` × `cell` RGBA bytes. */

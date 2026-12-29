@@ -123,7 +123,7 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
 
   protected onClick(event: MouseEvent): void {
     if (!this.grid) return;
-    const box = this.stage().nativeElement.getBoundingClientRect();
+    const box = this.canvas().nativeElement.getBoundingClientRect();
     this.open(this.grid.click(event.clientX - box.left, event.clientY - box.top), event);
   }
 
@@ -169,10 +169,12 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
 
   private resize(): void {
     if (!this.grid) return;
-    const width = this.scroller().nativeElement.clientWidth;
     const height = this.stage().nativeElement.clientHeight;
     const scale = window.devicePixelRatio || 1;
     const canvas = this.canvas().nativeElement;
+    // Before the width: a canvas taller than the scroller would add a scrollbar.
+    canvas.style.height = `${height}px`;
+    const width = this.scroller().nativeElement.clientWidth;
     canvas.style.width = `${width}px`;
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));

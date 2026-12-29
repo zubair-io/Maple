@@ -8,6 +8,7 @@ use maple_surfaces::atlas::AtlasShape;
 use maple_surfaces::grid::{slots_needed, GridModel, TileInstance};
 use maple_surfaces::layout::Spacing;
 use maple_surfaces::render::GridRenderer;
+use raw_core::canvas::rubber_band;
 use raw_window_handle::{
     AndroidDisplayHandle, AndroidNdkWindowHandle, RawDisplayHandle, RawWindowHandle,
 };
@@ -151,6 +152,14 @@ impl AndroidGrid {
 
     pub fn scroll(&self) -> f32 {
         self.model.scroll()
+    }
+
+    /// How far a finger has pulled past the top (negative) or the bottom
+    /// (positive) edge; the tiles follow it with growing resistance.
+    pub fn set_pull(&mut self, pull: f32) {
+        let height = f64::from(self.model.device_size().1) / f64::from(self.model.scale());
+        self.model
+            .set_overscroll(rubber_band(f64::from(pull), height) as f32);
     }
 
     pub fn next_request(&mut self) -> Option<u32> {

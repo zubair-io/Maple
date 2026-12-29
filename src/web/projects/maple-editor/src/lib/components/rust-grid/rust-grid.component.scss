@@ -10,17 +10,19 @@
   min-height: 0;
 }
 
+// Sticky inside the scroller, so the browser's own elastic overscroll moves the
+// tiles too. The z-indexes keep it under the scroller's focus ring.
 canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  position: sticky;
+  top: 0;
+  z-index: -1;
   display: block;
 }
 
 .scroller {
   position: absolute;
   inset: 0;
+  z-index: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -32,7 +34,7 @@ canvas {
 }
 
 .spacer {
-  width: 1px;
+  min-height: 100%;
 }
 
 .failure {
