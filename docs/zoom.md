@@ -76,6 +76,18 @@ The rule the shared model enforces (`raw-core/src/canvas/zoom_continuity.rs`, #5
 - **iOS frozen frame.** The iOS host captures the pinch through `pinch_changed` and releases through it, but draws the finger frames itself over the frozen committed frame. It records their input with `pinch_tracked` before any other transition, so the other transitions know the frame on screen, and a command during the pinch first commits the live frame and then applies to it, as on a host that draws the committed frame.
 - **Lost gesture ends (#5739).** A host calls `drag_began` when a new drag gesture starts: it commits what the previous drag left on screen, so a drag whose release never arrived cannot make the next one jump back. For a gesture the platform cancelled, `pinch_cancelled` ends a pinch at its last input and settles it as a release would (a drag still live continues from the result), and `drag_cancelled` commits a drag where it is without touching a live pinch. A zoom command during a live drag is not animated: the next drag frame would hold, and so undo, the animation. On Apple, the canvas drag tracks its own lifetime with `@GestureState`, because SwiftUI never calls `onEnded` for a cancelled drag.
 
+## Where the photo lies: whole device pixels
+
+On the web one rule, `photoRect` (`image-canvas/photo-rect.ts`), places the photo in its frame: fitted or at a scale, centred, then moved by the pan, with every edge on its nearest _device_ pixel. The 2D canvas, the GPU canvas, the crop, mask, healing and guide overlays and the colour pickers all read that one rectangle, so nothing drawn over the photo shifts against it. A host's own viewer calls it too, so going from its preview to the editor and back moves nothing.
+
+- An edge on a fraction of a pixel shows as a faded row, and a browser then resamples the whole photo softer.
+- A size that is already whole stays exact, so 100% stays one photo pixel on one device pixel. Otherwise the photo's proportions change by at most one device pixel an edge.
+- Rounding follows the zoom and pan while they move. Each edge only ever steps to the next pixel in the direction it is going, so a gesture does not jitter.
+- A preview's shape is off by its own rounding (1280 × 853 for a 3000 × 2000 photo), enough to put an edge on another pixel. `sizeToFitBy` keeps the size the photo was first fitted by, and the frame handed between viewer and editor carries it (`PhotoFrame.extent`).
+- Browsers round a CSS box to whole CSS pixels in places, but not a transform. A canvas on its own layer is therefore sized in device pixels and scaled by `1 / devicePixelRatio`.
+
+Apple's viewer does the same for its still with `PixelSnap`.
+
 ## What actually renders, by zoom level
 
 Both platforms run a **two-phase** scheduler: a fast pass at viewport resolution on every tick, then a debounced refine pass at higher resolution. The debounce is 150 ms on both (`RenderActor.refineDebounceMilliseconds`, `TwoPhaseRenderScheduler.REFINE_DEBOUNCE_MS`).

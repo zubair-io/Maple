@@ -4,6 +4,8 @@ import { ImageCanvasNativeDetail } from './image-canvas.native-detail';
 import { isNonRawExtension } from '../../state/raw-extensions';
 import { isIdentityCrop } from '../../models/adjustment-model';
 import { resolveCanvasImageExtent } from './image-canvas.crop';
+import { computeEffectivePx, type EffectivePx } from './image-canvas.draw2d';
+import { sizeToFitBy } from './photo-rect';
 
 type Extent = { w: number; h: number };
 
@@ -24,6 +26,33 @@ export function canvasImageExtent(host: ImageCanvasComponent): Extent | null {
 export function createImageExtent(host: ImageCanvasComponent): Signal<Extent | null> {
   return computed(() => canvasImageExtent(host), {
     equal: (a, b) => a?.w === b?.w && a?.h === b?.h,
+  });
+}
+
+interface ZoomView {
+  cssZoom(): 'fit' | number;
+  dpr(): number;
+}
+
+/** What the photo is sized by. At fit that is the viewer's size for it, but for a new shape. */
+export function createShownExtent(
+  host: ImageCanvasComponent,
+  zoom: ZoomView,
+): Signal<Extent | null> {
+  return computed(() => {
+    const extent = host.imageExtent();
+    if (!extent || zoom.cssZoom() !== 'fit') return extent;
+    const frame = { w: host.wrapW(), h: host.wrapH() };
+    return sizeToFitBy(extent, host.frameHandoff.viewerExtent(), frame, zoom.dpr());
+  });
+}
+
+/** Where the photo is drawn, for the canvases and everything over them. */
+export function createEffectivePx(host: ImageCanvasComponent, zoom: ZoomView): Signal<EffectivePx> {
+  return computed(() => {
+    const { w, h } = host.shownExtent() ?? {};
+    const at = { pan: host.canvasSvc.pan(), dpr: zoom.dpr() };
+    return computeEffectivePx(zoom.cssZoom(), w, h, host.wrapW(), host.wrapH(), at);
   });
 }
 

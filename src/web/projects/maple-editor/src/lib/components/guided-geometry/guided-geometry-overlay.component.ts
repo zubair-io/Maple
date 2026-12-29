@@ -30,14 +30,18 @@ export class GuidedGeometryOverlayComponent implements AfterViewInit, OnDestroy 
   private readonly library = inject(LibraryStateService);
   protected readonly session = inject(GuidedGeometrySessionService);
   private readonly canvas = inject(ImageCanvasService);
-  private readonly placement = new OverlayPlacement(() => this.host.nativeElement, {
-    focusedAsset: computed(() => {
-      const asset = this.library.focusedAsset();
-      const dims = this.canvas.nativeDimensions();
-      return asset && dims ? { ...asset, width: dims.w, height: dims.h } : asset;
-    }),
-    adjustmentFor: (id) => this.library.adjustmentFor(id),
-  });
+  private readonly placement = new OverlayPlacement(
+    () => this.host.nativeElement,
+    {
+      focusedAsset: computed(() => {
+        const asset = this.library.focusedAsset();
+        const dims = this.canvas.nativeDimensions();
+        return asset && dims ? { ...asset, width: dims.w, height: dims.h } : asset;
+      }),
+      adjustmentFor: (id) => this.library.adjustmentFor(id),
+    },
+    this.canvas,
+  );
   protected readonly cursor = signal<GuidePoint>({ x: 0.5, y: 0.5 });
   private readonly anchor = signal<GuidePoint | null>(null);
   private pointer: { id: number; x: number; y: number } | null = null;

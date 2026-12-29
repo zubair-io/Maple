@@ -17,18 +17,15 @@
 // corner in both preview and output.
 
 import type { Crop } from '../../models/adjustment-model';
+import type { EffectivePx } from '../image-canvas/image-canvas.draw2d';
+import { photoRect, samePlace, type PhotoRect } from '../image-canvas/photo-rect';
 
 /** Minimum crop rectangle size as a fraction of each image axis. Stops a drag
  *  from collapsing the rect to zero (and keeps both renderer + overlay sane). */
 export const MIN_CROP_FRACTION = 0.05;
 
 /** The image's on-screen rect (CSS px) at fit zoom, centered in the viewport. */
-export interface Footprint {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
+export type Footprint = PhotoRect;
 
 /** A screen-space rectangle in CSS px. */
 export interface PxRect {
@@ -46,18 +43,24 @@ export type CropHandle = 'tl' | 'tr' | 'bl' | 'br' | 't' | 'b' | 'l' | 'r' | 'mo
  *  viewport — the same rule as the 2D canvas `computeEffectivePx('fit', …)` and
  *  the shared zoom model's fit (a small image fills the viewport, #5746), so the
  *  overlay aligns with the painted image. */
-export function fitFootprint(wrapW: number, wrapH: number, imgW: number, imgH: number): Footprint {
-  const safeImgW = imgW > 0 ? imgW : 1;
-  const safeImgH = imgH > 0 ? imgH : 1;
-  const scale = Math.min(wrapW / safeImgW, wrapH / safeImgH);
-  const width = safeImgW * scale;
-  const height = safeImgH * scale;
-  return {
-    left: (wrapW - width) / 2,
-    top: (wrapH - height) / 2,
-    width,
-    height,
-  };
+export function fitFootprint(
+  wrapW: number,
+  wrapH: number,
+  imgW: number,
+  imgH: number,
+  dpr = 1,
+): Footprint {
+  const photo = { w: imgW > 0 ? imgW : 1, h: imgH > 0 ? imgH : 1 };
+  return photoRect({ photo, frame: { w: wrapW, h: wrapH }, dpr, scale: 'fit' });
+}
+
+/** `own`, or the canvas's rect where the two differ by a rounding only: what is
+ *  drawn over the photo then lies on the pixels the photo does. */
+export function footprintOnCanvas(own: Footprint, canvas: EffectivePx | null, dpr: number) {
+  if (!canvas) return own;
+  const { left, top, canvasW: width, canvasH: height } = canvas;
+  const shown: Footprint = { left, top, width, height };
+  return samePlace(own, shown, dpr) ? shown : own;
 }
 
 /** Crop rect (normalized) → screen rect (CSS px) over the footprint. */

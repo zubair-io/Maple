@@ -46,6 +46,8 @@ import type {
   GpuFallbackReason,
 } from '../gpu-fallback-notice/gpu-fallback-notice.service';
 import { coldOpen2d, decodeSupportFrom, type Render2dHost } from './image-canvas.render2d';
+import type { EffectivePx } from './image-canvas.draw2d';
+import { readDevicePixelRatio } from './image-canvas.zoom-density';
 import { canUseLiveFastPath } from './image-canvas.live-params';
 import { resolveImportedAutoAfterFirstFrame } from './image-canvas.imported-auto-wb';
 
@@ -89,7 +91,7 @@ export interface GpuPresentHost {
    * (`effectivePx`) and the current pan offset. Read whenever the canvas is created
    * or the zoom/pan/resize effect fires.
    */
-  currentLayout(): { canvasW: number; canvasH: number; pan: { x: number; y: number } };
+  currentLayout(): Pick<EffectivePx, 'left' | 'top' | 'canvasW' | 'canvasH'>;
   /**
    * The viewport's long edge in REAL (backing-store) pixels — the develop target
    * for the GPU paths (#1080): wrap dims × devicePixelRatio. `undefined` when the
@@ -428,14 +430,18 @@ export class ImageCanvasGpuPresent {
    * Position + CSS-scale the GPU canvas to match the 2D canvas's layout (the surface
    * is image-resolution; CSS scales it to the viewport, same model as the 2D canvas's
    * `drawImage` target). Driven by the same zoom/pan/resize effect in the component.
+   * The box counts device pixels, since browsers round a box, but not a transform.
    */
   applyView(): void {
     const el = this.canvasEl;
     if (!el) return;
-    const { canvasW, canvasH, pan } = this.host.currentLayout();
-    el.style.width = `${canvasW}px`;
-    el.style.height = `${canvasH}px`;
-    el.style.transform = `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`;
+    const { left, top, canvasW, canvasH } = this.host.currentLayout();
+    const dpr = readDevicePixelRatio();
+    el.style.width = `${Math.round(canvasW * dpr)}px`;
+    el.style.height = `${Math.round(canvasH * dpr)}px`;
+    el.style.maxWidth = 'none';
+    el.style.transformOrigin = '0 0';
+    el.style.transform = `translate(${left}px, ${top}px) scale(${1 / dpr})`;
   }
 
   /** Tear down the GPU live session + remove its canvas element. Idempotent. */
@@ -459,7 +465,7 @@ export class ImageCanvasGpuPresent {
   private createCanvas(): HTMLCanvasElement {
     this.removeCanvasEl();
     const el = document.createElement('canvas');
-    el.className = 'block absolute top-1/2 left-1/2';
+    el.className = 'block absolute top-0 left-0';
     el.setAttribute('data-gpu-live', '');
     // Match the 2D canvas's pan transform; `draw()` sizes/positions the 2D canvas,
     // and `applyView()` keeps this one in sync on zoom/pan/resize.

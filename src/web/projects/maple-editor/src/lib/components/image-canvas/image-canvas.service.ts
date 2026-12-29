@@ -2,6 +2,7 @@
 
 import { Injectable, signal, computed } from '@angular/core';
 import type { DecodedImage } from '../../raw-pipeline/raw-pipeline.types';
+import type { EffectivePx } from './image-canvas.draw2d';
 
 export type FitFootprintOverlay = 'crop' | 'mask' | 'heal' | 'guide';
 
@@ -82,7 +83,8 @@ export class ImageCanvasService {
    */
   readonly paintedAspect = signal<{ w: number; h: number } | null>(null);
 
-  readonly effectivePx = signal<{ canvasW: number; canvasH: number } | null>(null);
+  /** Where the photo is drawn, for whatever lies over it. */
+  readonly effectivePx = signal<EffectivePx | null>(null);
 
   readonly showBeforeAfter = computed(() => this.beforeAfterSplitX() !== null);
 

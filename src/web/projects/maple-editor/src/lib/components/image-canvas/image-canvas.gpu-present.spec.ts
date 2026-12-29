@@ -138,7 +138,7 @@ function makeHost(
     renderGeneration: 1,
     lastRenderedXmp: null,
     markColdOpenDone: vi.fn(),
-    currentLayout: () => ({ canvasW: 800, canvasH: 600, pan: { x: 0, y: 0 } }),
+    currentLayout: () => ({ left: 0, top: 0, canvasW: 800, canvasH: 600 }),
     viewportTargetLongEdge: () => 1440,
     recordNativeDims: vi.fn(),
     recordPaintedDims: vi.fn(),
