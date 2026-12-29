@@ -67,13 +67,20 @@ extension EditSession {
     guard !sidecarWritesDisabled, model == capturedModel, liveSession === driver.session else {
       return
     }
+    // The upload is already cropped, so the masks move into its frame (#6884).
+    // One switched off in the panel stays in: that lasts only for the session,
+    // and the saved picture has to match the sidecar.
+    var saved = capturedModel
+    saved.localAdjustments = await remappedLocalAdjustments(
+      capturedModel.localAdjustments,
+      through: .cropToFullFrame(capturedModel.crop, nativeSize: nativeImageSize))
     // Same WB anchor as the live present; readback reruns that chain.
     let anchor = wbDeltaAnchor
     let cct = resolvedIsRaw ? (anchor?.temperature ?? asShotCCT) : 6500.0
     let tint = resolvedIsRaw ? (anchor?.tint ?? asShotTint) : 0.0
     guard
       let frame = await driver.renderCurrentFrameBytes(
-        model: capturedModel,
+        model: saved,
         asShotCCT: cct,
         asShotTint: tint
       )
