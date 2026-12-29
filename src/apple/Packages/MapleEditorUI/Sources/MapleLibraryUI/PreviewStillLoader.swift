@@ -38,8 +38,11 @@ final class PreviewStillLoader {
   @ObservationIgnored private var displayTierUnavailable = false
   @ObservationIgnored private var firstPaintFailed = false
   @ObservationIgnored private var preparedKey: String?
-  /// A still the editor handed back: a smaller thumbnail does not replace it.
+  /// A still the editor handed back: nothing smaller replaces it.
   @ObservationIgnored private var handedOffLongEdge = 0
+  /// The editor's own picture is on screen. The preview on disk may predate
+  /// its edits, so none replaces it before the editor's save reloads the page.
+  private var awaitsEditorSave = false
 
   init(asset: AssetRef, source: (any ImageSource)?, provider: ThumbnailProvider) {
     self.asset = asset
@@ -73,7 +76,8 @@ final class PreviewStillLoader {
     isDisplayTierSettled = false
     displayTierUnavailable = false
     firstPaintFailed = false
-    handedOffLongEdge = 0
+    if !awaitsEditorSave { handedOffLongEdge = 0 }
+    awaitsEditorSave = false
   }
 
   /// The grid tile, then the grid thumbnail. A missing thumbnail falls back
@@ -154,28 +158,36 @@ final class PreviewStillLoader {
 
   /// The still on screen, for the editor to open with (#5764).
   var handoffStill: CanvasHandoffStill? {
-    image.map { CanvasHandoffStill(image: $0, isDisplayPreview: hasDisplayTier) }
+    image.map {
+      CanvasHandoffStill(image: $0, isDisplayPreview: hasDisplayTier || handedOffLongEdge > 0)
+    }
   }
 
-  /// The still the editor showed, until this page's own loads land. It may
-  /// predate the edits, so it never stands in for the display tier.
+  /// The editor's own picture replaces what this page showed before the
+  /// edit. A still the editor only opened with fills an empty page, until
+  /// this page's own loads land.
   func showHandedOff(_ still: CanvasHandoffStill) {
-    guard image == nil else { return }
-    show(still.image, isDisplayTier: false)
+    guard image == nil || still.isDeveloped else { return }
+    image = still.image
+    phase = .loaded
     handedOffLongEdge = max(still.image.width, still.image.height)
+    awaitsEditorSave = still.isDeveloped
+    // Zoomed past it, the photo renders at once.
+    if still.isDeveloped { isDisplayTierSettled = true }
   }
 
-  /// Nothing smaller replaces the display tier once it is shown.
+  /// Nothing smaller replaces the display tier, or the still the editor
+  /// handed back, once it is shown.
   private func show(_ still: CGImage, isDisplayTier: Bool) {
-    guard isDisplayTier || !hasDisplayTier,
-      isDisplayTier || max(still.width, still.height) >= handedOffLongEdge
-    else { return }
-    image = still
-    phase = .loaded
     if isDisplayTier {
       hasDisplayTier = true
       isDisplayTierSettled = true
     }
+    guard !awaitsEditorSave, max(still.width, still.height) >= handedOffLongEdge,
+      isDisplayTier || !hasDisplayTier
+    else { return }
+    image = still
+    phase = .loaded
   }
 
   private func log(

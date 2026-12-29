@@ -80,6 +80,7 @@ public struct EditorSessionHost: View {
   /// Set together with `state` inside the same `.task` closure so the
   /// two can never disagree.
   @State private var builtAssetID: UUID?
+  @State private var isClosing = false
 
   public var body: some View {
     Group {
@@ -90,15 +91,13 @@ public struct EditorSessionHost: View {
       if let state, builtAssetID == session.asset.id {
         EditorView(
           state: state,
-          onDismiss: {
-            state.handOffCanvas()
-            onDismiss()
-          },
+          onDismiss: { close(state) },
           onInfo: onInfo,
           filmstripAssets: filmstripAssets,
           onSelectAsset: onSelectAsset,
           filmstripSource: filmstripSource
         )
+        .environment(\.editorIsClosing, isClosing)
       } else {
         Color.clear
       }
@@ -121,6 +120,19 @@ public struct EditorSessionHost: View {
       // tear-down so an undo-then-leave persists the right value.
       let session = self.session
       Task.detached { await session.flushPendingSidecarWrite() }
+    }
+  }
+
+  /// Every way back to Preview. Preview takes over the picture on the canvas,
+  /// so it is read first: the tools leave at once, the photo stays, and
+  /// `onDismiss` follows. A second call meanwhile does nothing.
+  private func close(_ state: EditorState) {
+    guard !isClosing else { return }
+    isClosing = true
+    Task {
+      await state.handOffDevelopedCanvas()
+      onDismiss()
+      isClosing = false
     }
   }
 

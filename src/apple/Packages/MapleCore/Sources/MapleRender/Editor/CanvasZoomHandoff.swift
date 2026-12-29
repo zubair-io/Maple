@@ -16,10 +16,13 @@ import Foundation
 public struct CanvasHandoffStill {
   public let image: CGImage
   public let isDisplayPreview: Bool
+  /// The editor's own picture of the photo, with its edits.
+  public let isDeveloped: Bool
 
-  public init(image: CGImage, isDisplayPreview: Bool) {
+  public init(image: CGImage, isDisplayPreview: Bool, isDeveloped: Bool = false) {
     self.image = image
     self.isDisplayPreview = isDisplayPreview
+    self.isDeveloped = isDeveloped
   }
 }
 
