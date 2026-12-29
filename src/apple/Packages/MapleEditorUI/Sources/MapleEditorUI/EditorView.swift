@@ -136,6 +136,9 @@ struct EditorSurface: View {
         coverFrames: canvasCoverFrames,
         hasFilmstrip: !filmstripAssets.isEmpty
       )
+      #if os(iOS)
+        StatusFade()
+      #endif
 
       ZStack {
         switch arrangement {

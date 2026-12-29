@@ -23,9 +23,6 @@ struct RailEditorChrome: View {
     GeometryReader { geometry in
       let layout = RailEditorLayout(size: geometry.size)
       ZStack {
-        #if os(iOS)
-          StatusFade()
-        #endif
         // A hidden panel shows no value, so the photo does.
         if isFolded { EditorValueHUD(state: state) }
         scopes(layout)
