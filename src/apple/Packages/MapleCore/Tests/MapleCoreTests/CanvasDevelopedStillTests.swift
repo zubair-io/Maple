@@ -1,0 +1,133 @@
+// CanvasDevelopedStillTests.swift — the picture the closing editor hands
+// Preview is the one on the canvas, with everything the canvas draws (#6877).
+
+import CoreImage
+import XCTest
+
+@testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleRender
+
+@MainActor
+final class CanvasDevelopedStillTests: XCTestCase {
+  private let full = CGSize(width: 512, height: 384)
+  private let crop = Crop(top: 0.2, left: 0.25, bottom: 0.85, right: 0.8, angle: 0)
+  private let mask = LocalAdjustment(
+    mask: .radial(
+      center: MaskPoint(x: 0.55, y: 0.45), radii: MaskPoint(x: 0.3, y: 0.2),
+      angle: 0.4, feather: 0.5, invert: false),
+    adjustments: PartialAdjustments(exposure: 2.0, saturation: -40))
+
+  /// The canvas of a cropped photo renders a cropped upload, while masks are
+  /// saved in the whole photo's frame. The reference is the whole photo,
+  /// rendered and then cropped.
+  func testAMaskOnACroppedPhotoIsWhereTheCanvasShowsIt() async throws {
+    let window = try cropWindow()
+    var model = AdjustmentModel()
+    model.profile = .neutral
+    model.crop = crop
+    model.localAdjustments = [mask]
+    let (session, driver) = try await makeCanvas(of: model, size: window.size)
+
+    let developed = await session.developedStill()
+    let handed = try rgb(of: XCTUnwrap(developed))
+    let whole = try await render(model, size: full, for: session)
+    let reference = slice(whole, window: window)
+    XCTAssertLessThan(meanDifference(handed, reference), 0.75)
+
+    // A mask that is switched off is not on the canvas either.
+    session.setMaskEnabled(id: mask.id, enabled: false)
+    let without = await session.developedStill()
+    var plain = model
+    plain.localAdjustments = []
+    let unmasked = try await render(plain, size: full, for: session)
+    XCTAssertLessThan(
+      meanDifference(try rgb(of: XCTUnwrap(without)), slice(unmasked, window: window)), 0.75)
+    XCTAssertGreaterThan(
+      meanDifference(reference, slice(unmasked, window: window)), 4, "the mask shows")
+    await driver.closeSession()
+  }
+
+  /// From 100% the canvas has a sharp patch over the photo. It isn't in the
+  /// picture handed over: Preview opens at the same place on the same session
+  /// and draws that patch itself.
+  func testTheSharpPatchStaysUpInPreview() {
+    let session = EditSession.preview()
+    session.nativeImageSize = CGSize(width: 6000, height: 4000)
+    let state = EditorState(session: session)
+    state.zoom.viewportChanged(points: CGSize(width: 402, height: 874), displayScale: 3)
+    state.zoom.zoomToScale(1)
+    let patch = CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 4, height: 4))
+    session.nativeDetailPreview = patch
+    session.nativeDetailSourceRect = session.viewportSourceRect.insetBy(dx: -200, dy: -200)
+
+    state.handOffCanvas()
+    let preview = CanvasZoomController(session: session, rendersSession: false)
+    preview.receive(session.takeCanvasHandoff()!)
+    session.canvasLayerReplaced()
+    preview.startRenderingSession()
+    XCTAssertTrue(session.nativeDetailPreview === patch)
+    XCTAssertEqual(session.pixelScale, 1, accuracy: 0.0001)
+  }
+
+  // MARK: - Helpers
+
+  private func cropWindow() throws -> CGRect {
+    let yUp = try XCTUnwrap(CropImageStage.cropRect(crop, bufferSize: full, nativeSize: full))
+    return CGRect(
+      x: yUp.minX, y: full.height - yUp.maxY, width: yUp.width, height: yUp.height)
+  }
+
+  /// A session whose canvas holds a flat gray upload of `size`.
+  private func makeCanvas(
+    of model: AdjustmentModel, size: CGSize
+  ) async throws -> (EditSession, GpuLiveDriver) {
+    let session = EditSession.preview(model: model)
+    session.nativeImageSize = full
+    let driver = GpuLiveDriver()
+    session.gpuLiveDriver = driver
+    let snapshot = await session.renderActor.snapshot(
+      forAsset: session.asset, liveModel: session.decodeKey(model))
+    let pixels = flat(size)
+    try await driver.open(
+      width: Int(size.width), height: Int(size.height),
+      identity: GpuUploadIdentity(
+        decodeGeneration: snapshot.decodeGeneration, crop: model.crop)
+    ) { pixels }
+    session.gpuFramePresented = true
+    return (session, driver)
+  }
+
+  private func render(
+    _ model: AdjustmentModel, size: CGSize, for session: EditSession
+  ) async throws -> [UInt8] {
+    let live = try GpuLiveSession(
+      pixels: flat(size), width: Int(size.width), height: Int(size.height))
+    let bytes = try await live.renderToBuffer(
+      model: model, asShotCCT: session.asShotCCT, asShotTint: session.asShotTint)
+    await live.close()
+    return try XCTUnwrap(bytes)
+  }
+
+  private func flat(_ size: CGSize) -> [Float] {
+    (0..<Int(size.width * size.height)).flatMap { _ in [0.25, 0.18, 0.12, 1] as [Float] }
+  }
+
+  private func rgb(of image: CGImage) throws -> [UInt8] {
+    let data = try XCTUnwrap(image.dataProvider?.data as Data?)
+    return [UInt8](data)
+  }
+
+  private func slice(_ pixels: [UInt8], window: CGRect) -> [UInt8] {
+    (Int(window.minY)..<Int(window.maxY)).flatMap { y in
+      let row = (y * Int(full.width) + Int(window.minX)) * 3
+      return pixels[row..<(row + Int(window.width) * 3)]
+    }
+  }
+
+  private func meanDifference(_ a: [UInt8], _ b: [UInt8]) -> Double {
+    XCTAssertEqual(a.count, b.count)
+    let total = zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+    return Double(total) / Double(max(a.count, 1))
+  }
+}

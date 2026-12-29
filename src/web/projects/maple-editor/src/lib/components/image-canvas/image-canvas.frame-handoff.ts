@@ -14,6 +14,7 @@ import type { AssetId } from '../../models/asset';
 import type { Crop } from '../../models/adjustment-model';
 import { cropCut } from './image-canvas.crop-cut';
 import type { ImageCanvasComponent } from './image-canvas.component';
+import type { DetailOverlay } from './image-canvas.native-detail';
 import type { ImageCanvasService } from './image-canvas.service';
 import type {
   PhotoFrame,
@@ -31,6 +32,8 @@ export interface FramePixels {
   /** A canvas a worker draws into doesn't tell its own size reliably. */
   readonly width: number;
   readonly height: number;
+  /** The sharp patch drawn over `pixels` when zoomed to 100% or more. */
+  readonly detail?: DetailOverlay | null;
 }
 
 /** What the canvas is showing at the moment it closes. */
@@ -105,10 +108,14 @@ export function snapshotFrame(
 }
 
 function copyFrame(
-  { pixels, width, height }: FramePixels,
+  { pixels, detail, ...size }: FramePixels,
   crop: Crop | null,
   maxLongEdge: number,
 ): HTMLCanvasElement | null {
+  // The patch has the photo's own pixels: at the size of the smaller picture
+  // beneath it, it would go soft.
+  const width = detail?.nativeW ?? size.width;
+  const height = detail?.nativeH ?? size.height;
   if (!width || !height) return null;
   const cut = cropCut(crop, width, height);
   const scale = Math.min(1, maxLongEdge / Math.max(cut.width, cut.height));
@@ -124,6 +131,10 @@ function copyFrame(
     ctx.rotate((cut.angle * Math.PI) / 180);
     ctx.translate(-cut.pivot.x, -cut.pivot.y);
     ctx.drawImage(pixels, 0, 0, width, height);
+    if (detail) {
+      const { x, y, width: w, height: h } = detail.rect;
+      ctx.drawImage(detail.bitmap, x, y, w, h);
+    }
     return isBlank(canvas) ? null : canvas;
   } catch {
     // A surface that can't be read back: the viewer loads its own preview.
@@ -151,7 +162,12 @@ function framePixels(canvas: ImageCanvasComponent, assetId: AssetId): FramePixel
   const bitmap = canvas.frameHandoff.ownBitmap();
   // The camera's own preview has none of the photo's edits.
   if (!bitmap || canvas.hasProvisionalPreview(assetId)) return null;
-  return { pixels: bitmap, width: bitmap.width, height: bitmap.height };
+  return {
+    pixels: bitmap,
+    width: bitmap.width,
+    height: bitmap.height,
+    detail: canvas.nativeDetail.visibleOverlay(),
+  };
 }
 
 export class ImageCanvasFrameHandoff {
