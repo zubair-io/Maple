@@ -176,6 +176,7 @@ describe('a gesture in flight when the hold starts (#5743)', () => {
           wrapW: signal(1000),
           wrapH: signal(726),
           imageExtent: signal({ w: 4000, h: 2500 }),
+          frameHandoff: { openingView: signal(null) },
         } as never),
     ).gestures;
     g.stepZoom(1);

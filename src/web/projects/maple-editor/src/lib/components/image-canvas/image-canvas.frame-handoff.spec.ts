@@ -1,0 +1,190 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AssetId } from '../../models/asset';
+import { computeEffectivePx } from './image-canvas.draw2d';
+import {
+  ImageCanvasFrameHandoff,
+  MAX_FRAME_LONG_EDGE,
+  pixelScaleFor,
+  snapshotFrame,
+  viewOf,
+} from './image-canvas.frame-handoff';
+import { ImageCanvasService } from './image-canvas.service';
+import {
+  PhotoFrameHandoffService,
+  UNCLAIMED_FRAME_MS,
+  type PhotoFrame,
+} from './photo-frame-handoff.service';
+
+const A = 'lib:a.dng' as AssetId;
+const B = 'lib:b.dng' as AssetId;
+const FIT = { zoom: 1, x: 0, y: 0 };
+
+function frame(over: Partial<PhotoFrame> = {}): PhotoFrame {
+  return { assetId: A, from: 'viewer', image: null, view: FIT, ...over };
+}
+
+function picture(width: number, height: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+describe('PhotoFrameHandoffService', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('gives a photo its frame once', () => {
+    const service = TestBed.inject(PhotoFrameHandoffService);
+    const handed = frame();
+    service.hand(handed);
+    expect(service.claim(A, 'viewer')).toBe(handed);
+    expect(service.claim(A, 'viewer')).toBeNull();
+  });
+
+  it('never gives one photo the frame of another, and lets that frame go', () => {
+    const service = TestBed.inject(PhotoFrameHandoffService);
+    service.hand(frame());
+    expect(service.claim(B, 'viewer')).toBeNull();
+    expect(service.claim(A, 'viewer')).toBeNull();
+  });
+
+  it('does not give a screen the frame its own kind left', () => {
+    const service = TestBed.inject(PhotoFrameHandoffService);
+    service.hand(frame({ from: 'editor' }));
+    expect(service.claim(A, 'viewer')).toBeNull();
+    expect(service.claim(A, 'editor')).not.toBeNull();
+  });
+
+  it('lets go of a frame nobody claims', () => {
+    const service = TestBed.inject(PhotoFrameHandoffService);
+    service.hand(frame());
+    vi.advanceTimersByTime(UNCLAIMED_FRAME_MS);
+    expect(service.claim(A, 'viewer')).toBeNull();
+  });
+});
+
+describe('the view handed between screens', () => {
+  const wrap = { w: 393, h: 852 };
+
+  it.each([
+    ['landscape', { w: 6000, h: 4000 }],
+    ['portrait', { w: 4000, h: 6000 }],
+    ['panorama', { w: 12000, h: 2000 }],
+  ])('puts a zoomed %s photo back in the same rectangle', (_name, extent) => {
+    const view = { zoom: 2.5, x: -40, y: 12 };
+    const dpr = 3;
+    const pixelScale = pixelScaleFor(view, extent, wrap.w, wrap.h, dpr);
+    const shown = computeEffectivePx(pixelScale / dpr, extent.w, extent.h, wrap.w, wrap.h);
+    const back = viewOf(shown, { x: view.x, y: view.y }, wrap.w, wrap.h);
+    expect(back.zoom).toBeCloseTo(view.zoom, 1);
+    expect(back).toMatchObject({ x: view.x, y: view.y });
+  });
+
+  it('keeps fit as fit', () => {
+    const shown = computeEffectivePx('fit', 6000, 4000, wrap.w, wrap.h);
+    expect(viewOf(shown, { x: 0, y: 0 }, wrap.w, wrap.h)).toEqual(FIT);
+    expect(pixelScaleFor(FIT, { w: 6000, h: 4000 }, wrap.w, wrap.h, 3)).toBe(0);
+  });
+});
+
+describe('snapshotFrame', () => {
+  const calls: unknown[][] = [];
+  let alpha = 255;
+  beforeEach(() => {
+    calls.length = 0;
+    alpha = 255;
+    const record =
+      (name: string) =>
+      (...args: unknown[]) =>
+        calls.push([name, ...args]);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      scale: record('scale'),
+      translate: record('translate'),
+      rotate: record('rotate'),
+      drawImage: record('drawImage'),
+      getImageData: () => ({ data: [0, 0, 0, alpha] }),
+    } as unknown as RenderingContext);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('keeps the picture at its own size', () => {
+    const copy = snapshotFrame({ pixels: picture(1, 1), width: 2556, height: 1704 }, null);
+    expect([copy?.width, copy?.height]).toEqual([2556, 1704]);
+  });
+
+  it('bounds what it keeps in memory', () => {
+    const copy = snapshotFrame({ pixels: picture(1, 1), width: 12000, height: 8000 }, null);
+    expect(copy?.width).toBe(MAX_FRAME_LONG_EDGE);
+    expect(copy?.height).toBe(Math.round((MAX_FRAME_LONG_EDGE * 2) / 3));
+  });
+
+  it('applies the crop when the Crop tool was showing the whole photo', () => {
+    const crop = { top: 0.1, left: 0.25, bottom: 0.6, right: 0.75, angle: 90 };
+    const copy = snapshotFrame({ pixels: picture(1, 1), width: 1000, height: 800 }, crop);
+    expect([copy?.width, copy?.height]).toEqual([500, 400]);
+    expect(calls).toContainEqual(['translate', 250, 320]);
+    expect(calls).toContainEqual(['rotate', Math.PI / 2]);
+  });
+
+  it('hands nothing when the surface reads back empty', () => {
+    alpha = 0;
+    expect(snapshotFrame({ pixels: picture(1, 1), width: 10, height: 10 }, null)).toBeNull();
+  });
+
+  it('leaves the viewer to its own preview when the surface cannot be read', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      scale: vi.fn(),
+      drawImage: () => {
+        throw new DOMException('no', 'InvalidStateError');
+      },
+    } as unknown as RenderingContext);
+    expect(snapshotFrame({ pixels: picture(1, 1), width: 10, height: 10 }, null)).toBeNull();
+  });
+});
+
+describe('ImageCanvasFrameHandoff', () => {
+  function harness() {
+    const service = TestBed.inject(PhotoFrameHandoffService);
+    const canvasSvc = TestBed.inject(ImageCanvasService);
+    const ownFrameShown = signal(false);
+    return {
+      service,
+      canvasSvc,
+      ownFrameShown,
+      handoff: new ImageCanvasFrameHandoff({ canvasSvc, ownFrameShown }, service),
+    };
+  }
+  const shown = { assetId: A, pendingCrop: null, wrapW: 400, wrapH: 300 };
+
+  it("opens on the viewer's picture, at its shape and view", () => {
+    const { service, canvasSvc, handoff } = harness();
+    const image = picture(1280, 853);
+    const view = { zoom: 2, x: 5, y: 0 };
+    service.hand(frame({ image, view }));
+    handoff.open(A);
+    expect(handoff.picture()).toBe(image);
+    expect(handoff.openingView()).toEqual(view);
+    expect(canvasSvc.paintedAspect()).toEqual({ w: 1280, h: 853 });
+  });
+
+  it('shows nothing of the last photo when another opens', () => {
+    const { service, handoff } = harness();
+    service.hand(frame({ image: picture(10, 10) }));
+    handoff.open(A);
+    handoff.open(B);
+    expect(handoff.picture()).toBeNull();
+    expect(handoff.openingView()).toBeNull();
+  });
+
+  it('hands the viewer its own picture back when closed before the photo opened', () => {
+    const { service, handoff } = harness();
+    const image = picture(10, 10);
+    service.hand(frame({ image }));
+    handoff.open(A);
+    handoff.close({ ...shown, source: null });
+    expect(service.claim(A, 'editor')?.image).toBe(image);
+  });
+});
