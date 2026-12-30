@@ -18,7 +18,14 @@ struct AboutView: View {
                 LabeledContent("Version") {
                     Text(MapleCore.version())
                         .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("about.version")
                 }
+                LabeledContent("Build") {
+                    Text(MapleCore.buildNumber)
+                        .foregroundStyle(.secondary)
+                        .monospaced()
+                }
+                .accessibilityIdentifier("about.buildNumber")
                 LabeledContent("Bundle ID") {
                     Text(Bundle.main.bundleIdentifier ?? "app.justmaple.aperture")
                         .foregroundStyle(.secondary)
