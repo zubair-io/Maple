@@ -138,44 +138,42 @@
         if isEmpty {
           BrowseEmptyState(vm: vm, onGrantPhotosAccess: onGrantPhotosAccess)
         } else if RustGridPreference.drawsGrid(enabled: useRustGrid, in: vm) {
-          // The shared Rust grid (#6604): photos only, a tap opens. The filter
-          // bar stays: its task is what loads the filter metadata. It scrolls
-          // away under a host's header, as in the SwiftUI grid.
-          let hasHeader = hostSlots.headerFolder(in: vm) != nil
-          VStack(spacing: 0) {
-            if !hasHeader { filterBar(matchingCount: visibleAssets.count) }
-            RustPhotoGrid(
-              // The same folders, in the same order, as the SwiftUI grid's tiles.
-              folders: hostSlots.showsSubfolders(in: vm) ? vm.subfolders : [],
-              foldersReversed: true,
-              assets: visibleAssets,
-              spacing: RustGridSpacing(
-                columns: LibraryGridZoom.defaultColumns, gap: LibraryGridZoom.spacing,
-                padding: LibraryGridZoom.spacing,
-                radius: ThumbnailImage.cornerRadius),
-              level: RustGridLevel(zoom: LibraryGridZoom.rustZoom(columns: storedColumns)) {
-                storedColumns = LibraryGridZoom.columns(rustZoom: $0)
-              },
-              source: vm.currentSource,
-              selectedID: vm.selectedID,
-              provider: provider,
-              header: hasHeader
-                ? AnyView(
-                  VStack(alignment: .leading, spacing: 0) {
-                    hostSlots.header(in: vm, keptWhileSelecting: true)
-                    filterBar(matchingCount: visibleAssets.count)
-                  }
-                  .padding([.top, .horizontal], LibraryGridZoom.spacing)) : nil,
-              listing: vm.listingGeneration,
-              place: rustGridPlace,
-              onOpen: { asset, frame in
-                vm.selectedID = asset.id
-                if !hostSlots.hostOpens(asset) { onOpenEditor(asset, frame) }
-              },
-              onOpenFolder: onNavigateFolder
-            )
-            .ignoresSafeArea(.container, edges: .bottom)
-          }
+          // The shared Rust grid (#6604): photos only, a tap opens. What sits
+          // above the tiles scrolls away with them, as in the SwiftUI grid.
+          let hasHeader =
+            hostSlots.headerFolder(in: vm) != nil
+            || needsFilterRoom(matchingCount: visibleAssets.count)
+          RustPhotoGrid(
+            // The same folders, in the same order, as the SwiftUI grid's tiles.
+            folders: hostSlots.showsSubfolders(in: vm) ? vm.subfolders : [],
+            foldersReversed: true,
+            assets: visibleAssets,
+            spacing: RustGridSpacing(
+              columns: LibraryGridZoom.defaultColumns, gap: LibraryGridZoom.spacing,
+              padding: LibraryGridZoom.spacing,
+              radius: ThumbnailImage.cornerRadius),
+            level: RustGridLevel(zoom: LibraryGridZoom.rustZoom(columns: storedColumns)) {
+              storedColumns = LibraryGridZoom.columns(rustZoom: $0)
+            },
+            source: vm.currentSource,
+            selectedID: vm.selectedID,
+            provider: provider,
+            header: hasHeader
+              ? AnyView(
+                VStack(alignment: .leading, spacing: 0) {
+                  filterRoom(matchingCount: visibleAssets.count)
+                  hostSlots.header(in: vm, keptWhileSelecting: true)
+                }
+                .padding([.top, .horizontal], LibraryGridZoom.spacing)) : nil,
+            listing: vm.listingGeneration,
+            place: rustGridPlace,
+            onOpen: { asset, frame in
+              vm.selectedID = asset.id
+              if !hostSlots.hostOpens(asset) { onOpenEditor(asset, frame) }
+            },
+            onOpenFolder: onNavigateFolder
+          )
+          .ignoresSafeArea(.container, edges: .bottom)
         } else {
           grid(visibleAssets: visibleAssets)
         }
@@ -191,6 +189,7 @@
           }
         )
       }
+      .overlay(alignment: .topLeading) { filterButton }
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier("library-grid")
       // Maple surface behind the grid (incl. behind the translucent bars) so the
@@ -198,11 +197,36 @@
       .background(MapleTokens.bg.ignoresSafeArea())
     }
 
+    /// Filters and Select in one button over the photos (#6904). It stays
+    /// while the folder has photos, also when the filter hides them all, and
+    /// reads what the filter needs whether its menu is open or not.
     @ViewBuilder
-    private func filterBar(matchingCount: Int) -> some View {
+    private var filterButton: some View {
       if !vm.assets.isEmpty, let onReadGridFilterMetadata {
-        GridFilterBar(vm: vm, readMetadata: onReadGridFilterMetadata, matchingCount: matchingCount)
-          .padding(.vertical, 8)
+        GridFilterButton(vm: vm)
+          .padding(GridFilterButton.margin)
+          .modifier(GridFilterLoader(vm: vm, readMetadata: onReadGridFilterMetadata))
+      }
+    }
+
+    /// The button floats over photos, but not over a folder's name, a host's
+    /// header or the filter's own message. The header goes while selecting.
+    private func needsFilterRoom(matchingCount: Int) -> Bool {
+      !vm.assets.isEmpty && onReadGridFilterMetadata != nil
+        && ((hostSlots.headerFolder(in: vm) != nil && !vm.isSelecting)
+          || (!vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm))
+          || GridFilterMessage.isNeeded(in: vm, matchingCount: matchingCount))
+    }
+
+    @ViewBuilder
+    private func filterRoom(matchingCount: Int) -> some View {
+      if needsFilterRoom(matchingCount: matchingCount), let onReadGridFilterMetadata {
+        HStack(spacing: 0) {
+          GridFilterMessage(
+            vm: vm, readMetadata: onReadGridFilterMetadata, matchingCount: matchingCount)
+        }
+        .padding(.leading, GridFilterButton.room)
+        .frame(maxWidth: .infinity, minHeight: GridFilterButton.room, alignment: .leading)
       }
     }
 
@@ -210,8 +234,8 @@
       ScrollViewReader { proxy in
         ScrollView {
           VStack(alignment: .leading, spacing: 0) {
+            filterRoom(matchingCount: visibleAssets.count)
             hostSlots.header(in: vm)
-            filterBar(matchingCount: visibleAssets.count)
             // Sub-folders first (Finder-style) in their own tile section
             // above the images (#3099) — the same `FolderTile` the desktop
             // BrowseGrid renders. Order stays reversed per #782 so the

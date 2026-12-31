@@ -9,10 +9,6 @@ struct GridFilterBar: View {
   let readMetadata: @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
   let matchingCount: Int
 
-  private var loadKey: String {
-    "\(vm.query.isEmpty)-\(vm.gridFilterLoadRequest)-\(vm.listingGeneration)-\(vm.assets.count)-\(vm.gridFilterAssetIdentityGeneration)"
-  }
-
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       ScrollView(.horizontal, showsIndicators: false) {
@@ -42,45 +38,77 @@ struct GridFilterBar: View {
         }
         .padding(.horizontal, 8)
       }
-      if vm.gridFilterLoading {
-        ProgressView("Filtering photos…")
-          .padding(.horizontal, 8)
-          .accessibilityIdentifier("grid-filter-loading")
-      } else if let error = vm.gridFilterError {
-        HStack {
-          Text("Couldn’t read photo details: \(error.localizedDescription)")
-          Button("Retry") { Task { await loadFilter() } }
-        }
-        .font(.caption)
+      GridFilterMessage(vm: vm, readMetadata: readMetadata, matchingCount: matchingCount)
         .padding(.horizontal, 8)
-        .accessibilityIdentifier("grid-filter-error")
-      } else if !vm.query.isEmpty,
-        vm.gridFilterMetadata.count == vm.assets.count,
-        matchingCount == 0
-      {
-        Text("No matching photos")
-          .font(.caption)
-          .foregroundStyle(MapleTokens.textMuted)
-          .padding(.horizontal, 8)
-          .accessibilityIdentifier("grid-filter-empty")
-      }
     }
-    .task(id: loadKey) {
-      await loadFilter()
-    }
+    .modifier(GridFilterLoader(vm: vm, readMetadata: readMetadata))
+  }
+}
+
+/// Reads the facts the query needs whenever the query, the listing or a
+/// photo's identity changes.
+struct GridFilterLoader: ViewModifier {
+  let vm: BrowseViewModel
+  let readMetadata: @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
+
+  private var loadKey: String {
+    "\(vm.query.isEmpty)-\(vm.gridFilterLoadRequest)-\(vm.listingGeneration)-\(vm.assets.count)-\(vm.gridFilterAssetIdentityGeneration)"
   }
 
-  @MainActor
-  private func loadFilter() async {
-    if !vm.query.isEmpty { vm.gridFilterLoading = true }
+  func body(content: Content) -> some View {
+    content.task(id: loadKey) { await vm.loadGridFilter(read: readMetadata) }
+  }
+}
+
+/// Why a filtered grid shows no photos: the facts are still being read, they
+/// couldn't be read, or nothing matches.
+struct GridFilterMessage: View {
+  let vm: BrowseViewModel
+  let readMetadata: @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
+  let matchingCount: Int
+
+  static func isNeeded(in vm: BrowseViewModel, matchingCount: Int) -> Bool {
+    vm.gridFilterLoading || vm.gridFilterError != nil
+      || hasNoMatch(in: vm, matchingCount: matchingCount)
+  }
+
+  private static func hasNoMatch(in vm: BrowseViewModel, matchingCount: Int) -> Bool {
+    !vm.query.isEmpty && vm.gridFilterMetadata.count == vm.assets.count && matchingCount == 0
+  }
+
+  var body: some View {
+    if vm.gridFilterLoading {
+      ProgressView("Filtering photos…")
+        .accessibilityIdentifier("grid-filter-loading")
+    } else if let error = vm.gridFilterError {
+      HStack {
+        Text("Couldn’t read photo details: \(error.localizedDescription)")
+        Button("Retry") { Task { await vm.loadGridFilter(read: readMetadata) } }
+      }
+      .font(.caption)
+      .accessibilityIdentifier("grid-filter-error")
+    } else if Self.hasNoMatch(in: vm, matchingCount: matchingCount) {
+      Text("No matching photos")
+        .font(.caption)
+        .foregroundStyle(MapleTokens.textMuted)
+        .accessibilityIdentifier("grid-filter-empty")
+    }
+  }
+}
+
+extension BrowseViewModel {
+  fileprivate func loadGridFilter(
+    read: @escaping @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
+  ) async {
+    if !query.isEmpty { gridFilterLoading = true }
     do {
-      try await vm.loadRemainingPhotoKitForFilter()
+      try await loadRemainingPhotoKitForFilter()
       try Task.checkCancellation()
-      await vm.loadGridFilterMetadata(read: readMetadata)
+      await loadGridFilterMetadata(read: read)
     } catch {
       guard !Task.isCancelled else { return }
-      vm.gridFilterLoading = false
-      vm.gridFilterError = error
+      gridFilterLoading = false
+      gridFilterError = error
     }
   }
 }
