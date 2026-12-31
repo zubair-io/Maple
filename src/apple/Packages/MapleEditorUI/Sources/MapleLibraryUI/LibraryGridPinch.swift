@@ -29,7 +29,9 @@
     /// Set once the lazy grid has scrolled to where the overlay shows it.
     var landing: UUID?
     var hasLanded: Bool { landing != nil }
-    /// How far the scroll view can still move toward its top and bottom.
+    /// How far the scroll view can still move toward its top and bottom, at
+    /// the tier the blend starts from and at the one it ends on.
+    var startRoom: ScrollRoom
     var scrollRoom: ScrollRoom
 
     /// Where the focal point sits in the blended layout.
@@ -45,7 +47,10 @@
     /// clamped to what a real scroll could later absorb.
     func overlayShift(at interpolation: LibraryGridZoom.Interpolation) -> CGFloat {
       let wanted = focalPoint.y - focalPoint(at: interpolation).y
-      return min(scrollRoom.up, max(-scrollRoom.down, wanted))
+      let forced =
+        startRoom.forced + (scrollRoom.forced - startRoom.forced) * interpolation.progress
+      let least = forced > 0 ? forced : -scrollRoom.down
+      return min(scrollRoom.up, max(least, wanted))
     }
   }
 
@@ -53,6 +58,9 @@
   struct ScrollRoom {
     let up: CGFloat
     let down: CGFloat
+    /// How far up a shorter tier makes the scroll view go: its end is above
+    /// where the view is now.
+    let forced: CGFloat
   }
 
   // MARK: - ScrollGeometryBox
@@ -90,7 +98,8 @@
         minOffset, targetContentHeight - g.contentInsets.top - g.containerSize.height)
       return ScrollRoom(
         up: max(0, g.contentOffset.y - minOffset),
-        down: max(0, maxOffset - g.contentOffset.y)
+        down: max(0, maxOffset - g.contentOffset.y),
+        forced: max(0, g.contentOffset.y - maxOffset)
       )
     }
   }
