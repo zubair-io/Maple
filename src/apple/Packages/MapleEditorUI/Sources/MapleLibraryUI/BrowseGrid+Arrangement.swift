@@ -57,6 +57,15 @@ extension BrowseGrid {
     }
   }
 
+  /// For what sits above the photos, which a phone's pinch moves along.
+  var scrollsWithPinch: some ViewModifier {
+    #if os(iOS)
+      ColumnPinchHeader(pinch: pinch)
+    #else
+      EmptyModifier()
+    #endif
+  }
+
   /// A photo's right-click menu (#2653, #2658), shared by the grid and the
   /// List; nil when no item applies.
   func cellContextMenu(for asset: AssetRef) -> AnyView? {

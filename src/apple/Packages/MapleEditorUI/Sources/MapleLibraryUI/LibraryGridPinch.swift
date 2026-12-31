@@ -1,5 +1,5 @@
-// LibraryGridPinch.swift — the pinch-to-resize session and the layout that
-// interpolates between two column counts for the phone library grid.
+// LibraryGridPinch.swift — the pinch-to-resize session and the layout of one
+// column count for the phone library grid.
 
 #if os(iOS)
   import MapleLibrary
@@ -20,8 +20,8 @@
     /// That point in grid coordinates at the start — the point the overlay
     /// keeps under the fingers.
     let focalPoint: CGPoint
-    /// Indices the overlay draws.
-    let slice: Range<Int>
+    /// How far from the focal photo the overlay draws cells.
+    let reach: CGFloat
     var interpolation: LibraryGridZoom.Interpolation
     var nearestColumns: Int
     var lastMagnification: CGFloat
@@ -84,34 +84,23 @@
     }
   }
 
-  // MARK: - InterpolatedGridLayout
+  // MARK: - TierGridLayout
 
-  /// Lays a run of cells (`firstIndex...`) out with each frame blended
-  /// between two column tiers. `progress` is animatable, so a spring on it
-  /// re-flows every cell along the straight line between its two homes —
-  /// the same motion `UICollectionViewTransitionLayout` gives Photos.
-  struct InterpolatedGridLayout: Layout {
+  /// Lays a run of cells (`firstIndex...`) out where one column tier has them.
+  struct TierGridLayout: Layout {
     let geometry: LibraryGridZoom.Geometry
-    let from: Int
-    let to: Int
-    var progress: CGFloat
+    let columns: Int
     let firstIndex: Int
 
-    var animatableData: CGFloat {
-      get { progress }
-      set { progress = newValue }
-    }
-
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-      CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
+      CGSize(width: geometry.width, height: geometry.gridHeight(columns: columns))
     }
 
     func placeSubviews(
       in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
     ) {
       for (offset, subview) in subviews.enumerated() {
-        let rect = geometry.interpolatedRect(
-          index: firstIndex + offset, from: from, to: to, progress: progress)
+        let rect = geometry.cellRect(index: firstIndex + offset, columns: columns)
         subview.place(
           at: CGPoint(x: bounds.minX + rect.minX, y: bounds.minY + rect.minY),
           anchor: .topLeading,

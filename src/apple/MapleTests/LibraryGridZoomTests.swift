@@ -173,25 +173,62 @@ final class LibraryGridZoomTests: XCTestCase {
     XCTAssertEqual(mid.minY, (start.minY + end.minY) / 2, accuracy: 1e-9)
   }
 
+  /// The pinched photo has one frame in both tiers, every other photo sits
+  /// straight in its own tier's rows, and each end is that tier's own grid.
+  func testAPinchDrawsStraightRowsOfBothTiersAroundThePinchedPhoto() {
+    let g = LibraryGridZoom.Geometry(width: 665, count: 60)
+    let focal = 9
+    func drawn(_ index: Int, _ tier: Int, _ i: LibraryGridZoom.Interpolation) -> CGRect {
+      let layer = g.layer(columns: tier, focalIndex: focal, at: i)
+      let own = g.cellRect(index: index, columns: tier)
+      return CGRect(
+        x: layer.offset.x + layer.scale * own.minX, y: layer.offset.y + layer.scale * own.minY,
+        width: layer.scale * own.width, height: layer.scale * own.height)
+    }
+    for progress in [0, 0.25, 0.5, 0.933, 1] as [CGFloat] {
+      let i = LibraryGridZoom.Interpolation(from: 3, to: 2, progress: progress, overscale: 1)
+      let pinched = g.interpolatedRect(index: focal, from: 3, to: 2, progress: progress)
+      for tier in i.tiers {
+        let here = drawn(focal, tier, i)
+        XCTAssertEqual(here.minX, pinched.minX, accuracy: 1e-6)
+        XCTAssertEqual(here.minY, pinched.minY, accuracy: 1e-6)
+        XCTAssertEqual(here.width, pinched.width, accuracy: 1e-6)
+        for row in 0..<4 {
+          let first = drawn(row * tier, tier, i)
+          let last = drawn(row * tier + tier - 1, tier, i)
+          XCTAssertEqual(first.minY, last.minY, accuracy: 1e-6, "a row is level")
+          XCTAssertEqual(first.minX, drawn(0, tier, i).minX, accuracy: 1e-6, "rows line up")
+        }
+      }
+      XCTAssertEqual(i.tiers.map(i.opacity(ofTier:)).max(), 1, "one tier is always solid")
+    }
+    let start = LibraryGridZoom.Interpolation(from: 3, to: 2, progress: 0, overscale: 1)
+    let end = LibraryGridZoom.Interpolation(from: 3, to: 2, progress: 1, overscale: 1)
+    let whole = LibraryGridZoom.TierLayer(scale: 1, offset: .zero, opacity: 1)
+    XCTAssertEqual(g.layer(columns: 3, focalIndex: focal, at: start), whole)
+    XCTAssertEqual(start.opacity(ofTier: 2), 0)
+    XCTAssertEqual(g.layer(columns: 2, focalIndex: focal, at: end), whole)
+    XCTAssertEqual(end.opacity(ofTier: 3), 0)
+    let past = LibraryGridZoom.Interpolation(from: 1, to: 1, progress: 0, overscale: 1.05)
+    XCTAssertEqual(past.tiers, [1])
+    XCTAssertEqual(past.opacity(ofTier: 1), 1)
+  }
+
   func testOverlaySliceStaysBoundedHoweverDeepThePinch() {
     // 5000 photos; the pinch is on photo 4000, far down the grid. Every
-    // tier's window is centred on THAT photo, so the union is a few screens
-    // of the densest tier, not everything between the sparse tier's row and
-    // the dense tier's row at the same y.
+    // tier's window is centred on that photo, so it is a few screens of cells.
     let reach: CGFloat = 2 * 874
-    let slice = LibraryGridZoom.overlaySlice(
-      focalIndex: 4000, focalFraction: CGPoint(x: 0.5, y: 0.5), reach: reach, width: width, count: 5000)!
-    XCTAssertTrue(slice.contains(4000))
-    let densestPerScreen = 7 * Int((reach / (LibraryGridZoom.cellSize(columns: 7, width: width) + 2)).rounded(.up))
-    XCTAssertLessThan(slice.count, 2 * densestPerScreen + 7 * 2)
-    // Every tier's own window around the focal photo is inside the slice.
+    let g = LibraryGridZoom.Geometry(width: width, count: 5000)
     for tier in LibraryGridZoom.columnTiers {
-      let y = LibraryGridZoom.point(ofCell: 4000, fraction: CGPoint(x: 0.5, y: 0.5), columns: tier, width: width).y
-      let own = LibraryGridZoom.indices(intersecting: (y - reach)...(y + reach), columns: tier, width: width, count: 5000)
-      XCTAssertTrue(slice.lowerBound <= own.lowerBound && own.upperBound <= slice.upperBound, "tier \(tier)")
+      let slice = g.overlaySlice(
+        columns: tier, focalIndex: 4000, focalFraction: CGPoint(x: 0.5, y: 0.5), reach: reach)
+      XCTAssertTrue(slice.contains(4000))
+      let rows = (reach / (LibraryGridZoom.cellSize(columns: tier, width: width) + 2)).rounded(.up)
+      XCTAssertLessThanOrEqual(slice.count, tier * (2 * Int(rows) + 1), "tier \(tier)")
     }
-    XCTAssertNil(LibraryGridZoom.overlaySlice(
-      focalIndex: 0, focalFraction: .zero, reach: reach, width: width, count: 0))
+    let empty = LibraryGridZoom.Geometry(width: width, count: 0)
+    XCTAssertTrue(
+      empty.overlaySlice(columns: 3, focalIndex: 0, focalFraction: .zero, reach: reach).isEmpty)
   }
 
   func testHeightDeltaIsTheTargetTiersExtraRoom() {

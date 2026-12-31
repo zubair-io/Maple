@@ -209,8 +209,8 @@
       ScrollViewReader { proxy in
         ScrollView {
           VStack(alignment: .leading, spacing: 0) {
-            hostSlots.header(in: vm)
-            filterBar(matchingCount: visibleAssets.count)
+            hostSlots.header(in: vm).modifier(ColumnPinchHeader(pinch: pinch))
+            filterBar(matchingCount: visibleAssets.count).modifier(ColumnPinchHeader(pinch: pinch))
             // Sub-folders first (Finder-style) in their own tile section
             // above the images (#3099) — the same `FolderTile` the desktop
             // BrowseGrid renders. Order stays reversed per #782 so the
@@ -223,6 +223,7 @@
               }
               .allowsHitTesting(!vm.isSelecting)
               .accessibilityHidden(vm.isSelecting)
+              .modifier(ColumnPinchHeader(pinch: pinch))
             }
             ColumnPinchCells(
               pinch: pinch, storedColumns: $storedColumns,
