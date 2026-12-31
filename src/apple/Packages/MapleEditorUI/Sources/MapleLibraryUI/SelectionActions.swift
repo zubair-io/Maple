@@ -17,6 +17,7 @@ struct SelectionActions {
   var onExport: (([AssetRef]) -> Void)? = nil
   var onMove: (([AssetRef.ID]) -> Void)? = nil
   var onEditMetadata: (() -> Void)? = nil
+  var metadataHost: BatchMetadataHost? = nil
   var onBatchRename: (() -> Void)? = nil
   var onCopySettings: (() -> Void)? = nil
   var onPasteSettings: (() -> Void)? = nil
@@ -45,12 +46,14 @@ struct SelectionActions {
       && (!dimsUnsupported || selected.allSatisfy { !$0.isVideo && !$0.isAudio && !$0.isStub })
   }
 
-  /// Batch metadata writes file sidecars and local PhotoKit sidecars.
+  /// Batch metadata writes file and Photos library sidecars, and the photos the
+  /// host app writes itself.
   private var canEditMetadata: Bool {
     !selected.isEmpty
       && (!dimsUnsupported
         || selected.allSatisfy {
           $0.primaryURL != nil || ($0.thumbnailProvenance == .photoKit && $0.stableID != nil)
+            || metadataHost?.handles($0) == true
         })
   }
 

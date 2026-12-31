@@ -22,4 +22,13 @@ extension EditSession {
     culling = queuedCullingPatch?.applied(to: savedCulling) ?? savedCulling
     isHydratingInitialState = false
   }
+
+  /// Shows culling that is already in the sidecar. No save is scheduled.
+  package func adoptSavedCulling(_ change: (inout CullingState) -> Void) {
+    // The store may answer the coming `loadSidecar()` with what Browse read
+    // before the change, so the change waits and is merged over that.
+    isHydratingInitialState = hasLoadedSidecar || !hasBrowseCulling
+    defer { isHydratingInitialState = false }
+    change(&culling)
+  }
 }

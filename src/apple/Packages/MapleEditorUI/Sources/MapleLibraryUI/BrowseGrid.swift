@@ -111,6 +111,7 @@ public struct BrowseGrid: View {
   /// consumer in this file).
   @Environment(\.assetRename) var assetRename
   @Environment(\.batchAdjustmentLibrary) var batchLibrary
+  @Environment(\.batchMetadataHost) var metadataHost
   @Environment(\.libraryHostSlots) var hostSlots
   #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass

@@ -108,6 +108,7 @@ AssetRefVideoTests
 AssetRenameFilenameTests
 BatchAdjustmentSessionTests
 BatchAdjustmentTransferTests
+BatchMetadataHostTests
 BatchMetadataSessionSafetyTests
 BatchMetadataViewModelTests
 BatchRenameSourceRoutingTests

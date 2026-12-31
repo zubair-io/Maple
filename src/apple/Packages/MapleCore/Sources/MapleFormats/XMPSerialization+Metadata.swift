@@ -27,7 +27,7 @@ import Foundation
 /// text encodings are handled by the serialization helpers below.
 ///
 /// Mirrors the TypeScript `XmpMetadata` interface in `xmp.types.ts`.
-public struct XmpMetadata: Equatable {
+public struct XmpMetadata: Equatable, Sendable {
     public var gpsLatitude: Double?
     public var gpsLongitude: Double?
     public var gpsAltitude: Double?
@@ -56,7 +56,7 @@ public struct XmpMetadata: Equatable {
 /// Copyright status (`xmpRights:Marked`): tri-state.
 /// `.unknown` omits the attribute entirely.
 /// Mirrors the TypeScript `CopyrightStatus` type in `xmp.types.ts`.
-public enum CopyrightStatus: String, Equatable {
+public enum CopyrightStatus: String, Equatable, Sendable {
     case unknown
     case copyrighted
     case publicDomain = "public-domain"
