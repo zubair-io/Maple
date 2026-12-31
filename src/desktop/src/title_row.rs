@@ -112,18 +112,21 @@ impl Browser {
             .flex()
             .items_center()
             .gap(px(theme::space(1)))
-            .child(self.filter_field(cx))
-            .child(self.title_button(
-                "multi-select-toggle",
-                "check_circle",
-                if self.select_mode {
-                    "Stop selecting"
-                } else {
-                    "Select"
-                },
-                self.select_mode,
-                cx.listener(|this, _, _, cx| this.toggle_select_mode(cx)),
-            ))
+            .when(self.folder.is_some(), |controls| {
+                controls
+                    .child(self.filter_field(cx))
+                    .child(self.title_button(
+                        "multi-select-toggle",
+                        "check_circle",
+                        if self.select_mode {
+                            "Stop selecting"
+                        } else {
+                            "Select"
+                        },
+                        self.select_mode,
+                        cx.listener(|this, _, _, cx| this.toggle_select_mode(cx)),
+                    ))
+            })
             .child(self.title_menu_button(TitleMenu::More, cx));
         let meta = div()
             .id("folder-holding")
