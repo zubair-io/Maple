@@ -21,8 +21,14 @@
     @ObservationIgnored let scroll = ScrollGeometryBox()
     /// The scroll still owed once the lazy grid has laid out its new tier.
     @ObservationIgnored private var handBack: HandBack?
+    /// Where the grid's top was when the hand-back began. The overlay stays
+    /// there on screen while the scroll view re-lays out beneath it.
+    private(set) var pinnedTop: CGFloat?
     /// How far the pinch has moved the photos; what is above them moves along.
-    var shift: CGFloat { live.map { $0.overlayShift(at: $0.interpolation) } ?? 0 }
+    var shift: CGFloat {
+      guard let live, !live.hasLanded else { return 0 }
+      return live.overlayShift(at: live.interpolation)
+    }
 
     static let storageKey = "cm.library.gridColumns"
     static let scrollSpace = "library-grid-scroll"
@@ -31,6 +37,10 @@
     private static let settleSpring = Animation.spring(response: 0.42, dampingFraction: 0.86)
     /// A hand-back shift smaller than this is sub-pixel: not worth a scroll.
     private static let minimumShift: CGFloat = 0.5
+    /// The photos can change mid-pinch, and then the awaited layout never comes.
+    private static let handBackTimeout = Duration.milliseconds(250)
+    /// Time for the grid's new cells to load their thumbnails under the overlay.
+    private static let coverTime = Duration.milliseconds(120)
 
     func begin(at startLocation: CGPoint, count: Int, columns: Int) {
       let frame = scroll.gridFrame
@@ -123,7 +133,7 @@
     /// tier's layout: made with the tier change it is lost, because the
     /// scroll view then holds its first laid-out cell in place instead.
     func swapOut(_ session: PinchSession, columns target: Int, stored: Binding<Int>) {
-      guard live?.isSettling == true, handBack == nil else { return }
+      guard let live, live.isSettling, !live.hasLanded, handBack == nil else { return }
       // The overlay is showing the focal photo `shift` points below where
       // the lazy grid will lay it out; scrolling up by that much puts the
       // real tile exactly there. (`shift` is already clamped to the room
@@ -131,48 +141,68 @@
       // reach and then jumps.)
       let shift = session.overlayShift(at: session.interpolation)
       guard target != session.baseColumns else {
-        finish(
-          scrollingTo: abs(shift) > Self.minimumShift
-            ? scroll.position(movingPhotosBy: shift) : nil)
+        withoutAnimation {
+          if abs(shift) > Self.minimumShift {
+            scrollPosition.scrollTo(y: scroll.position(movingPhotosBy: shift))
+          }
+          self.live = nil
+        }
         return
       }
       let growth =
         session.geometry.gridHeight(columns: target)
         - session.geometry.gridHeight(columns: session.baseColumns)
-      handBack = HandBack(
+      let owed = HandBack(
         contentHeight: scroll.geometry.contentSize.height + growth,
         position: scroll.position(movingPhotosBy: shift))
-      var transaction = Transaction()
-      transaction.disablesAnimations = true
-      withTransaction(transaction) { stored.wrappedValue = target }
-      // The photos can change mid-pinch, and then that height never comes.
-      DispatchQueue.main.async { self.completeHandBack() }
+      handBack = owed
+      withoutAnimation {
+        pinnedTop = scroll.gridFrame.minY
+        stored.wrappedValue = target
+      }
+      Task {
+        try? await Task.sleep(for: Self.handBackTimeout)
+        if handBack?.id == owed.id { land(at: owed.position) }
+      }
     }
 
-    /// Finishing from inside the layout pass keeps the overlay from being
-    /// drawn at the offset the scroll view picked for itself.
     func scrollGeometryChanged(to geometry: ScrollGeometry) {
       scroll.geometry = geometry
       if let handBack,
         abs(geometry.contentSize.height - handBack.contentHeight) < HandBack.tolerance
       {
-        completeHandBack()
+        land(at: handBack.position)
       }
     }
 
-    private func completeHandBack() {
-      guard let owed = handBack else { return }
-      finish(scrollingTo: owed.position)
+    /// The scroll now does what the overlay's shift did, so the grid lies
+    /// exactly under the overlay, which stays pinned until it is dropped.
+    private func land(at position: CGFloat) {
+      let id = handBack?.id
+      handBack = nil
+      withoutAnimation {
+        scrollPosition.scrollTo(y: position)
+        live?.landing = id
+      }
+      Task {
+        try? await Task.sleep(for: Self.coverTime)
+        if live?.landing == id { uncover() }
+      }
     }
 
-    private func finish(scrollingTo position: CGFloat?) {
-      handBack = nil
-      var transaction = Transaction()
-      transaction.disablesAnimations = true
-      withTransaction(transaction) {
-        if let position { scrollPosition.scrollTo(y: position) }
+    /// The grid is in place: show it.
+    func uncover() {
+      guard live?.hasLanded == true else { return }
+      withoutAnimation {
+        pinnedTop = nil
         live = nil
       }
+    }
+
+    private func withoutAnimation(_ body: () -> Void) {
+      var transaction = Transaction()
+      transaction.disablesAnimations = true
+      withTransaction(transaction, body)
     }
 
     /// Drop the overlay without a hand-back shift (the geometry it was
@@ -180,9 +210,8 @@
     /// pinch was heading for.
     func abandon(_ session: PinchSession, stored: Binding<Int>) {
       handBack = nil
-      var transaction = Transaction()
-      transaction.disablesAnimations = true
-      withTransaction(transaction) {
+      withoutAnimation {
+        pinnedTop = nil
         stored.wrappedValue = session.interpolation.settledColumns
         live = nil
       }
@@ -190,6 +219,7 @@
   }
 
   private struct HandBack {
+    let id = UUID()
     let contentHeight: CGFloat
     let position: CGFloat
     /// The lazy grid's reported height wobbles by a point between passes.
@@ -213,6 +243,9 @@
         .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, geometry in
           pinch.scrollGeometryChanged(to: geometry)
         }
+        .onScrollPhaseChange { _, phase in
+          if phase == .interacting { pinch.uncover() }
+        }
         .simultaneousGesture(magnifyGesture, including: isEnabled ? .all : .subviews)
         .onChange(of: isMagnifying) { _, active in
           if !active, let live = pinch.live, !live.isSettling {
@@ -225,6 +258,7 @@
       MagnifyGesture(minimumScaleDelta: 0.01)
         .updating($isMagnifying) { _, state, _ in state = true }
         .onChanged { value in
+          pinch.uncover()
           // Finish the old spring before reading live geometry for a new pinch.
           if let settling = pinch.live, settling.isSettling {
             pinch.swapOut(
@@ -296,6 +330,10 @@
       // the lazy grid can always reproduce it (at the very top of the grid
       // the photo drifts instead, as it does in Photos).
       .offset(y: session.overlayShift(at: interpolation))
+      .visualEffect { [pinnedTop = pinch.pinnedTop] content, proxy in
+        content.offset(
+          y: pinnedTop.map { $0 - proxy.frame(in: .named(ColumnPinch.scrollSpace)).minY } ?? 0)
+      }
       .allowsHitTesting(false)
       .accessibilityHidden(true)
     }
