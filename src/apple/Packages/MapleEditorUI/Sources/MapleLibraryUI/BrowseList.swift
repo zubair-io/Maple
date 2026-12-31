@@ -6,8 +6,8 @@ import MapleUI
 import SwiftUI
 
 /// The Transit browse design's List (#6742): one row per photo under the
-/// same day or camera headers as the grid, with Name, Kind, About and
-/// Changed columns under sticky headers that sort.
+/// same day or camera headers as the grid, with the columns the folder
+/// chose (#6743) under sticky headers that sort.
 struct BrowseList: View {
   let vm: BrowseViewModel
   let sections: [BrowseSection]
@@ -23,58 +23,72 @@ struct BrowseList: View {
   /// A click focuses the List, so the arrow keys and Return reach the
   /// Browse key handlers above it.
   @FocusState private var isFocused: Bool
+  /// Width measured on the List itself, not via an outer GeometryReader:
+  /// the List lives inside a ScrollView and must keep full content height.
+  @State private var measuredWidth: CGFloat = .infinity
 
   var body: some View {
-    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-      Section {
-        ForEach(sections) { section in
-          if !section.title.isEmpty {
-            BrowseSectionHeader(
-              section: section, isFolded: vm.foldedSections.contains(section.id)
-            ) { vm.toggleSection(section.id) }
-          }
-          if !vm.foldedSections.contains(section.id) {
-            ForEach(section.assets) { asset in
-              BrowseListRowView(
-                asset: asset, source: vm.currentSource,
-                row: vm.listRow(for: asset, sessions: sessions),
-                hidden: sessions[asset.id]?.culling.hidden ?? false,
-                isCurrent: vm.selectedID == asset.id,
-                isChecked: vm.isSelecting && vm.selectedIDs.contains(asset.id),
-                provider: provider,
-                onClick: { asset in
-                  isFocused = true
-                  onClick(asset)
-                }, onOpen: onOpen, onLoad: onLoad,
-                dragPayload: dragPayload?(asset), contextMenu: contextMenu?(asset))
+    // Later columns drop first as the width shrinks; Name and About
+    // stay longest. Only the visible set is drawn, and only that set
+    // is prefetched for, so narrowing also stops work for hidden
+    // columns.
+    let visibleColumns = BrowseColumn.name.visibleColumns(
+      in: vm.listColumns, width: measuredWidth)
+      LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+        Section {
+          ForEach(sections) { section in
+            if !section.title.isEmpty {
+              BrowseSectionHeader(
+                section: section, isFolded: vm.foldedSections.contains(section.id)
+              ) { vm.toggleSection(section.id) }
+            }
+            if !vm.foldedSections.contains(section.id) {
+              ForEach(section.assets) { asset in
+                BrowseListRowView(
+                  vm: vm, asset: asset, source: vm.currentSource, columns: visibleColumns,
+                  row: vm.listRow(for: asset, sessions: sessions),
+                  hidden: sessions[asset.id]?.culling.hidden ?? false,
+                  isCurrent: vm.selectedID == asset.id,
+                  isChecked: vm.isSelecting && vm.selectedIDs.contains(asset.id),
+                  provider: provider,
+                  onClick: { asset in
+                    isFocused = true
+                    onClick(asset)
+                  }, onOpen: onOpen, onLoad: onLoad,
+                  dragPayload: dragPayload?(asset), contextMenu: contextMenu?(asset))
+              }
             }
           }
+        } header: {
+          BrowseListHeader(vm: vm, visibleColumns: visibleColumns)
         }
-      } header: {
-        BrowseListHeader(vm: vm)
       }
-    }
-    .accessibilityIdentifier("browse-list")
-    .task(id: vm.openPhotosSaveKey(sessions)) {
-      // Waits out the sidecar write's debounce before reading its date.
-      try? await Task.sleep(for: .seconds(1))
-      guard !Task.isCancelled else { return }
-      await vm.refreshChangedDates(of: sessions.keys)
-    }
-    .focusable()
-    .focusEffectDisabled()
-    .focused($isFocused)
-    #if os(macOS)
-      .modifier(MacGridDragHost(isEnabled: dragPayload != nil))
-    #endif
+      .accessibilityIdentifier("browse-list")
+      .task(id: vm.openPhotosSaveKey(sessions)) {
+        // Waits out the sidecar write's debounce before reading its date.
+        try? await Task.sleep(for: .seconds(1))
+        guard !Task.isCancelled else { return }
+        await vm.refreshChangedDates(of: sessions.keys)
+      }
+      .focusable()
+      .focusEffectDisabled()
+      .focused($isFocused)
+      // Measure only the width, after layout, so the ScrollView's
+      // full-height LazyVStack is untouched.
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measuredWidth = $0 }
+      #if os(macOS)
+        .modifier(MacGridDragHost(isEnabled: dragPayload != nil))
+      #endif
   }
 }
 
 /// One photo's row. Its inputs are values, so a selection change redraws
 /// only the rows whose state changed.
 private struct BrowseListRowView: View {
+  let vm: BrowseViewModel
   let asset: AssetRef
   let source: (any ImageSource)?
+  let columns: [BrowseColumn]
   let row: BrowseListRow
   let hidden: Bool
   let isCurrent: Bool
@@ -91,7 +105,7 @@ private struct BrowseListRowView: View {
 
   var body: some View {
     let quiet = row.flag == .reject ? TransitTokens.ink4 : (hidden ? 0.4 : 1)
-    BrowseListColumns {
+    BrowseListColumns(weights: columns.map(\.layoutWeight)) {
       PhotoThumbnailCell(
         item: PhotoGridItem(local: asset, source: source, overlays: .init()),
         provider: provider, displayMode: .fill,
@@ -100,15 +114,9 @@ private struct BrowseListRowView: View {
       .frame(width: 56, height: 40)
       .opacity(quiet)
       .accessibilityHidden(true)
-      Text(row.name)
-        .foregroundStyle(MuiTokens.textMain.opacity(quiet))
-        .overlay(alignment: .leading) { GridCellRenameCaption(asset: asset) }
-      Text(row.kind)
-        .foregroundStyle(MuiTokens.textMain)
-      BrowseListAbout(row: row)
-      Text(row.changed.isEmpty ? "–" : row.changed)
-        .foregroundStyle(row.changed.isEmpty ? MuiTokens.textMuted : MuiTokens.textMain)
-        .accessibilityLabel(row.changed.isEmpty ? "Not edited" : "Changed \(row.changed)")
+      ForEach(columns, id: \.self) { column in
+        columnView(column, quiet: quiet)
+      }
     }
     .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
     .lineLimit(1)
@@ -141,6 +149,91 @@ private struct BrowseListRowView: View {
     .accessibilityAddTraits(isChecked ? .isSelected : [])
     .accessibilityAction(named: "Open") { onOpen(asset) }
     .accessibilityIdentifier("browse-row-\(row.name)")
+    // EXIF facts for the visible metadata columns are loaded here, off
+    // the draw path: a task runs after the row is drawn and calls
+    // `vm.loadListingExif(asset)`, which reads the file off the main
+    // actor and publishes into the cached `row` values `columnView`
+    // only reads. The task re-runs when the visible column set changes
+    // (e.g. a resize brings a metadata column back), and not on every
+    // redraw. `onLoad` stays only for the thumbnail cell below.
+    .task(id: columns) {
+      guard Self.needsPrefetch(columns) else { return }
+      await vm.loadListingExif(asset)
+    }
+  }
+
+  /// Whether any visible column reads EXIF that may not be prefetched
+  /// yet. Size and Taken come from `listingFileFacts`, which the
+  /// listing load already reads, so only the five EXIF columns warrant
+  /// a `loadListingExif` call.
+  private static func needsPrefetch(_ columns: [BrowseColumn]) -> Bool {
+    columns.contains { column in
+      switch column {
+      case .camera, .lens, .iso, .aperture, .shutter:
+        true
+      case .name, .kind, .about, .changed, .rating, .flag, .label, .size, .taken:
+        false
+      }
+    }
+  }
+
+  /// One column's value, from the row's already-read facts only. A
+  /// metadata-backed column with no prefetched value yet shows a dash.
+  @ViewBuilder private func columnView(_ column: BrowseColumn, quiet: CGFloat) -> some View {
+    switch column {
+    case .name:
+      Text(row.name)
+        .foregroundStyle(MuiTokens.textMain.opacity(quiet))
+        .overlay(alignment: .leading) { GridCellRenameCaption(asset: asset) }
+    case .kind:
+      Text(row.kind).foregroundStyle(MuiTokens.textMain)
+    case .about:
+      BrowseListAbout(row: row)
+    case .changed:
+      Text(row.changed.isEmpty ? "–" : row.changed)
+        .foregroundStyle(row.changed.isEmpty ? MuiTokens.textMuted : MuiTokens.textMain)
+        .accessibilityLabel(row.changed.isEmpty ? "Not edited" : "Changed \(row.changed)")
+    case .rating:
+      if row.stars > 0 {
+        HStack(spacing: TransitTokens.space[0]) {
+          MuiIcon(name: "star", size: .xs).foregroundStyle(MuiTokens.textMain)
+            .accessibilityHidden(true)
+          Text("\(row.stars)").foregroundStyle(MuiTokens.textMain)
+            .accessibilityLabel("\(row.stars) \(row.stars == 1 ? "star" : "stars")")
+        }
+      } else {
+        Text("–").foregroundStyle(MuiTokens.textMuted)
+      }
+    case .flag:
+      Text(row.flag == .pick ? "Pick" : (row.flag == .reject ? "Rejected" : "–"))
+        .foregroundStyle(row.flag == .none ? MuiTokens.textMuted : MuiTokens.textMain)
+    case .label:
+      Text(row.label ?? "–")
+        .foregroundStyle(row.label == nil ? MuiTokens.textMuted : MuiTokens.textMain)
+    case .camera, .lens:
+      let value = column == .camera ? row.camera : row.lens
+      Text(value ?? "–")
+        .foregroundStyle(value == nil ? MuiTokens.textMuted : MuiTokens.textMain)
+    case .iso:
+      Text(row.iso.map { "ISO \($0)" } ?? "–")
+        .foregroundStyle(row.iso == nil ? MuiTokens.textMuted : MuiTokens.textMain)
+    case .aperture:
+      Text(row.aperture.map { "f/\(Self.apertureNumber($0))" } ?? "–")
+        .foregroundStyle(row.aperture == nil ? MuiTokens.textMuted : MuiTokens.textMain)
+    case .shutter:
+      Text(row.shutter ?? "–")
+        .foregroundStyle(row.shutter == nil ? MuiTokens.textMuted : MuiTokens.textMain)
+    case .size:
+      Text(row.sizeBytes.map(BrowseColumn.formattedSize) ?? "–")
+        .foregroundStyle(row.sizeBytes == nil ? MuiTokens.textMuted : MuiTokens.textMain)
+    case .taken:
+      Text(row.taken?.formatted(.dateTime.day().month(.abbreviated).year()) ?? "–")
+        .foregroundStyle(row.taken == nil ? MuiTokens.textMuted : MuiTokens.textMain)
+    }
+  }
+
+  private static func apertureNumber(_ value: Double) -> String {
+    value == value.rounded() ? String(Int(value)) : String(value)
   }
 }
 
@@ -183,18 +276,22 @@ private struct BrowseListAbout: View {
   }
 }
 
-/// The sticky column headings; Name, About and Changed sort, and the
-/// current sort carries an arrow.
+/// The sticky column headings, one per chosen column; sortable ones
+/// carry the current sort's arrow.
 private struct BrowseListHeader: View {
   let vm: BrowseViewModel
+  /// The width-filtered set, so the header aligns with the rows below.
+  let visibleColumns: [BrowseColumn]
 
   var body: some View {
-    BrowseListColumns {
-      Color.clear.frame(width: 56, height: 1)
-      BrowseListHeading(vm: vm, name: "Name", sort: .name)
-      BrowseListHeading(vm: vm, name: "Kind", sort: nil)
-      BrowseListHeading(vm: vm, name: "About", sort: .rating)
-      BrowseListHeading(vm: vm, name: "Changed", sort: .changed)
+    HStack(spacing: TransitTokens.space[1]) {
+      BrowseListColumns(weights: visibleColumns.map(\.layoutWeight)) {
+        Color.clear.frame(width: 56, height: 1)
+        ForEach(visibleColumns, id: \.self) { column in
+          BrowseListHeading(vm: vm, name: column.title, sort: column.sort)
+        }
+      }
+      .frame(maxWidth: .infinity)
     }
     .padding(.horizontal, TransitTokens.space[1])
     .frame(minHeight: BrowseListRowView.headerHeight)
@@ -245,12 +342,11 @@ private struct BrowseListHeading: View {
   }
 }
 
-/// Lays out a List row: the thumbnail at its own width, Name, Kind and
-/// About sharing the rest 2 : 1 : 1.5, and Changed at a fixed width, with
+/// Lays out a List row: the thumbnail at its own width, then the chosen
+/// columns sharing the rest by their `BrowseColumn.layoutWeight`, with
 /// the design's 16 pt between columns.
 private struct BrowseListColumns: Layout {
-  private static let weights: [CGFloat] = [2, 1, 1.5]
-  private static let changedWidth: CGFloat = 88
+  let weights: [CGFloat]
   private static let gap = TransitTokens.space[3]
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -261,12 +357,12 @@ private struct BrowseListColumns: Layout {
   func placeSubviews(
     in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
   ) {
-    guard subviews.count == 5 else { return }
+    guard subviews.count == weights.count + 1 else { return }
     let lead = subviews[0].sizeThatFits(.unspecified).width
     let flexible = max(
-      0, bounds.width - lead - Self.changedWidth - Self.gap * CGFloat(subviews.count - 1))
-    let total = Self.weights.reduce(0, +)
-    let widths = [lead] + Self.weights.map { flexible * $0 / total } + [Self.changedWidth]
+      0, bounds.width - lead - Self.gap * CGFloat(subviews.count - 1))
+    let total = weights.reduce(0, +)
+    let widths = [lead] + weights.map { total > 0 ? flexible * $0 / total : 0 }
     _ = zip(subviews, widths).reduce(bounds.minX) { x, column in
       let (view, width) = column
       view.place(
