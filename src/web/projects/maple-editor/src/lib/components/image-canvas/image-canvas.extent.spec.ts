@@ -195,6 +195,13 @@ describe('resolveCanvasImageExtent', () => {
     });
   });
 
+  it('cuts at whole pixels, each edge on its own, as the renderer does', () => {
+    const uneven = { ...CROP_IDENTITY, left: 0.1003, right: 0.7776, top: 0.1, bottom: 0.9 };
+    const extent = { ...base, painted: null, native: { w: 6000, h: 4001 }, crop: uneven };
+    // 602 to 4666, and 400 to 3601.
+    expect(resolveCanvasImageExtent(extent)).toEqual({ w: 4064, h: 3201 });
+  });
+
   it('ignores the crop while the crop tool shows the full frame', () => {
     const extent = { ...base, native: { w: 6000, h: 4000 }, crop, cropToolActive: true };
     expect(resolveCanvasImageExtent(extent)).toEqual({ w: 6000, h: 4000 });
