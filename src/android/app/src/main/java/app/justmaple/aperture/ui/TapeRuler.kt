@@ -5,16 +5,29 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.justmaple.aperture.MapleState
@@ -23,9 +36,12 @@ import app.justmaple.aperture.generated.AdjustmentField
 import app.justmaple.aperture.generated.TransitTokens
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.min
 
 /** The full range is three ruler widths long, so a thumb can move it precisely. */
 private const val TAPE_WIDTHS = 3f
+
+private val EDGE_FADE = 32.dp
 
 /** The phone's sliders: the fields' names and values in a strip, and one ruler for the picked field. */
 @Composable
@@ -39,11 +55,13 @@ internal fun RulerSliders(
     val fade = editorFade(rail)
     val value = state.values[picked.name] ?: picked.initial
     val changed = state.isChanged(picked)
+    val names = rememberScrollState()
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             Modifier.fillMaxWidth()
                 .fadingBy(fade)
-                .horizontalScroll(rememberScrollState())
+                .fadingWhereItScrolls(names)
+                .horizontalScroll(names)
                 .padding(horizontal = 10.dp)
                 .testTag("editor-tool-row"),
         ) {
@@ -70,11 +88,41 @@ internal fun RulerSliders(
     }
 }
 
+/** Fades the row at an edge that hides more of it, so a cut-off name reads as one to scroll to. */
+private fun Modifier.fadingWhereItScrolls(scroll: ScrollState) =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val before = min(EDGE_FADE.toPx(), scroll.value.toFloat())
+            val after = min(EDGE_FADE.toPx(), (scroll.maxValue - scroll.value).toFloat())
+            if (before > 0f)
+                drawRect(
+                    Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, before),
+                    size = Size(before, size.height),
+                    blendMode = BlendMode.DstIn,
+                )
+            if (after > 0f)
+                drawRect(
+                    Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - after, size.width),
+                    topLeft = Offset(size.width - after, 0f),
+                    size = Size(after, size.height),
+                    blendMode = BlendMode.DstIn,
+                )
+        }
+
 @Composable
 private fun RulerName(state: MapleState, field: AdjustmentField, picked: Boolean, onPick: () -> Unit) {
     val value = displayValue(field, state.values[field.name] ?: field.initial)
+    val view = remember { BringIntoViewRequester() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val clear = with(LocalDensity.current) { EDGE_FADE.toPx() }
+    LaunchedEffect(picked, size) {
+        if (picked && size != IntSize.Zero) view.bringIntoView(Rect(-clear, 0f, size.width + clear, size.height.toFloat()))
+    }
     Column(
         Modifier.testTag("editor-tool-${field.name}")
+            .bringIntoViewRequester(view)
+            .onSizeChanged { size = it }
             .selectable(picked, role = Role.Tab, onClick = onPick)
             .clearAndSetSemantics {
                 contentDescription = fieldLabel(field)
