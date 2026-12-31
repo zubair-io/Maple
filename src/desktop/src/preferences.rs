@@ -25,6 +25,8 @@ use crate::{
 };
 
 const TITLE: &str = "Settings";
+const KEPT: &str =
+    "Remove only takes a folder off this list. The folder and its photos stay on your computer.";
 const PAIRS: &str = "Show one image for RAW+JPEG pairs";
 const VERSION: &str = match option_env!("MAPLE_VERSION") {
     Some(version) => version,
@@ -215,13 +217,13 @@ impl Browser {
                     row.child(quiet("Can't be reached", theme).text_color(theme.changed))
                 })
                 .child(
-                    overlays::icon_button(
+                    overlays::text_button(
                         SharedString::from(format!("remove:{}", root.display())),
-                        "close",
-                        remove,
+                        "Remove",
                         theme,
                     )
                     .mr(px(-theme::space(1)))
+                    .aria_label(remove)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.remove_from_list(&folder, window, cx)
                     })),
@@ -240,7 +242,14 @@ impl Browser {
             .child(text(crate::sidebar::ADD_FOLDER, None, theme))
             .into_any_element();
         let rows = folders.chain([add]).collect();
-        group("Folders", rows, theme)
+        let note = quiet(KEPT, theme).id("settings-folders-note");
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(theme::space(1)))
+            .child(group("Folders", rows, theme))
+            .child(note.px(px(theme::space(3))))
+            .into_any_element()
     }
 
     fn photos_group(&self, cx: &mut Context<Self>) -> AnyElement {

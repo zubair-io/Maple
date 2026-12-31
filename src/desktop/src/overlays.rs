@@ -330,7 +330,7 @@ pub(crate) fn pill_button(
 
 /// A button that is only its words, for the end of a row.
 pub(crate) fn text_button(
-    id: &'static str,
+    id: impl Into<gpui::ElementId>,
     label: &'static str,
     theme: &Theme,
 ) -> gpui::Stateful<gpui::Div> {
