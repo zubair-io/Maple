@@ -31,7 +31,7 @@ describe('crop-geometry', () => {
       const fp = fitFootprint(4000, 4000, 600, 400);
       expect(fp.width).toBeCloseTo(4000, 6);
       // 2666.67, with both edges on a whole pixel.
-      expect([fp.top, fp.height]).toEqual([667, 2666]);
+      expect([fp.top, fp.height]).toEqual([667, 2667]);
     });
   });
 

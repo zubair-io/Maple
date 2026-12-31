@@ -126,6 +126,8 @@ describe('one image extent for the zoom model and the draw (#5746)', () => {
   }
 
   const FIRST_FRAME_MAGNIFICATION = 1.001;
+  /** CSS px of the whole device pixels nearest to `width`, at 2×. */
+  const onDevice = (width: number): number => Math.round(width * 2) / 2;
   /** The first frame of a two-finger pinch about the wrap centre. */
   function firstPinchFrame(): void {
     pointer('pointerdown', 1, 500);
@@ -138,10 +140,10 @@ describe('one image extent for the zoom model and the draw (#5746)', () => {
     canvasSvc.nativeDimensions.set({ w: 800, h: 600 });
     canvasSvc.paintedAspect.set({ w: 800, h: 600 });
     const fittedWidth = (800 * 800) / 600;
-    expect(drawnWidth()).toBe(Math.round(fittedWidth));
+    expect(drawnWidth()).toBe(onDevice(fittedWidth));
     expect(fixture.componentInstance.zoomLabel()).toBe('267%');
     firstPinchFrame();
-    expect(drawnWidth()).toBe(Math.round(fittedWidth * FIRST_FRAME_MAGNIFICATION));
+    expect(drawnWidth()).toBe(onDevice(fittedWidth * FIRST_FRAME_MAGNIFICATION));
   });
 
   it('a pinch before the native size lands continues from the fitted size, and the landing keeps it', async () => {
