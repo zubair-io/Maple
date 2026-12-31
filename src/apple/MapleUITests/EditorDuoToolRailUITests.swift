@@ -19,6 +19,13 @@ import XCTest
       }
       for orientation: UIDeviceOrientation in [.portrait, .landscapeLeft] {
         XCUIDevice.shared.orientation = orientation
+        let window = app.windows.firstMatch.frame
+        if window.width > window.height && window.height > 600 {
+          let dock = app.editorElement("editor-tool-dock")
+          XCTAssertTrue(dock.waitForExistence(timeout: 10))
+          XCTAssertEqual(
+            window.maxX - dock.frame.maxX, 14, accuracy: 1, "The rail left the trailing edge")
+        }
         for group in ["color", "effects", "detail", "light"] {
           let button = app.buttons["editor-dock-group-\(group)"]
           XCTAssertTrue(button.waitForExistence(timeout: 10), "Missing \(group)")

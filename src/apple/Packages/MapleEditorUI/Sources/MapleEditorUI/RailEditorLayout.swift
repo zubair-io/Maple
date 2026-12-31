@@ -39,6 +39,10 @@ enum RailEditorLayout: Equatable {
   static let railWidth: CGFloat = 72
   static let railItemHeight: CGFloat = 58
   static let railPadding: CGFloat = 4
+  static let railHeight: CGFloat =
+    CGFloat(RailEditorTool.allCases.count) * railItemHeight + railPadding * 2
+  /// Between the system's status icons and a rail below them.
+  static let statusGap: CGFloat = 12
   static let shortColumnWidth: CGFloat = 300
   /// The column and a gap between it and the photo.
   static let shortPhotoInset: CGFloat = shortColumnWidth + 12
@@ -57,13 +61,26 @@ enum RailEditorLayout: Equatable {
   /// The panel and the rail start level, just above the middle, unless the
   /// window is too low for the whole rail.
   static func sideTop(height: CGFloat) -> CGFloat {
-    let rail = CGFloat(RailEditorTool.allCases.count) * railItemHeight + railPadding * 2
-    return max(headerClearance, min(height / 2 - 149, height - rail - 16))
+    max(headerClearance, min(height / 2 - 149, height - railHeight - 16))
   }
 
-  func panelMaxHeight(in size: CGSize) -> CGFloat {
+  /// Where the rail starts when it stands in the open Duo's trailing column,
+  /// below the clock and network icons. `occlusions` are in the coordinates
+  /// of the safe area. `nil` where the window has no such column, nothing is
+  /// reported in it, or the whole rail doesn't fit under the icons.
+  static func statusColumnTop(size: CGSize, trailingInset: CGFloat, occlusions: [CGRect])
+    -> CGFloat?
+  {
+    let statusBottom =
+      occlusions.filter { $0.midX > size.width && $0.maxY > 0 }.map(\.maxY).max()
+    guard trailingInset >= railWidth, let statusBottom else { return nil }
+    let top = max(sideTop(height: size.height), statusBottom + statusGap)
+    return top + railHeight <= size.height ? top : nil
+  }
+
+  func panelMaxHeight(in size: CGSize, sideTop: CGFloat) -> CGFloat {
     switch self {
-    case .side: min(560, size.height - Self.sideTop(height: size.height) - 16)
+    case .side: min(560, size.height - sideTop - 16)
     case .stacked: min(460, size.height * 0.46)
     case .ruler: min(340, size.height * 0.42)
     case .short: max(size.height - 56 - Self.railItemHeight, 1)
