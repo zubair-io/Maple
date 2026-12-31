@@ -31,9 +31,9 @@ final class PanoSeamEditorUITests: XCTestCase {
     app.launch()
     defer { app.terminate() }
 
-    activate(app.buttons["multi-select-toggle"])
+    app.enterSelectMode(timeout: 30)
     for row in ["browse-view-select-all", "browse-view-merge-panorama"] {
-      activate(app.buttons["browse-more-menu"])
+      activate(app.selectionMenu)
       activate(app.buttons[row])
     }
     let edit = app.buttons["pano-seam-editor"]

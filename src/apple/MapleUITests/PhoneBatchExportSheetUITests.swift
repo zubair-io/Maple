@@ -17,7 +17,7 @@ import XCTest
       let app = XCUIApplication()
       app.launchEnvironment["MAPLE_UITEST_FIXTURE"] = "\(names[0]).png"
       app.launchEnvironment["MAPLE_UITEST_FIXTURE_ROOT"] = directory.path
-      app.launchArguments = ["--uitest-browse"]
+      app.launchArguments = ["--uitest-browse", "-browse.query", ""]
       addTeardownBlock {
         app.terminate()
         try? FileManager.default.removeItem(at: directory)
@@ -26,9 +26,7 @@ import XCTest
 
       let tiles = names.map { app.buttons["thumb-\($0)"].firstMatch }
       XCTAssertTrue(tiles[0].waitForExistence(timeout: 30), "The staged folder never loaded")
-      let select = app.buttons["multi-select-toggle"]
-      XCTAssertTrue(select.waitForExistence(timeout: 10))
-      select.tap()
+      app.enterSelectMode()
       XCTAssertTrue(app.otherElements["selection-bar"].waitForExistence(timeout: 5))
       for tile in tiles.prefix(3) { tile.tap() }
       XCTAssertTrue(app.staticTexts["selection-count"].label.contains("3"))

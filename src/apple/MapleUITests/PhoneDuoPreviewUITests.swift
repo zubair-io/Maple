@@ -27,7 +27,7 @@ import XCTest
       XCTAssertTrue(app.buttons["preview-edit"].exists)
       XCTAssertTrue(app.buttons["preview-info"].exists)
       XCTAssertTrue(app.staticTexts["preview-filename"].exists)
-      XCTAssertFalse(app.buttons["multi-select-toggle"].exists)
+      XCTAssertFalse(app.selectEntry.exists)
       XCTAssertFalse(app.buttons["preview-info"].isSelected)
       XCTAssertFalse(app.scrollViews["info-panel"].exists)
 
