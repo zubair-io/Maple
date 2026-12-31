@@ -39,10 +39,11 @@ function aspectMatches(a: Extent, b: Extent): boolean {
   return Math.abs(a.w / a.h / (b.w / b.h) - 1) <= ASPECT_TOLERANCE;
 }
 
+/** The renderer cuts at whole pixels (`rect_in_pixels` in raw-core). */
 function croppedExtent(frame: Extent, crop: Crop | undefined): Extent {
   if (!crop || isIdentityCrop(crop)) return frame;
-  const w = (crop.right - crop.left) * frame.w;
-  const h = (crop.bottom - crop.top) * frame.h;
+  const w = Math.round(crop.right * frame.w) - Math.round(crop.left * frame.w);
+  const h = Math.round(crop.bottom * frame.h) - Math.round(crop.top * frame.h);
   return w > 0 && h > 0 ? { w, h } : frame;
 }
 
