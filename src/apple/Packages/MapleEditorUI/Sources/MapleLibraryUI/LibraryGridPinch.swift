@@ -26,6 +26,9 @@
     var nearestColumns: Int
     var lastMagnification: CGFloat
     var isSettling: Bool
+    /// Set once the lazy grid has scrolled to where the overlay shows it.
+    var landing: UUID?
+    var hasLanded: Bool { landing != nil }
     /// How far the scroll view can still move toward its top and bottom.
     var scrollRoom: ScrollRoom
 
