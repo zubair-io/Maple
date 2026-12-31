@@ -38,6 +38,21 @@ pub struct Settings {
     pub thumbnail_size: Option<u32>,
 }
 
+impl Settings {
+    /// How `folder` was last shown. Views saved while Windows folders were remembered in
+    /// their `\\?\` spelling are still found.
+    pub fn view_of(&self, folder: &Path) -> Option<&FolderView> {
+        self.folder_views
+            .get(folder.to_string_lossy().as_ref())
+            .or_else(|| {
+                self.folder_views
+                    .iter()
+                    .find(|(saved, _)| crate::folders::plain(Path::new(saved)) == folder)
+                    .map(|(_, view)| view)
+            })
+    }
+}
+
 /// How one folder is shown: the sort and group keys the shared browse code reads.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -150,6 +165,27 @@ impl SettingsStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folders_view_is_found_under_the_path_it_was_saved_with() {
+        let saved = |folder: &str| Settings {
+            folder_views: BTreeMap::from([(
+                folder.to_owned(),
+                FolderView {
+                    list: true,
+                    ..FolderView::default()
+                },
+            )]),
+            ..Settings::default()
+        };
+        let photos = Path::new(r"C:\Photos");
+        assert!(saved(r"C:\Photos").view_of(photos).is_some());
+        assert!(saved(r"C:\Other").view_of(photos).is_none());
+        assert_eq!(
+            saved(r"\\?\C:\Photos").view_of(photos).is_some(),
+            cfg!(windows)
+        );
+    }
 
     fn store(name: &str) -> (PathBuf, SettingsStore) {
         let folder = std::env::temp_dir().join(format!(
