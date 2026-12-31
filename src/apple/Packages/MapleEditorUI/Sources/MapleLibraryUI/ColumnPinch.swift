@@ -288,6 +288,8 @@
         interpolation.overscale,
         anchor: UnitPoint(x: focalNow.x / session.width, y: focalNow.y / max(1, baseHeight))
       )
+      // The two tiers' tops only meet the header at the ends of a pinch.
+      .clipShape(BelowHeader(depth: 2 * session.geometry.gridHeight(columns: 1)))
       // Keep the focal photo under the fingers as the tiers re-flow: the
       // overlay slides by exactly what that photo moved — within the room
       // the scroll view will have at the target tier, so the hand-back to
@@ -325,6 +327,19 @@
       .scaleEffect(layer.scale, anchor: .topLeading)
       .offset(x: layer.offset.x, y: layer.offset.y)
       .opacity(layer.opacity)
+    }
+  }
+
+  /// Cuts a pinch's photos off at the grid's top edge and nowhere else: they
+  /// may be wider and longer than the grid was when the pinch began.
+  private struct BelowHeader: Shape {
+    let depth: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+      Path(
+        CGRect(
+          x: rect.minX - rect.width, y: rect.minY, width: 3 * rect.width,
+          height: max(rect.height, depth)))
     }
   }
 
