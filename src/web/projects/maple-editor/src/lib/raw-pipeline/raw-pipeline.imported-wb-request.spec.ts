@@ -12,6 +12,14 @@ import type { ResolveImportedWbRequest } from './raw-pipeline.imported-wb.types'
 import { IMPORTED_WB_IDLE_MS } from './raw-pipeline.imported-wb-request';
 
 describe('RawPipelineService.resolveImportedWhiteBalance', () => {
+  // Slack for the idle assertion below. `preempt()` stamps the quiet window
+  // before the request that follows it is posted, while `sentAt` records the
+  // `postMessage` itself, so the post-to-post gap understates the quiet
+  // `idle()` measured by that preempt-to-post lag (plus timer granularity) —
+  // a correctly observed 400 ms window can measure 398.5 ms. 25 ms absorbs
+  // that lag while still requiring 375 ms of observed quiet, so a request
+  // posted without waiting for idle (a gap of a few ms) still fails.
+  const IDLE_TOLERANCE_MS = 25;
   let worker: WorkerStub;
   let sentAt: number[];
   let restore: () => void;
@@ -123,7 +131,9 @@ describe('RawPipelineService.resolveImportedWhiteBalance', () => {
 
     const pair = service.resolveImportedWhiteBalance(bytes);
     await expect.poll(() => posted('resolve-imported-wb').length).toBe(1);
-    expect(quietBefore('resolve-imported-wb', 0)).toBeGreaterThanOrEqual(IMPORTED_WB_IDLE_MS - 1);
+    expect(quietBefore('resolve-imported-wb', 0)).toBeGreaterThanOrEqual(
+      IMPORTED_WB_IDLE_MS - IDLE_TOLERANCE_MS,
+    );
     expect(Atomics.load(flag, 0)).toBe(0);
 
     // A slider tick while the estimate runs: the flag is up before it is posted.
@@ -135,7 +145,9 @@ describe('RawPipelineService.resolveImportedWhiteBalance', () => {
     await expect
       .poll(() => posted('resolve-imported-wb').length, { timeout: 4 * IMPORTED_WB_IDLE_MS })
       .toBe(2);
-    expect(quietBefore('resolve-imported-wb', 1)).toBeGreaterThanOrEqual(IMPORTED_WB_IDLE_MS - 1);
+    expect(quietBefore('resolve-imported-wb', 1)).toBeGreaterThanOrEqual(
+      IMPORTED_WB_IDLE_MS - IDLE_TOLERANCE_MS,
+    );
     expect(Atomics.load(flag, 0)).toBe(0);
     const retry = posted<ResolveImportedWbRequest>('resolve-imported-wb')[1];
     expect(retry.session).toEqual(cancelled.session);
