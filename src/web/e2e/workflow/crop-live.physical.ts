@@ -93,6 +93,66 @@ test('live WebGPU canvas presents the cropped upright frame the CPU path paints'
   expect(readFileSync(resolve('../../test-fixtures/raws', filename))).toEqual(bytes);
 });
 
+// Dehaze renders a cropped photo whole, at the canvas's size (#6933).
+test('a cropped photo keeps its place and size when its picture is replaced', async ({ page }) => {
+  test.setTimeout(240000);
+  await openGpuCanvas(page, filename);
+  const harness = ui(page);
+  /** The picture's own size once the page shows it: the canvas follows the render by some frames. */
+  const shown = async () => {
+    const painted = (await harness.painted())!;
+    await expect
+      .poll(() => backing(page), { timeout: 10000 })
+      .toEqual({ width: painted.w, height: painted.h });
+    return painted;
+  };
+  for (const side of [0.4, 0.2]) {
+    const crop = { left: 0.15, top: 0.1, right: 0.15 + side, bottom: 0.1 + side, angle: 0 };
+    await harness.geometry({ crop, dehaze: 0 });
+    const sharp = await shown();
+    const places = await watchPlace(page);
+    await harness.geometry({ dehaze: 30 });
+    const whole = await shown();
+    await harness.geometry({ dehaze: 0 });
+    expect(await shown(), `${side}: sharp again`).toEqual(sharp);
+    expect(sharp.w, `${side}: the kept part has more pixels`).toBeGreaterThan(whole.w);
+    const seen = await places();
+    expect(seen.sizes, `${side}: both pictures were watched`).toBeGreaterThan(1);
+    expect(seen.places, `${side}: the photo's one place`).toHaveLength(1);
+    console.log(JSON.stringify({ side, sharp, whole, ...seen }));
+  }
+  await harness.dispose();
+});
+
+/** Records the canvas's box on every frame until the returned function is called. */
+async function watchPlace(page: Page) {
+  await page.evaluate(() => {
+    const places = new Set<string>();
+    const sizes = new Set<number>();
+    const watch = { places, sizes, frames: 0, on: true };
+    Reflect.set(window, 'placeWatch', watch);
+    const look = () => {
+      const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-gpu-live]')!;
+      const { left, top, width, height } = canvas.getBoundingClientRect();
+      places.add([left, top, width, height].join(' '));
+      sizes.add(canvas.width);
+      watch.frames += 1;
+      if (watch.on) requestAnimationFrame(look);
+    };
+    look();
+  });
+  return () =>
+    page.evaluate(() => {
+      const watch = Reflect.get(window, 'placeWatch');
+      watch.on = false;
+      return {
+        places: [...watch.places] as string[],
+        sizes: watch.sizes.size as number,
+        frames: watch.frames as number,
+      };
+    });
+}
+
 async function backing(page: Page) {
   return page
     .locator('canvas[data-gpu-live]')

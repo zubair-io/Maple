@@ -100,6 +100,8 @@ Render targets (`raw_core::canvas::CanvasMath`, read through `CanvasMath` on App
 
 At fit, the refine target equals the fast target by construction, so refine is skipped and the image renders exactly once, at viewport size. Below fit `native × pixelScale` is smaller than the viewport, so the floor holds refine at the same fit-cost target and it is skipped too. At fill the product is the on-screen frame: one rendered pixel per screen pixel, larger than the viewport only along the axis that overflows it. The Apple cap is `min(2 × viewport long edge, 16384)`: the `16384` is `CanvasMath.metalMaxTextureEdge`, Metal's per-platform texture edge ceiling, and the `2×` headroom exists because an uncapped `native × pixelScale` approached the full sensor at high zoom — a roughly 1.4 GB f32 buffer that, alongside the concurrent auto-profile develop, got the app jetsam-killed on iOS with a 100 MP RAW.
 
+On the web, a cropped RAW's live frame is developed larger than the fast target, so that the kept part has more pixels at fit, and only that part is rendered. `docs/pipeline.md` has the limits and the edits that fall back to a whole frame at the fast target (#6933). The photo's box does not depend on the render's size, so the switch moves nothing.
+
 Apple's refine dispatcher is `refineBody` in `src/apple/Packages/MapleCore/Sources/MapleRender/EditSession+RenderScheduling.swift`, and it picks a path in this order:
 
 1. **A crop is applied** (crop tool disarmed, non-identity crop) → skip every fast path and re-render the whole frame through `decodeAndRender(.refine)`. The viewport rect is in cropped-image coordinates while the patch path works on full-frame geometry, so only the whole-frame render is crop-aware.
