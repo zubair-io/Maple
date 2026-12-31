@@ -68,14 +68,21 @@ fn pixels((w, h): (u32, u32)) -> u64 {
 /// The long edge to develop a `sensor`-framed photo at: `target`, or for a
 /// cropped one the largest whose kept part still fits `target` and whose
 /// uploaded part holds no more pixels than the uncropped frame.
+///
+/// `sensor` has the file's DefaultCrop taken off; `decoded` is the sensor as
+/// decoded. The heap ceiling counts the latter, because the demosaic runs
+/// before DefaultCrop. X-Trans and LinearRaw demosaic at full size whatever the
+/// edge, so for them the ceiling saves nothing, and a larger edge within it
+/// costs nothing: 40 MP X-Trans peaks at 1969 MB at 2560 and 1974 MB at 3864.
 pub(crate) fn frame_edge(
     orientation: ExifOrientation,
     sensor: (u32, u32),
+    decoded: (u32, u32),
     model: &AdjustmentModel,
     target: u32,
 ) -> u32 {
     let native = sensor.0.max(sensor.1);
-    let ceiling = clamp_develop_long_edge(sensor.0, sensor.1, Some(native)).unwrap_or(native);
+    let ceiling = clamp_develop_long_edge(decoded.0, decoded.1, Some(native)).unwrap_or(native);
     if ceiling <= target || needs_whole_frame(model) || !is_cropped(orientation, sensor, model) {
         return target;
     }
