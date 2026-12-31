@@ -132,7 +132,7 @@
       withTransaction(transaction) {
         stored.wrappedValue = target
         if abs(shift) > Self.minimumShift {
-          scrollPosition.scrollTo(y: scroll.geometry.contentOffset.y - shift)
+          scrollPosition.scrollTo(y: scroll.position(movingPhotosBy: shift))
         }
         live = nil
       }
