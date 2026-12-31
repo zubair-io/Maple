@@ -50,7 +50,8 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   /// Pre-built sidebar for the Browse split view.
   let sidebar: () -> SidebarContent
   /// Pre-built toolbar — wired to AppShell state in the parent.
-  let toolbarContent: () -> ToolbarContentT
+  /// `true` when the grid below has its own way to select photos.
+  let toolbarContent: (_ gridSelects: Bool) -> ToolbarContentT
 
   // Center-column callbacks — these all forward into AppShell action
   // methods (see AppShell+FolderActions / AppShell+PhotoKitActions). Centralising them here keeps the layout
@@ -146,7 +147,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
         // Preview ships its own 44pt header (back + filename), so
         // suppress the navigation title to avoid a duplicate.
         .navigationTitle("")
-        .toolbar { toolbarContent() }
+        .toolbar { toolbarContent(false) }
     }
   }
 
@@ -164,7 +165,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
         // suppress the navigation title to avoid a duplicate
         // (notably the inline title on iPad).
         .navigationTitle("")
-        .toolbar { toolbarContent() }
+        .toolbar { toolbarContent(false) }
         .inspector(isPresented: $editorDetailVisible) {
           DetailPanel(session: selectedSession)
             // `.inspectorColumnWidth` is the inspector analogue
@@ -207,7 +208,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
           .accessibilityHidden(dronePanel != nil)
         #endif
         .navigationTitle("Library — \(libraryTitle)")
-        .toolbar { toolbarContent() }
+        .toolbar { toolbarContent(layout == .phone) }
     }
     .navigationSplitViewStyle(.balanced)
     #if os(iOS)

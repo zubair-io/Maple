@@ -8,8 +8,38 @@ import SwiftUI
 @Observable
 final class BrowseFilterState {
   var text = ""
+  /// The text the query already holds; typing runs ahead of it.
+  private(set) var applied = ""
+  /// The field's menu marks the query's choices itself, so the field holds
+  /// only the rest of the query.
+  let keepsChoices: Bool
   var openFacet: BrowseQuery.Facet?
   var isScopeOpen = false
+
+  init(keepsChoices: Bool = false) {
+    self.keepsChoices = keepsChoices
+  }
+
+  /// `query` with the text as typed.
+  func typed(in query: String) -> String {
+    keepsChoices ? BrowseQuery.typing(text, over: applied, in: query) : text
+  }
+
+  /// Shows a query set elsewhere, unless the text already says it.
+  func follow(_ query: String) {
+    if typed(in: query) != query { show(query) }
+  }
+
+  func show(_ query: String) {
+    text = keepsChoices ? BrowseQuery.text(in: query) : query
+    applied = text
+  }
+
+  @MainActor func apply(to vm: BrowseViewModel) {
+    let query = typed(in: vm.query)
+    applied = text
+    vm.setQuery(query)
+  }
 }
 
 /// The head's filter field (#6699, #6791), holding the query. ⌘F focuses it.
@@ -39,15 +69,13 @@ struct BrowseFilterField: View {
           .accessibilityHidden(true)
       }
       .accessibilityIdentifier("browse-query-field")
-      .onAppear { state.text = vm.query }
-      .onChange(of: vm.query) { _, query in
-        if state.text != query { state.text = query }
-      }
+      .onAppear { state.show(vm.query) }
+      .onChange(of: vm.query) { _, query in state.follow(query) }
       .task(id: state.text) {
-        guard state.text != vm.query else { return }
+        guard state.text != state.applied else { return }
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
-        vm.setQuery(state.text)
+        state.apply(to: vm)
       }
   }
 }

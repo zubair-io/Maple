@@ -83,7 +83,7 @@ extension AppShell {
       sessions: $sessions,
       sessionBuffer: browseSessionBuffer,
       sidebar: { sharedSidebar },
-      toolbarContent: { browseToolbarContent },
+      toolbarContent: { browseToolbarContent(gridSelects: $0) },
       onGrantPhotosAccess: { grantPhotosAccessAndLoad() },
       onNavigateFolder: { url in navigateFolder(url) },
       // #2779: folder-tile drop target in the grid, routed into the

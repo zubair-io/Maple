@@ -169,11 +169,7 @@ struct BrowseMoreMenu: View {
     }
   }
 
-  private var divider: some View {
-    Rectangle().fill(MuiTokens.border).frame(height: 1)
-      .padding(.vertical, TransitTokens.space[1])
-      .padding(.horizontal, TransitTokens.space[3])
-  }
+  private var divider: some View { BrowseMenuDivider() }
 
   private func heading(_ text: String) -> some View {
     Text(text.uppercased())
@@ -191,34 +187,10 @@ struct BrowseMoreMenu: View {
     isEnabled: Bool = true, trailing: String? = nil,
     action: @escaping () -> Void
   ) -> some View {
-    Button(action: action) {
-      HStack {
-        if let icon {
-          MuiIcon(name: icon, size: .sm)
-            .foregroundStyle(MuiTokens.textMain.opacity(TransitTokens.ink2))
-            .accessibilityHidden(true)
-        }
-        Text(name)
-          .font(MuiTokens.transitFont(TransitTokens.Typography.body))
-          .fontWeight(isCurrent ? .bold : .regular)
-          .foregroundStyle(MuiTokens.textMain.opacity(isEnabled ? 1 : TransitTokens.ink4))
-        Spacer(minLength: TransitTokens.space[4])
-        if let trailing {
-          Text(trailing)
-            .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
-            .foregroundStyle(MuiTokens.textMuted)
-        }
-        Circle().fill(isCurrent ? MuiTokens.marker : .clear)
-          .frame(width: TransitTokens.space[1] - 2, height: TransitTokens.space[1] - 2)
-      }
-      .padding(.horizontal, TransitTokens.space[3])
-      .frame(minHeight: TransitTokens.target)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .disabled(!isEnabled)
-    .accessibilityLabel(trailing.map { "\(name), \($0)" } ?? name)
-    .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    BrowseMenuButton(
+      name: name, icon: icon, isCurrent: isCurrent, isEnabled: isEnabled, trailing: trailing,
+      action: action
+    )
     .accessibilityIdentifier("browse-view-\(id)")
   }
 

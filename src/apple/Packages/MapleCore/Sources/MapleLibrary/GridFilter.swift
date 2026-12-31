@@ -10,14 +10,19 @@ public enum GridFilter: String, CaseIterable, Sendable {
   case fourStars = "4stars"
   case edited
 
-  public var query: String {
+  /// The one facet the preset sets; nil for All.
+  public var token: (facet: BrowseQuery.Facet, value: String)? {
     switch self {
-    case .all: ""
-    case .picks: "flag:pick"
-    case .rejected: "flag:reject"
-    case .fourStars: "rating:4"
-    case .edited: "edited:yes"
+    case .all: nil
+    case .picks: (.flag, "pick")
+    case .rejected: (.flag, "reject")
+    case .fourStars: (.rating, "4")
+    case .edited: (.edited, "yes")
     }
+  }
+
+  public var query: String {
+    token.map { "\($0.facet.rawValue):\($0.value)" } ?? ""
   }
 
   public var title: String {
