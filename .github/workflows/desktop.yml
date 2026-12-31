@@ -109,6 +109,7 @@ jobs:
           cargo +1.100.1 build --locked --release --manifest-path "$MANIFEST" --bin maple-desktop --examples
           cargo +1.100.1 run --locked --release --manifest-path "$MANIFEST" --example fixture-folder -- \
             "$RUNNER_TEMP/fixture" 500 4
+          src/desktop/target/release/examples/mixed-folder "$RUNNER_TEMP/mixed"
       - name: Keep the Linux release executable for the package jobs
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v7
@@ -131,6 +132,16 @@ jobs:
           for row in cold warm; do
             python3 -c 'import json, sys; share = json.load(open(sys.argv[1]))["failed_tile_share"]; sys.exit(f"{sys.argv[1]}: {share:.0%} of tiles failed" if share else 0)' "$RUNNER_TEMP/bench-$row.json"
           done
+      - name: Open a folder of damaged and unsupported files and stay open
+        env:
+          MAPLE_THUMB_CACHE: ${{ runner.temp }}/mixed-thumbs
+        run: |
+          open=(src/desktop/target/release/maple-desktop "$RUNNER_TEMP/mixed" --bench "$RUNNER_TEMP/mixed.json" --scroll-speed 3000)
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a -s '-screen 0 1600x1000x24' "${open[@]}"
+          else
+            "${open[@]}"
+          fi
       - name: Walk the app headless (no display)
         env:
           MAPLE_THUMB_CACHE: ${{ runner.temp }}/thumbs
