@@ -423,10 +423,15 @@ pub fn render_bytes_sized(
 /// point. For the same reason it has no sensor ISO, so NR sees unknown ISO 0
 /// exactly as the native raster paths do (#4653).
 ///
-/// Returns the SAME `MapleRender` shape `render_bytes` does (u8 RGB, full
-/// size == develop size — there is no separate "native" size for an
-/// already-decoded buffer), so the worker's existing `decode-success` /
-/// `take_rgb()` / `free()` handling needs no changes to consume this.
+/// Ends on the geometry tail the export of the same picture ends on: the
+/// perspective warp, then the crop with its straighten (#6932). The browser
+/// already applied the EXIF orientation. The host leaves the crop out of `xmp`
+/// while its crop tool is open.
+///
+/// Returns the SAME `MapleRender` shape `render_bytes` does (u8 RGB; `width` /
+/// `height` are the cropped picture's, `full_*` the whole frame's), so the
+/// worker's existing `decode-success` / `take_rgb()` / `free()` handling needs
+/// no changes to consume this.
 #[wasm_bindgen]
 pub fn develop_non_raw(
     in_f32_rgba: &[f32],
@@ -457,9 +462,17 @@ pub fn develop_non_raw(
         rgb.push(f32_unit_to_u8(px[1]));
         rgb.push(f32_unit_to_u8(px[2]));
     }
+    let geometry = raw_core::stages::perspective::Perspective::from_model(&model);
+    let rgb =
+        raw_core::stages::perspective::apply_int_rgb(&rgb, width, height, &geometry).unwrap_or(rgb);
+    let (cropped_width, cropped_height, rgb) = if model.crop.is_identity() {
+        (width, height, rgb)
+    } else {
+        raw_core::stages::crop::apply_int_rgb(&rgb, width, height, &model.crop)
+    };
     Ok(MapleRender {
-        width,
-        height,
+        width: cropped_width,
+        height: cropped_height,
         full_width: width,
         full_height: height,
         rgb,
