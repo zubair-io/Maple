@@ -133,6 +133,8 @@ mod gpu_render;
 mod web_live_geometry;
 #[cfg(all(feature = "gpu", target_arch = "wasm32"))]
 mod web_live_session;
+#[cfg(all(feature = "gpu", any(target_arch = "wasm32", test)))]
+mod web_live_window;
 
 // Re-export wasm-bindgen-rayon's `initThreadPool` when the `parallel` feature
 // is enabled. JS imports it as `initThreadPool` from the generated bindings.

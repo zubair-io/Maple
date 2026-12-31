@@ -20,6 +20,7 @@ impl GpuContext {
             highlights: 0.0,
             shadows: 0.0,
             blacks: 0.0,
+            window: None,
         }
         .encode(self, &mut encoder, &input.buffer, &output, (1, 1));
         self.queue.submit(Some(encoder.finish()));

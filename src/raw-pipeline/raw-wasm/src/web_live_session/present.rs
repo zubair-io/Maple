@@ -8,33 +8,36 @@ impl WebLiveSession {
         &mut self,
         model: &AdjustmentModel,
     ) -> Result<String, JsError> {
-        if !session_prefix_matches(
-            model,
-            &self.prefix_model,
-            &self.raw,
-            &self.ext,
-            &mut self.auto_will_fit_cache,
-        ) {
-            let prefix = develop_capture_prefix_rgba(
-                &self.raw_img,
+        let orientation = self.raw_img.orientation;
+        let sensor = display_dims(orientation, (self.full_width, self.full_height));
+        let edge = frame_edge(orientation, sensor, model, self.target_long_edge);
+        let frame = self.part.map_or(self.session.dims(), |p| p.window.frame);
+        let moved = edge != self.frame_edge || part(orientation, frame, model) != self.part;
+        if moved
+            || !session_prefix_matches(
+                model,
+                &self.prefix_model,
                 &self.raw,
                 &self.ext,
-                model,
-                self.target_long_edge,
+                &mut self.auto_will_fit_cache,
             )
-            .map_err(|e| JsError::new(&e))?;
+        {
+            let prefix =
+                develop_capture_prefix_rgba(&self.raw_img, &self.raw, &self.ext, model, edge)
+                    .map_err(|e| JsError::new(&e))?;
             let (w, h) = (prefix.width, prefix.height);
-            if (w, h) != self.session.dims() {
-                return Err(JsError::new(&format!(
-                    "WebLiveSession::render: re-develop dims {w}x{h} != {}x{} (canvas not resized)",
-                    self.session.dims().0,
-                    self.session.dims().1
-                )));
-            }
             if let Some(fits) = inferred_auto_will_fit(model, &prefix.prefix_model) {
                 self.auto_will_fit_cache = Some(fits);
             }
-            self.session.update_image(&self.ctx, &prefix.rgba);
+            let part = part(orientation, (w, h), model);
+            let (pixels, uploaded) = cut(prefix.rgba, (w, h), part.as_ref());
+            if uploaded == self.session.dims() {
+                self.session.update_image(&self.ctx, &pixels);
+            } else {
+                self.replace_session(&pixels, uploaded).await?;
+            }
+            self.part = part;
+            self.frame_edge = edge;
             self.prefix_model = prefix.prefix_model;
             self.live_profile = None;
             self.whites_anchor_ev = prefix.whites_anchor_ev;
@@ -45,6 +48,20 @@ impl WebLiveSession {
         self.present_for_model(model)
             .await
             .map_err(|e| JsError::new(&e))
+    }
+
+    /// Swap in a session of another size. The old one's working buffers, most
+    /// of its memory, go first; its own go once the new one stands, so a
+    /// failure leaves a session that still renders.
+    async fn replace_session(&mut self, pixels: &[f32], dims: (u32, u32)) -> Result<(), JsError> {
+        self.session.release_working_buffers(&self.ctx);
+        let next =
+            LiveSession::new(&self.ctx, pixels, dims.0, dims.1).map_err(|e| JsError::new(&e))?;
+        let old = std::mem::replace(&mut self.session, next);
+        old.release(&self.ctx);
+        drop(old);
+        self.session.reserve_resume_cut_async(&self.ctx).await;
+        Ok(())
     }
 
     pub(super) async fn present_for_model(
@@ -71,6 +88,10 @@ impl WebLiveSession {
         inputs.nr_sampling_scale = self.nr_sampling_scale;
         // Masks are authored upright; the resident chain remains sensor-framed.
         inputs.mask_orientation = self.raw_img.orientation.exif_tag();
+        inputs.window = self.part.map(|p| p.window);
+        inputs.nr_grid_origin = self.part.map_or([0, 0], |p| {
+            [p.window.origin.0 as i32, p.window.origin.1 as i32]
+        });
         // #1913 (generalised by #3191): the display-encode primaries MUST match
         // the canvas colour-space tag the present surface ACHIEVED — not the
         // `target_color_space` `open` was asked for, which the browser may not
@@ -90,7 +111,11 @@ impl WebLiveSession {
         // The present recompiles nothing (the pipeline + surface are session-owned);
         // it only fetches the next surface texture, encodes the dither/quantize pass,
         // and presents — zero readback.
-        let presented = presentation(self.raw_img.orientation, self.session.dims(), model);
+        let orientation = self.raw_img.orientation;
+        let presented = match self.part {
+            Some(p) => windowed_presentation(orientation, p.window, p.size, model),
+            None => presentation(orientation, self.session.dims(), model),
+        };
         if presented.dims != (self.width, self.height) {
             self.canvas.set_width(presented.dims.0);
             self.canvas.set_height(presented.dims.1);

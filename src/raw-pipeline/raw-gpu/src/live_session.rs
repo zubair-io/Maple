@@ -512,6 +512,7 @@ mod resume_cut;
 // The vectorscope scope-pass buffers + `take_scope_stats` (#3272) — split
 // out purely for the file-size budget; see that file's own header.
 mod inspection;
+mod release;
 mod scope;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "live_session/tests.rs"]
@@ -537,6 +538,9 @@ mod tests_haze;
 #[path = "live_session/tests_p3_timing.rs"]
 mod tests_p3_timing;
 #[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "live_session/tests_release.rs"]
+mod tests_release;
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "live_session/tests_resume_cut.rs"]
 mod tests_resume_cut;
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -551,3 +555,6 @@ mod tests_resume_cut_store;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "live_session/tests_scope.rs"]
 mod tests_scope;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "live_session/tests_window.rs"]
+mod tests_window;

@@ -57,7 +57,8 @@ fn push_local_adjustments<'a>(
         suffix.push(
             LocalAdjustmentsPass::new(flat, &inputs.mask_rasters)
                 .with_scope_layer(inputs.scope.layer)
-                .with_orientation(inputs.mask_orientation),
+                .with_orientation(inputs.mask_orientation)
+                .with_window(inputs.window),
         );
         return;
     }
@@ -67,6 +68,7 @@ fn push_local_adjustments<'a>(
             suffix.push(
                 LocalSpatialPass::new(layer, &inputs.mask_rasters, is_scope_target)
                     .with_orientation(inputs.mask_orientation)
+                    .with_window(inputs.window)
                     .with_airlight(match airlight {
                         AirlightSource::Resident(residency, _) => {
                             AirlightSource::Resident(std::sync::Arc::clone(residency), 1 + index)
@@ -83,7 +85,8 @@ fn push_local_adjustments<'a>(
         suffix.push(
             LocalAdjustmentsPass::new(layer, &inputs.mask_rasters)
                 .with_scope_layer(scope)
-                .with_orientation(inputs.mask_orientation),
+                .with_orientation(inputs.mask_orientation)
+                .with_window(inputs.window),
         );
     }
 }
@@ -200,6 +203,7 @@ pub(crate) fn visit_live_chain<'a>(
             highlights: inputs.tone[2],
             shadows: inputs.tone[3],
             blacks: inputs.tone[5],
+            window: inputs.window,
         });
     }
     if !tone_curves_is_noop(&inputs.tone_curves) {
@@ -270,6 +274,7 @@ pub(crate) fn visit_live_chain<'a>(
         sink.push(VignettePass {
             amount: inputs.vignette_amount,
             feather: inputs.vignette_feather,
+            window: inputs.window,
         });
     }
     if inputs.sharpen_amount.abs() >= SLIDER_EPS {
@@ -319,7 +324,11 @@ pub(crate) fn visit_live_chain<'a>(
             whites: crate::whites_anchor::resolve(inputs.tone[4], inputs.whites_anchor_ev),
         };
         match inputs.portra {
-            Some(stock) => sink.push(crate::agx::PortraPass { agx, stock }),
+            Some(stock) => sink.push(crate::agx::PortraPass {
+                agx,
+                stock,
+                window: inputs.window,
+            }),
             None => sink.push(agx),
         }
     }
@@ -368,6 +377,7 @@ pub(crate) fn visit_live_chain<'a>(
             amount: inputs.grain_amount,
             size: inputs.grain_size,
             roughness: inputs.grain_roughness,
+            window: inputs.window,
         });
     }
     // target_primaries from FullChainInputs (#1337): 0 = sRGB (default/legacy),

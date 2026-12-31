@@ -225,6 +225,13 @@ impl LocalSpatialPass {
         self
     }
 
+    /// See [`LocalAdjustmentsPass::with_window`]; the spatial kernels read
+    /// only neighbours, which the host's margin carries.
+    pub fn with_window(mut self, window: Option<crate::FrameWindow>) -> Self {
+        self.point = self.point.with_window(window);
+        self
+    }
+
     /// Override the dehaze sub-pass's airlight source. Only the headless
     /// parity gate needs this; the live chain keeps the default on-GPU
     /// reduction, which costs no readback.

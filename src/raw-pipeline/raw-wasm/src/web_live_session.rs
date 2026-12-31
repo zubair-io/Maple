@@ -29,7 +29,16 @@
 //!   buffers and recompiling no pipelines (the CLAUDE.md render-loop invariant; the zero-alloc re-render is
 //!   proven on the shared `raw_gpu::LiveSession` substrate in
 //!   `raw-gpu/src/live_session/tests.rs`).
-//! - Drop releases the GPU context + session.
+//! - Drop releases the GPU context + session, their buffers at once rather
+//!   than at the browser's next garbage collection.
+//!
+//! ## Cropped photos (#6933)
+//!
+//! A cropped photo develops at a larger long edge and uploads only the part it
+//! shows plus the filters' margin (`web_live_window`), so it is as sharp as the
+//! canvas without holding more pixels than the uncropped photo does. The chain
+//! is told where the part sits ([`raw_gpu::FrameWindow`]). A crop change
+//! re-develops, as a prefix change does.
 //!
 //! ## Re-develop boundary (correct by construction)
 //!
@@ -61,7 +70,8 @@ use crate::gpu_render::{
     develop_capture_prefix_rgba, effective_target_long_edge, inferred_auto_will_fit,
     model_from_live_params, resolve_target_color_space, session_prefix_matches, CapturePrefix,
 };
-use crate::web_live_geometry::presentation;
+use crate::web_live_geometry::{display_dims, presentation, windowed_presentation};
+use crate::web_live_window::{cut, frame_edge, part, Part};
 use raw_core::gpu_host::capture::LiveCreative;
 use raw_core::xmp::AdjustmentModel;
 use raw_gpu::{GpuContext, LiveSession, WebPresentSurface};
@@ -115,9 +125,13 @@ pub struct WebLiveSession {
     creative: LiveCreative,
     /// The EFFECTIVE develop long-edge cap (#1080): the caller's viewport target
     /// normalized + clamped to the device texture cap in `open`. Fixed for the
-    /// session's lifetime, so a prefix re-develop reproduces the same dims and
-    /// the develop never changes size.
+    /// session's lifetime; Auto's fit is measured at it, whatever the crop.
     target_long_edge: u32,
+    /// Long edge the current upload was developed at: `target_long_edge`, or
+    /// more for a cropped photo (`web_live_window`).
+    frame_edge: u32,
+    /// The part of that frame uploaded; `None` is the whole frame.
+    part: Option<Part>,
     /// PRESENTED frame dims — also the canvas + surface dims: the oriented
     /// viewport image with the model's crop applied, ≤ `target_long_edge` on
     /// the long edge (#1080). The present maps into the sensor-framed session
@@ -238,6 +252,10 @@ impl WebLiveSession {
         // cached for the re-develop check. Native dims ride the handle so the
         // editor's zoom math stays full-res-aware (#1101 contract).
         let (full_width, full_height) = raw_core::pipeline::native_render_dims(&raw_img);
+        // A cropped photo develops larger, so its kept part fills the target.
+        let orientation = raw_img.orientation;
+        let sensor = display_dims(orientation, (full_width, full_height));
+        let frame_edge = frame_edge(orientation, sensor, &model, target_long_edge);
         let CapturePrefix {
             rgba,
             width,
@@ -246,12 +264,16 @@ impl WebLiveSession {
             whites_anchor_ev,
             nr_sampling_scale,
             creative,
-        } = develop_capture_prefix_rgba(&raw_img, &raw, &ext, &model, target_long_edge)
+        } = develop_capture_prefix_rgba(&raw_img, &raw, &ext, &model, frame_edge)
             .map_err(|e| JsError::new(&e))?;
 
         // Fallible (#1079): an image past the device's buffer/binding limits
         // surfaces as a JsError for the same CPU fallback.
-        let session = LiveSession::new(&ctx, &rgba, width, height).map_err(|e| JsError::new(&e))?;
+        let part = part(orientation, (width, height), &model);
+        let (rgba, uploaded) = cut(rgba, (width, height), part.as_ref());
+        let session =
+            LiveSession::new(&ctx, &rgba, uploaded.0, uploaded.1).map_err(|e| JsError::new(&e))?;
+        drop(rgba);
         session.reserve_resume_cut_async(&ctx).await;
 
         // Size the canvas to the presented frame (upright, cropped). The present
@@ -286,6 +308,8 @@ impl WebLiveSession {
             nr_sampling_scale,
             creative,
             target_long_edge,
+            frame_edge,
+            part,
             width,
             height,
             full_width,
@@ -461,6 +485,14 @@ impl WebLiveSession {
     #[wasm_bindgen(getter, js_name = colorSpace)]
     pub fn color_space(&self) -> String {
         self.present.color_space().to_string()
+    }
+}
+
+/// The browser frees WebGPU buffers only when it collects their JS wrappers, so
+/// a closed or replaced photo would hold gigabytes until then.
+impl Drop for WebLiveSession {
+    fn drop(&mut self) {
+        self.session.release(&self.ctx);
     }
 }
 
