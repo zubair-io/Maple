@@ -24,6 +24,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The rail over the panel it opens, as the phone stacks them. */
 @Composable
@@ -102,6 +103,24 @@ class EditorRailTest {
         compose.onNodeWithTag("adjustments-panel").assertDoesNotExist()
         compose.onNodeWithTag("editor-rail-light").performClick()
         compose.onNodeWithTag("adjustments-panel").assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Real text widths; the legacy mode's are too narrow to overflow.
+    fun pickingANameCutOffInASidewaysPhonesColumnShowsAllOfIt() {
+        compose.setContent {
+            val state by model.state.collectAsState()
+            Box(Modifier.width(SHORT_COLUMN_WIDTH)) { EditorPanel(model, state, rail, RailLayout.Short, 246.dp) }
+        }
+        compose.runOnIdle { rail.open(EditorGroup.Color) }
+        val richness = compose.onNodeWithTag("editor-tool-richness")
+        fun shownWidth() = richness.fetchSemanticsNode().boundsInRoot.width.toInt()
+        val whole = richness.fetchSemanticsNode().size.width
+        assertTrue("Richness starts cut off", shownWidth() in 1 until whole)
+        richness.performTouchInput { click(centerLeft + Offset(4f, 0f)) }
+        compose.waitForIdle()
+        richness.assertIsSelected()
+        assertEquals(whole, shownWidth())
     }
 
     @Test
