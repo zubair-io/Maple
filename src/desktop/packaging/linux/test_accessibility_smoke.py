@@ -77,6 +77,11 @@ class DecodeStateSetTest(unittest.TestCase):
     def test_empty_bitfield_has_no_states(self) -> None:
         self.assertEqual(accessibility_smoke.decode_state_set([0, 0]), [])
 
+    def test_is_enabled_requires_the_enabled_state_bit(self) -> None:
+        self.assertTrue(accessibility_smoke.is_enabled([8, 25, 30]))
+        self.assertFalse(accessibility_smoke.is_enabled([25, 30]))
+        self.assertFalse(accessibility_smoke.is_enabled([]))
+
     def test_node_states_reads_the_get_state_method(self) -> None:
         # AT-SPI's Accessible interface exposes GetState (`au`); there is no
         # GetStateSet, whose D-Bus error used to be swallowed as `states=[]`.
