@@ -6,10 +6,9 @@
 //
 // The grid is a `LazyVGrid` of square cells in one of a few column tiers.
 // A pinch cannot re-lay a lazy grid out continuously, so while a pinch is
-// live `LibraryGrid` hides the lazy grid and draws the visible slice of
-// cells itself, with each cell's frame interpolated between the two tiers
-// the pinch is currently between (`interpolation(baseColumns:magnification:
-// width:)`). The maths here answers, for a given tier: how big a cell is,
+// live `LibraryGrid` hides the lazy grid and draws the visible cells of the two
+// tiers the pinch is between (`interpolation(baseColumns:magnification:
+// width:)`), each scaled about the pinched photo, fading from one to the other. The maths here answers, for a given tier: how big a cell is,
 // where cell `i` sits, and which cell is under a point — plus which pair of
 // tiers a pinch is between and how far along.
 
@@ -117,25 +116,6 @@ enum LibraryGridZoom {
         CGPoint(x: rect.minX + fraction.x * rect.width, y: rect.minY + fraction.y * rect.height)
     }
 
-    /// The cells a pinch overlay must draw: for every tier, the rows within
-    /// `reach` points above and below where that tier lays the focal photo
-    /// out — the overlay keeps the focal photo under the fingers, so those
-    /// are the only cells that can ever be on screen while it is up. Keyed
-    /// on the focal photo (not on the base tier's scroll offset) so the
-    /// union stays a few screens of the densest tier however deep in the
-    /// library the pinch happens.
-    static func overlaySlice(
-        focalIndex: Int, focalFraction: CGPoint, reach: CGFloat, width: CGFloat, count: Int
-    ) -> Range<Int>? {
-        columnTiers.reduce(into: Range<Int>?.none) { union, tier in
-            let focalY = point(ofCell: focalIndex, fraction: focalFraction, columns: tier, width: width).y
-            let range = indices(
-                intersecting: (focalY - reach)...(focalY + reach), columns: tier, width: width, count: count)
-            guard !range.isEmpty else { return }
-            union = union.map { min($0.lowerBound, range.lowerBound)..<max($0.upperBound, range.upperBound) } ?? range
-        }
-    }
-
     /// How much taller (or shorter, negative) the grid is at `to` columns
     /// than at `from` — the extra scroll room a pinch's target tier brings.
     static func heightDelta(count: Int, from: Int, to: Int, width: CGFloat) -> CGFloat {
@@ -172,6 +152,21 @@ enum LibraryGridZoom {
 
         /// The tier a release from here should settle on.
         var settledColumns: Int { progress >= 0.5 ? to : from }
+
+        /// The tiers to draw, the one the pinch is heading for on top.
+        var tiers: [Int] { from == to ? [from] : [from, to] }
+
+        /// One tier is always solid, so the photos never dim halfway.
+        func opacity(ofTier columns: Int) -> CGFloat {
+            guard from != to else { return 1 }
+            return min(1, 2 * (columns == to ? progress : 1 - progress))
+        }
+    }
+
+    struct TierLayer: Equatable {
+        let scale: CGFloat
+        let offset: CGPoint
+        let opacity: CGFloat
     }
 
     static func interpolation(baseColumns: Int, magnification: CGFloat, width: CGFloat) -> Interpolation {
@@ -288,14 +283,27 @@ enum LibraryGridZoom {
             )
         }
 
-        /// See the free `overlaySlice`: the same union, on this geometry.
-        func overlaySlice(focalIndex: Int, focalFraction: CGPoint, reach: CGFloat) -> Range<Int>? {
-            LibraryGridZoom.columnTiers.reduce(into: Range<Int>?.none) { union, tier in
-                let focalY = point(ofCell: focalIndex, fraction: focalFraction, columns: tier).y
-                let range = indices(intersecting: (focalY - reach)...(focalY + reach), columns: tier)
-                guard !range.isEmpty else { return }
-                union = union.map { min($0.lowerBound, range.lowerBound)..<max($0.upperBound, range.upperBound) } ?? range
-            }
+        /// The cells a pinch draws of one tier: the rows within `reach` points
+        /// of the focal photo, the only ones that can be on screen while that
+        /// photo stays under the fingers.
+        func overlaySlice(columns: Int, focalIndex: Int, focalFraction: CGPoint, reach: CGFloat) -> Range<Int> {
+            guard count > 0 else { return 0..<0 }
+            let focalY = point(ofCell: focalIndex, fraction: focalFraction, columns: columns).y
+            return indices(intersecting: (focalY - reach)...(focalY + reach), columns: columns)
+        }
+
+        /// How a pinch draws one of its two tiers: straight rows of that tier,
+        /// scaled so that the focal photo has the same frame in both.
+        func layer(columns: Int, focalIndex: Int, at interpolation: Interpolation) -> TierLayer {
+            let focal = interpolatedRect(
+                index: focalIndex, from: interpolation.from, to: interpolation.to,
+                progress: interpolation.progress)
+            let own = cellRect(index: focalIndex, columns: columns)
+            let scale = focal.width / own.width
+            return TierLayer(
+                scale: scale,
+                offset: CGPoint(x: focal.minX - scale * own.minX, y: focal.minY - scale * own.minY),
+                opacity: interpolation.opacity(ofTier: columns))
         }
 
         func heightDelta(from: Int, to: Int) -> CGFloat {

@@ -439,7 +439,7 @@ public struct BrowseGrid: View {
     visibleAssets: [AssetRef], sectionAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>
   ) -> some View {
     VStack(alignment: .leading, spacing: 0) {
-      hostSlots.header(in: vm)
+      hostSlots.header(in: vm).modifier(scrollsWithPinch)
       // Sub-folders first — Finder-style — in their own tile section
       // above the images (#3099). Hidden during multi-select so only
       // image tiles can be checked; the phone keeps them, so the photos
@@ -461,6 +461,7 @@ public struct BrowseGrid: View {
         }
         .allowsHitTesting(!vm.isSelecting)
         .accessibilityHidden(vm.isSelecting)
+        .modifier(scrollsWithPinch)
       }
       if showsFolderTiles, queryHidesAll(visibleAssets), let header {
         BrowseNoMatch(
