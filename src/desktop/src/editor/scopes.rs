@@ -257,7 +257,7 @@ impl Browser {
                 .aria_label("Scopes")
                 .absolute()
                 .left(px(LEFT))
-                .bottom(px(space(2)))
+                .bottom(px(crate::breadcrumb::HEIGHT + space(2)))
                 .p(px(space(2)))
                 .rounded(px(crate::theme::radius("panel")))
                 .child(plots)

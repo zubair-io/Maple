@@ -8,5 +8,8 @@
   { "key": "right" },
   { "key": "enter" },
   { "snap": "preview.png" },
-  { "key": "escape" }
+  { "tree": "preview.json" },
+  { "click": "Edit photo" },
+  { "tree": "editor.json" },
+  { "click": "Back to photos" }
 ]

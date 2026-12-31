@@ -142,9 +142,16 @@ jobs:
             --script "$GITHUB_WORKSPACE/src/desktop/tests/headless/open-photo.json" --snap end.png --tree end.json
           python3 - <<'PY'
           import json
-          names = {node["aria"].get("label") for node in json.load(open("browse.json"))["nodes"].values()}
-          missing = {"More", "Filter", "IMG_00000.dng", "Add Folder\u2026", "Open Photo\u2026", "Settings"} - names
-          assert not missing, f"not in the browse tree: {missing}"
+          def names(tree):
+              return {node["aria"].get("label") for node in json.load(open(tree))["nodes"].values()}
+          expected = {
+              "browse.json": {"More", "Filter", "IMG_00000.dng", "Add Folder\u2026", "Open Photo\u2026", "Settings"},
+              "preview.json": {"Where you are", "Back to photos", "Edit photo"},
+              "editor.json": {"Where you are", "Back to photos", "Editor", "Tools"},
+              "end.json": {"Where you are", "Filter"},
+          }
+          for tree, wanted in expected.items():
+              assert not wanted - names(tree), f"not in {tree}: {wanted - names(tree)}"
           for shot in ("preview.png", "end.png"):
               assert open(shot, "rb").read(8) == b"\x89PNG\r\n\x1a\n", f"{shot} is not a PNG"
           PY

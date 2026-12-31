@@ -531,7 +531,7 @@ impl Browser {
         let corner = if foot_taken {
             corner.top(px(8.0 + crate::title_row::TRAFFIC_LIGHTS_CLEARANCE))
         } else {
-            corner.bottom(px(8.0))
+            corner.bottom(px(crate::breadcrumb::HEIGHT))
         };
         corner.child(
             div()

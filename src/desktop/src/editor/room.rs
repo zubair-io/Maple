@@ -7,7 +7,7 @@ use super::chrome::{controls_width, rail_is_row, row_height};
 /// The crop tool's insets, the Mac's `EditorCropGeometry.insets`, in points.
 /// The top clears the floating header.
 const CROP_TOP: f32 = 76.0;
-/// At the left and the bottom: room for a handle's grab zone.
+/// At the left, and at the bottom above the path line: room for a handle's grab zone.
 const CROP_HANDLE_MARGIN: f32 = 32.0;
 /// The gap kept clear of the side controls.
 const CROP_CONTROLS_CLEARANCE: f32 = 16.0;
@@ -46,7 +46,7 @@ pub fn canvas_room(window: (f32, f32), info: f32, cropping: bool) -> Room {
             CROP_HANDLE_MARGIN,
             CROP_TOP,
             width - info - controls_width() - CROP_CONTROLS_CLEARANCE,
-            height - CROP_HANDLE_MARGIN,
+            height - crate::breadcrumb::HEIGHT - CROP_HANDLE_MARGIN,
         )
     } else {
         (0.0, 0.0, width - info, height)
@@ -171,11 +171,14 @@ mod tests {
     }
 
     #[test]
-    fn the_crop_tool_insets_the_photo_by_the_macs_margins() {
+    fn the_crop_tool_insets_the_photo_clear_of_the_chrome() {
         let room = canvas_room(WINDOW, 0.0, true);
         assert_eq!(room.top, 76.0);
         assert_eq!(room.left, 32.0);
-        assert_eq!(room.top + room.height, WINDOW.1 - 32.0);
+        assert_eq!(
+            room.top + room.height,
+            WINDOW.1 - crate::breadcrumb::HEIGHT - 32.0
+        );
         assert_eq!(room.left + room.width, WINDOW.0 - controls_width() - 16.0);
         assert!(
             room.top > header_bottom(),

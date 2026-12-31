@@ -243,6 +243,7 @@ impl Browser {
             None => (room.pixels(scale), (0.0, 0.0), room.pixels(scale)),
         };
         editor.set_viewport(develop_px);
+        let dragging = editor.dragged_row().is_some();
         let theme = &self.theme;
         let failed = match (&editor.shown, &editor.state) {
             (None, State::Failed(error)) => Some(error.clone()),
@@ -335,6 +336,9 @@ impl Browser {
             .children(self.heal_layer(cx))
             .child(self.editor_controls(within, cx))
             .child(self.editor_header(cx))
+            .when(!dragging, |screen| {
+                screen.child(self.photo_path_line(within.0, cx))
+            })
             .children(self.export_sheet(window, cx))
             .children(self.presets_sheet(window, cx))
             .children(self.scopes_panel(cx))
