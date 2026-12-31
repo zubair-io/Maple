@@ -423,6 +423,7 @@ fn film_views_match_production_rust() {
             }
             raw_core::view::agx::apply_with_film(&mut image, &model, None);
             let pass = super::PortraPass {
+                window: None,
                 agx: AgxPass {
                     contrast: 0.0,
                     whites: 0.0,
@@ -457,6 +458,7 @@ fn film_crop_samples_the_same_grain_as_the_full_frame() {
         let pixels = [0.18f32, 0.22, 0.26, 1.0].repeat((w * h) as usize);
         let input = GpuImage::upload(&ctx, &pixels, w, h);
         let pass = super::PortraPass {
+            window: None,
             agx: AgxPass {
                 contrast: 0.,
                 whites: 0.,

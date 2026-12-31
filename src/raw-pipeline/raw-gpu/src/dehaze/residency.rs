@@ -40,6 +40,17 @@ impl HazeResidency {
         self.lock().clear();
     }
 
+    /// Destroy the maps and the buffers pooled to measure them.
+    pub(crate) fn release(&self, ctx: &GpuContext) {
+        for resident in self.lock().drain(..).flatten() {
+            let planes = resident.planes;
+            for plane in [&planes.coefficients, &planes.sky, &planes.airlight] {
+                plane.destroy();
+            }
+        }
+        ctx.frame_pool.borrow_mut().release_owner(&self.owner);
+    }
+
     /// Drop the slots past `len`, so deleted layers release their maps.
     pub(crate) fn truncate(&self, len: usize) {
         self.lock().truncate(len);

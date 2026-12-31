@@ -57,6 +57,13 @@ type PendingMap = (
 );
 
 impl ScopeBuffers {
+    pub(super) fn release(&self) {
+        *self.pending.borrow_mut() = [None, None];
+        for buffer in [&self.hist, &self.snap].into_iter().chain(&self.staging) {
+            buffer.destroy();
+        }
+    }
+
     pub(super) fn new(ctx: &GpuContext, dims: (u32, u32)) -> Self {
         let hist = ctx.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("live-scope-hist"),

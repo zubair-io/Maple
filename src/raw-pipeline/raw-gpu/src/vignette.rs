@@ -119,6 +119,7 @@ pub fn apply_vignette(buf: &mut [f32], width: usize, height: usize, options: Vig
 pub struct VignettePass {
     pub amount: f32,
     pub feather: f32,
+    pub window: Option<crate::FrameWindow>,
 }
 
 impl Pass for VignettePass {
@@ -134,16 +135,17 @@ impl Pass for VignettePass {
         let pixel_count = width * height;
         let (e0, e1, ev) = mask_params(self.amount, self.feather);
 
+        let window = crate::FrameWindow::resolve(self.window, dims);
         let params = Params {
             e0,
             e1,
             ev,
-            inv_half_w: 2.0 / width as f32,
-            inv_half_h: 2.0 / height as f32,
+            inv_half_w: 2.0 / window.frame.0 as f32,
+            inv_half_h: 2.0 / window.frame.1 as f32,
             count: pixel_count,
             buf_width: width,
-            origin_x: 0,
-            origin_y: 0,
+            origin_x: window.origin.0,
+            origin_y: window.origin.1,
             _pad0: 0,
             _pad1: 0,
             _pad2: 0,

@@ -182,6 +182,28 @@ impl FramePool {
         }
     }
 
+    /// Destroy every buffer pooled for `owner` and forget its buckets.
+    pub(crate) fn release_owner(&mut self, owner: &Arc<()>) {
+        let owned = |bucket: &Bucket| {
+            let holder = bucket.owner.as_ref();
+            holder.is_some_and(|holder| std::ptr::eq(holder.as_ptr(), Arc::as_ptr(owner)))
+        };
+        let destroy = |bucket: &mut Bucket| {
+            bucket
+                .scratch
+                .iter()
+                .for_each(|entry| entry.buffer.destroy());
+            bucket
+                .dispatches
+                .iter()
+                .for_each(|entry| entry.uniform.destroy());
+            bucket.owner = Some(Weak::new());
+        };
+        let buckets = self.buckets.values_mut().chain(self.detached.values_mut());
+        buckets.filter(|bucket| owned(bucket)).for_each(destroy);
+        self.retire_sessions();
+    }
+
     pub(crate) fn begin_session_frame(&mut self, sig: u64, owner: &Arc<()>) {
         self.retire_sessions();
         self.begin_frame(sig);

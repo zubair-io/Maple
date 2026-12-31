@@ -137,6 +137,7 @@ impl Case {
         FullChainInputs {
             nr_sampling_scale: 1.0,
             nr_grid_origin: [0, 0],
+            window: None,
             whites_anchor_ev: frame_whites_anchor(input),
             ..self.gpu_inputs()
         }
@@ -150,6 +151,7 @@ impl Case {
         FullChainInputs {
             nr_sampling_scale: 1.0,
             nr_grid_origin: [0, 0],
+            window: None,
             wb_matrix: wb_matrix(self.model.temperature, self.model.tint, self.wb_method),
             wb_temperature: self.model.temperature,
             wb_tint: self.model.tint,

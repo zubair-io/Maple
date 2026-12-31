@@ -190,6 +190,7 @@ pub struct LocalAdjustmentsPass {
     scope_layer: i32,
     /// EXIF tag of the buffer's framing; see [`Self::with_orientation`].
     orientation: u32,
+    window: Option<crate::FrameWindow>,
 }
 
 impl LocalAdjustmentsPass {
@@ -261,6 +262,7 @@ impl LocalAdjustmentsPass {
             plane,
             scope_layer: -1,
             orientation: 1,
+            window: None,
         }
     }
 
@@ -269,6 +271,12 @@ impl LocalAdjustmentsPass {
     /// only at present time. `new` assumes an upright buffer (tag 1).
     pub fn with_orientation(mut self, orientation: u32) -> Self {
         self.orientation = orientation;
+        self
+    }
+
+    /// Evaluate masks for a buffer cut out of a larger frame.
+    pub fn with_window(mut self, window: Option<crate::FrameWindow>) -> Self {
+        self.window = window;
         self
     }
 
@@ -305,24 +313,25 @@ impl Pass for LocalAdjustmentsPass {
         );
         let (width, height) = dims;
         let pixel_count = width * height;
+        let window = crate::FrameWindow::resolve(self.window, dims);
         let (upright_w, upright_h) = if (5..=8).contains(&self.orientation) {
-            (height, width)
+            (window.frame.1, window.frame.0)
         } else {
-            (width, height)
+            window.frame
         };
 
         let params = Params {
             count: pixel_count,
             layer_count: (self.layers_flat.len() / LAYER_FLAT_LEN) as u32,
             buf_width: width,
-            origin_x: 0,
-            origin_y: 0,
+            origin_x: window.origin.0,
+            origin_y: window.origin.1,
             scope_layer: self.scope_layer,
             inv_w: inv_extent(upright_w),
             inv_h: inv_extent(upright_h),
             orientation: self.orientation,
-            frame_w: width,
-            frame_h: height,
+            frame_w: window.frame.0,
+            frame_h: window.frame.1,
             _pad: 0,
         };
         // The layer stack rides a READ-ONLY STORAGE buffer, not a uniform: a

@@ -79,6 +79,7 @@ fn wgsl_grain_matches_raw_core_stage_within_1e_4() {
         let img = GpuImage::upload(&ctx, &input, w, h);
         let runner = ChainRunner::new(&ctx, &img);
         let gpu = runner.run_blocking(&[&GrainPass {
+            window: None,
             amount,
             size,
             roughness,
@@ -154,6 +155,7 @@ fn gpu_grain_is_monochromatic_on_neutral() {
     let img = GpuImage::upload(&ctx, &input, w, h);
     let runner = ChainRunner::new(&ctx, &img);
     let gpu = runner.run_blocking(&[&GrainPass {
+        window: None,
         amount: 100.0,
         size: 30.0,
         roughness: 50.0,
@@ -182,6 +184,7 @@ fn gpu_grain_is_deterministic_across_runs() {
         let img = GpuImage::upload(&ctx, &input, w, h);
         let runner = ChainRunner::new(&ctx, &img);
         runner.run_blocking(&[&GrainPass {
+            window: None,
             amount: 70.0,
             size: 25.0,
             roughness: 50.0,

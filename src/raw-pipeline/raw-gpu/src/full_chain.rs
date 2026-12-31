@@ -315,6 +315,29 @@ pub struct FullChainInputs<'a> {
     /// Signed Richness in UI units [-100, 100], applied in encoded sRGB
     /// after Auto and before the optional P3 headroom restore. Zero bypasses it.
     pub richness: f32,
+    /// Where the uploaded buffer sits in the developed frame. `None` is a
+    /// whole frame, the only form every host but the cropped web live
+    /// session uses.
+    pub window: Option<FrameWindow>,
+}
+
+/// A buffer cut out of a larger developed frame, in that frame's pixels and
+/// framing: what every stage whose result depends on a pixel's place needs.
+/// The host carries enough margin for the neighbourhood stages, and must not
+/// pass a window with dehaze engaged (its map is measured over the frame).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameWindow {
+    pub origin: (u32, u32),
+    pub frame: (u32, u32),
+}
+
+impl FrameWindow {
+    pub(crate) fn resolve(window: Option<Self>, dims: (u32, u32)) -> Self {
+        window.unwrap_or(Self {
+            origin: (0, 0),
+            frame: dims,
+        })
+    }
 }
 
 mod shape;
@@ -365,6 +388,7 @@ pub fn build_split<'a>(
         highlights: inputs.tone[2],
         shadows: inputs.tone[3],
         blacks: inputs.tone[5],
+        window: inputs.window,
     }));
     prefix.push(Box::new(ToneCurvesPass {
         inputs: &inputs.tone_curves,
@@ -420,7 +444,8 @@ pub fn build_split<'a>(
         suffix.push(Box::new(
             LocalAdjustmentsPass::new(&inputs.local_adjustments, &inputs.mask_rasters)
                 .with_scope_layer(inputs.scope.layer)
-                .with_orientation(inputs.mask_orientation),
+                .with_orientation(inputs.mask_orientation)
+                .with_window(inputs.window),
         ));
     }
     // Vignette (#1109) — develop's 12c position: after local_adjustments,
@@ -428,6 +453,7 @@ pub fn build_split<'a>(
     suffix.push(Box::new(VignettePass {
         amount: inputs.vignette_amount,
         feather: inputs.vignette_feather,
+        window: inputs.window,
     }));
     suffix.push(Box::new(SharpenPass {
         amount: inputs.sharpen_amount,
@@ -482,6 +508,7 @@ pub fn build_split<'a>(
         amount: inputs.grain_amount,
         size: inputs.grain_size,
         roughness: inputs.grain_roughness,
+        window: inputs.window,
     }));
     // target_primaries from FullChainInputs (#1337). The full-chain headless
     // path defaults to 0 (sRGB) via FullChainInputs::default; the live path
@@ -543,7 +570,11 @@ pub(crate) fn film_view_pass(inputs: &FullChainInputs<'_>) -> Box<dyn crate::Pas
         whites: crate::whites_anchor::resolve(inputs.tone[4], inputs.whites_anchor_ev),
     };
     match inputs.portra {
-        Some(stock) => Box::new(crate::agx::PortraPass { agx, stock }),
+        Some(stock) => Box::new(crate::agx::PortraPass {
+            agx,
+            stock,
+            window: inputs.window,
+        }),
         None => Box::new(agx),
     }
 }

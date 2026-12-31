@@ -70,7 +70,11 @@ fn wgsl_vignette_matches_raw_core_stage_within_1e_4() {
 
         let img = GpuImage::upload(&ctx, &input, w, h);
         let runner = ChainRunner::new(&ctx, &img);
-        let gpu = runner.run_blocking(&[&VignettePass { amount, feather }]);
+        let gpu = runner.run_blocking(&[&VignettePass {
+            amount,
+            feather,
+            window: None,
+        }]);
 
         let max_diff = reference
             .iter()
@@ -187,6 +191,7 @@ fn center_pixel_is_bit_exact_identity_on_gpu() {
     let img = GpuImage::upload(&ctx, &input, w, h);
     let runner = ChainRunner::new(&ctx, &img);
     let gpu = runner.run_blocking(&[&VignettePass {
+        window: None,
         amount: -100.0,
         feather: 100.0,
     }]);

@@ -38,6 +38,7 @@ pub(super) fn bench_inputs(layers_flat: Vec<f32>) -> FullChainInputs<'static> {
     FullChainInputs {
         nr_sampling_scale: 1.0,
         nr_grid_origin: [0, 0],
+        window: None,
         wb_matrix: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         wb_temperature: 6500.0,
         wb_tint: 0.0,
