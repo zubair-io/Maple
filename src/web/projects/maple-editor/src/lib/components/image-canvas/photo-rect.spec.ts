@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fitFootprint, footprintOnCanvas } from '../crop-overlay/crop-geometry';
-import { computeEffectivePx } from './image-canvas.draw2d';
-import { photoRect, samePlace, sizeToFitBy, type PhotoRect } from './photo-rect';
+import { computeEffectivePx, computeViewportTargetLongEdge } from './image-canvas.draw2d';
+import { photoRect, samePlace, sizeToFitBy, type PhotoRect, type PhotoSize } from './photo-rect';
 
 const edges = ({ left, top, width, height }: PhotoRect) => [left, top, left + width, top + height];
 
@@ -30,8 +30,8 @@ describe('photoRect', () => {
     const exact = [x, y, frame.w - x, frame.h - y];
     edges(photoRect({ ...at, scale: 'fit' })).forEach((edge, i) => {
       expect(edge * dpr).toBeCloseTo(Math.round(edge * dpr), 9);
-      // Never more than half a pixel from where it would be without rounding.
-      expect(Math.abs(edge - exact[i]!) * dpr).toBeLessThanOrEqual(0.5 + 1e-9);
+      // Half a pixel for the place, and half of what rounding the size took.
+      expect(Math.abs(edge - exact[i]!) * dpr).toBeLessThanOrEqual(0.75 + 1e-9);
     });
   });
 
@@ -61,20 +61,67 @@ describe('photoRect', () => {
   });
 });
 
+/** The size of the editor's render: the core's `downsample_long_edge` at the canvas's target. */
+function renderSize(photo: PhotoSize, target: number): PhotoSize {
+  return photo.w >= photo.h
+    ? { w: target, h: Math.round(photo.h * (target / photo.w)) }
+    : { w: Math.round(photo.w * (target / photo.h)), h: target };
+}
+
+describe("the editor's render at fit", () => {
+  const shapes: PhotoSize[] = [
+    { w: 12288, h: 8192 }, // 3:2
+    { w: 4032, h: 3024 }, // 4:3
+    { w: 4224, h: 2376 }, // 16:9
+    { w: 8192, h: 5464 },
+    { w: 6048, h: 4024 },
+  ];
+  const photos = [...shapes, ...shapes.map(({ w, h }) => ({ w: h, h: w }))];
+
+  /** Windows whose long side the photo spans. A wider one has always rendered at
+   *  its own width, larger than the photo is shown. */
+  function* windows(photo: PhotoSize): Generator<PhotoSize> {
+    const [longer, shorter] = [Math.max(photo.w, photo.h), Math.min(photo.w, photo.h)];
+    for (let long = 700; long <= 2600; long += 2) {
+      const from = Math.max(500, Math.ceil((long * shorter) / longer));
+      for (let short = from; short <= Math.min(long, 1500); short += 7)
+        yield photo.w > photo.h ? { w: long, h: short } : { w: short, h: long };
+    }
+  }
+
+  it.each([1, 1.5, 2])('is drawn one to one at every window size, at %d×', (dpr) => {
+    vi.stubGlobal('devicePixelRatio', dpr);
+    for (const photo of photos) {
+      const frames = [...windows(photo)];
+      expect(frames.length).toBeGreaterThan(10_000);
+      const off = frames.filter((frame) => {
+        const box = photoRect({ photo, frame, dpr, scale: 'fit' });
+        const render = renderSize(photo, computeViewportTargetLongEdge(frame.w, frame.h)!);
+        return (
+          Math.abs(box.width * dpr - render.w) > 1e-9 ||
+          Math.abs(box.height * dpr - render.h) > 1e-9
+        );
+      });
+      expect(off).toEqual([]);
+    }
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('sizeToFitBy', () => {
-  const frame = { w: 1280, h: 960 };
+  const frame = { w: 1024, h: 768 };
   const photo = { w: 3000, h: 2000 };
 
   it('keeps the place a preview was shown at when the photo lands', () => {
-    // 1280 × 853.33, rounded: the top edge would move by a pixel.
-    const preview = { w: 1280, h: 853 };
+    // 512 × 341.33, rounded: 682 rows here, where the photo takes 683.
+    const preview = { w: 512, h: 341 };
     const at = (size: typeof photo) => photoRect({ photo: size, frame, dpr: 1, scale: 'fit' });
     expect(edges(at(preview))).not.toEqual(edges(at(photo)));
     expect(sizeToFitBy(photo, preview, frame, 1)).toBe(preview);
   });
 
   it('lets a real change of shape through', () => {
-    expect(sizeToFitBy(photo, { w: 1280, h: 960 }, frame, 1)).toBe(photo);
+    expect(sizeToFitBy(photo, { w: 1024, h: 768 }, frame, 1)).toBe(photo);
     expect(sizeToFitBy(photo, null, frame, 1)).toBe(photo);
   });
 });
@@ -88,8 +135,8 @@ describe('what is drawn over the photo', () => {
   });
 
   it('follows the photo where it kept the place of its preview', () => {
-    const canvas = computeEffectivePx('fit', 1280, 853, 1280, 960, { dpr: 1 });
-    const own = fitFootprint(1280, 960, 3000, 2000, 1);
+    const canvas = computeEffectivePx('fit', 512, 341, 1024, 768, { dpr: 1 });
+    const own = fitFootprint(1024, 768, 3000, 2000, 1);
     expect(own.height).not.toBe(canvas.canvasH);
     expect(footprintOnCanvas(own, canvas, 1)).toMatchObject({
       top: canvas.top,

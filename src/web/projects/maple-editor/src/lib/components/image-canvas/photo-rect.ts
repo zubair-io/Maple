@@ -33,27 +33,21 @@ export function fitScale(photo: PhotoSize, frame: PhotoSize): number {
 }
 
 /**
- * The two ends of one axis on whole device pixels: each goes to its nearest,
- * as browsers place an image and `PixelSnap` a still on Apple. A size that is
- * whole already stays exact wherever it lies, so 100% stays 1:1.
+ * Where the photo is drawn: every edge on a whole device pixel. The size is
+ * rounded first, as the renderer rounds a render's short side, and the place
+ * after it. Rounding the two edges instead makes the box a row taller or
+ * shorter than the render at some window sizes, which resamples all of it.
  */
-function wholePixels(start: number, size: number): [start: number, size: number] {
-  const at = Math.round(start);
-  const whole = Math.round(size);
-  const exact = Math.abs(size - whole) < 1e-6;
-  return [at, Math.max(1, exact ? whole : Math.round(start + size) - at)];
-}
-
-/** Where the photo is drawn: every edge on a whole device pixel. */
 export function photoRect({ photo, frame, dpr, scale, pan }: PhotoPlacement): PhotoRect {
-  const toDevice = dpr * (scale === 'fit' ? fitScale(photo, frame) : scale);
-  const along = (size: number, room: number, offset: number): [number, number] => {
-    const device = size * toDevice;
-    return wholePixels((room * dpr - device) / 2 + offset * dpr, device);
+  const room = { w: frame.w * dpr, h: frame.h * dpr };
+  const toDevice = scale === 'fit' ? fitScale(photo, room) : scale * dpr;
+  const along = (size: number, space: number, offset: number): [number, number] => {
+    const whole = Math.max(1, Math.round(size * toDevice));
+    return [Math.round((space - whole) / 2 + offset * dpr) / dpr, whole / dpr];
   };
-  const [left, width] = along(photo.w, frame.w, pan?.x ?? 0);
-  const [top, height] = along(photo.h, frame.h, pan?.y ?? 0);
-  return { left: left / dpr, top: top / dpr, width: width / dpr, height: height / dpr };
+  const [left, width] = along(photo.w, room.w, pan?.x ?? 0);
+  const [top, height] = along(photo.h, room.h, pan?.y ?? 0);
+  return { left, top, width, height };
 }
 
 /** Whether two rectangles are one but for rounding: no edge over a device pixel apart. */
