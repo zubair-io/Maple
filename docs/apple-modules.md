@@ -296,6 +296,7 @@ MyMapView()
 - `onSearch` adds a Search button for the app's own search; `nil`, the default, leaves it out.
 - `onAddFolder` and `onNewFolder` add those rows to the folder grid's More menu; `nil`, the default, leaves them out.
 - `showsPathLine: false` leaves the folder grid's path line out, for an app that shows where you are itself. The line's camera and Back button go with it, so that app offers its own.
+- `showsTitle: false` leaves the folder's name out of the head over the folder grid, for an app that names the folder itself. What the folder holds, the filter field, Select and More then share one short row. The floating header over a screen of the app's own keeps its title.
 - The selection toggle belongs to the folder grid and is not shown here.
 - It shows under the same conditions as the folder grid's head (regular width, not the phone layout) and hides the navigation bar while it does. On the Mac it does nothing.
 
