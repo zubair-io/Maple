@@ -61,25 +61,30 @@ final class LibrarySheetAndHeaderRuleTests: XCTestCase {
   /// #6910: a host that names the folder itself gets one short row of tools.
   @MainActor func testAHostCanLeaveTheNameOutOfTheHead() throws {
     let long = "Autumn trip to the northern lakes and the old lighthouse 2026"
-    let named = try head(long, showsTitle: true)
-    let bare = try head(long, showsTitle: false)
-    XCTAssertGreaterThan(named.height, 100)
-    XCTAssertLessThanOrEqual(bare.height, 68, "a tool's 44 points and the space around it")
-    XCTAssertEqual(
-      bare.dataProvider?.data, try head("Lisbon", showsTitle: false).dataProvider?.data,
-      "nothing drawn depends on the name")
-    XCTAssertGreaterThan(bare.height, 44, "the tools are still there")
+    for width in [711.0, 520] {
+      let named = try head(long, showsTitle: true, width: width)
+      let bare = try head(long, showsTitle: false, width: width)
+      XCTAssertGreaterThan(named.height, 100)
+      XCTAssertLessThanOrEqual(bare.height, 68, "a tool's 44 points and the space around it")
+      XCTAssertEqual(
+        bare.dataProvider?.data,
+        try head("Lisbon", showsTitle: false, width: width).dataProvider?.data,
+        "nothing drawn depends on the name")
+      XCTAssertGreaterThan(bare.height, 44, "the tools are still there")
+    }
   }
 
-  @MainActor private func head(_ title: String, showsTitle: Bool) throws -> CGImage {
+  @MainActor private func head(_ title: String, showsTitle: Bool, width: CGFloat) throws
+    -> CGImage
+  {
     let vm = BrowseViewModel()
     vm.assets = [AssetRef(url: URL(fileURLWithPath: "/nowhere/beach.dng"))]
     let model = BrowseHeaderModel(
       title: title, displayMode: nil, onBack: nil, isSidebarVisible: false,
       onSettings: nil, onToggleSidebar: nil, showsTitle: showsTitle)
     let head = BrowseHead(
-      model: model, vm: vm, sessions: [:], shown: vm.assets, width: 711, readMetadata: nil,
+      model: model, vm: vm, sessions: [:], shown: vm.assets, width: width, readMetadata: nil,
       reload: { _ in }, isInspecting: nil)
-    return try XCTUnwrap(ImageRenderer(content: head.frame(width: 711)).cgImage)
+    return try XCTUnwrap(ImageRenderer(content: head.frame(width: width)).cgImage)
   }
 }
