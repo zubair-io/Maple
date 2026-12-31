@@ -61,6 +61,20 @@ private enum TestStitcherError: Error { case deliberate }
 
 @MainActor
 struct PanoMergeSessionTests {
+    @Test("frames that are not RAW are reported, and start no preview")
+    func framesNotRaw() {
+        let raw = AssetRef(url: URL(fileURLWithPath: "/tmp/IMG_0.dng"))
+        let jpeg = AssetRef(url: URL(fileURLWithPath: "/tmp/IMG_1.jpg"))
+        let session = PanoMergeSession(stitcher: SynchronousMockStitcher())
+        #expect(!session.framesNotRaw([raw, raw]))
+        #expect(session.framesNotRaw([raw, jpeg]))
+
+        session.preview(assets: [raw, jpeg])
+        #expect(!session.isPreviewing)
+        session.options.strategy = .tile
+        #expect(!session.isPreviewing)
+    }
+
     @Test("frames with no file here block Create Panorama only for a stitcher that reads files here")
     func framesMissingOnDevice() {
         let onDisk = (0..<2).map { AssetRef(url: URL(fileURLWithPath: "/tmp/IMG_\($0).dng")) }

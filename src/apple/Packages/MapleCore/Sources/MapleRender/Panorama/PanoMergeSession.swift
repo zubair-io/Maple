@@ -79,7 +79,8 @@ public final class PanoMergeSession {
       {
         return
       }
-      guard options != oldValue, previewAssets.count >= 2, !isRunning else { return }
+      guard options != oldValue, previewAssets.count >= 2, !framesNotRaw(previewAssets), !isRunning
+      else { return }
       previewIsEdgesOnly =
         alignment != nil && options.withoutEdges == oldValue.withoutEdges
         && (previewIsEdgesOnly || !isPreviewing)
@@ -195,7 +196,7 @@ public final class PanoMergeSession {
     }
     previewAssets = assets
     previewIsEdgesOnly = false
-    guard assets.count >= 2 else {
+    guard assets.count >= 2, !framesNotRaw(assets) else {
       cancelPreview()
       return
     }
@@ -468,6 +469,12 @@ public final class PanoMergeSession {
   /// them as they are.
   public func framesMissingOnDevice(_ assets: [AssetRef]) -> Bool {
     stitcher.needsFramesOnDevice && assets.contains { $0.primaryURL == nil }
+  }
+
+  /// Some of `assets` are not RAW. The engine develops every frame from its
+  /// sensor data, on this device and on a server, so it cannot open them.
+  public func framesNotRaw(_ assets: [AssetRef]) -> Bool {
+    assets.contains { !$0.isRaw }
   }
 
   /// Run later previews and stitches with `stitcher`. Whatever is in flight
