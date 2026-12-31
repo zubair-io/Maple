@@ -19,6 +19,8 @@
     var scrollPosition = ScrollPosition()
     /// Written every scroll frame, so kept out of observation.
     @ObservationIgnored let scroll = ScrollGeometryBox()
+    /// The scroll still owed once the lazy grid has laid out its new tier.
+    @ObservationIgnored private var handBack: HandBack?
     /// How far the pinch has moved the photos; what is above them moves along.
     var shift: CGFloat { live.map { $0.overlayShift(at: $0.interpolation) } ?? 0 }
 
@@ -117,23 +119,58 @@
     /// Hand drawing back to the lazy grid at the settled tier. The grid's
     /// focal photo moves to its place in the new tier; shifting the scroll
     /// offset by that same amount puts it exactly where the overlay was
-    /// showing it, so the swap is invisible. All in one non-animated
-    /// transaction so the relayout and the scroll land on the same frame.
+    /// showing it, so the swap is invisible. The scroll waits for the new
+    /// tier's layout: made with the tier change it is lost, because the
+    /// scroll view then holds its first laid-out cell in place instead.
     func swapOut(_ session: PinchSession, columns target: Int, stored: Binding<Int>) {
-      guard live?.isSettling == true else { return }
+      guard live?.isSettling == true, handBack == nil else { return }
       // The overlay is showing the focal photo `shift` points below where
       // the lazy grid will lay it out; scrolling up by that much puts the
       // real tile exactly there. (`shift` is already clamped to the room
       // the scroll view has, so this never asks for an offset it cannot
       // reach and then jumps.)
       let shift = session.overlayShift(at: session.interpolation)
+      guard target != session.baseColumns else {
+        finish(
+          scrollingTo: abs(shift) > Self.minimumShift
+            ? scroll.position(movingPhotosBy: shift) : nil)
+        return
+      }
+      let growth =
+        session.geometry.gridHeight(columns: target)
+        - session.geometry.gridHeight(columns: session.baseColumns)
+      handBack = HandBack(
+        contentHeight: scroll.geometry.contentSize.height + growth,
+        position: scroll.position(movingPhotosBy: shift))
+      var transaction = Transaction()
+      transaction.disablesAnimations = true
+      withTransaction(transaction) { stored.wrappedValue = target }
+      // The photos can change mid-pinch, and then that height never comes.
+      DispatchQueue.main.async { self.completeHandBack() }
+    }
+
+    /// Finishing from inside the layout pass keeps the overlay from being
+    /// drawn at the offset the scroll view picked for itself.
+    func scrollGeometryChanged(to geometry: ScrollGeometry) {
+      scroll.geometry = geometry
+      if let handBack,
+        abs(geometry.contentSize.height - handBack.contentHeight) < HandBack.tolerance
+      {
+        completeHandBack()
+      }
+    }
+
+    private func completeHandBack() {
+      guard let owed = handBack else { return }
+      finish(scrollingTo: owed.position)
+    }
+
+    private func finish(scrollingTo position: CGFloat?) {
+      handBack = nil
       var transaction = Transaction()
       transaction.disablesAnimations = true
       withTransaction(transaction) {
-        stored.wrappedValue = target
-        if abs(shift) > Self.minimumShift {
-          scrollPosition.scrollTo(y: scroll.position(movingPhotosBy: shift))
-        }
+        if let position { scrollPosition.scrollTo(y: position) }
         live = nil
       }
     }
@@ -142,6 +179,7 @@
     /// computed against is gone): the lazy grid lays out at the tier the
     /// pinch was heading for.
     func abandon(_ session: PinchSession, stored: Binding<Int>) {
+      handBack = nil
       var transaction = Transaction()
       transaction.disablesAnimations = true
       withTransaction(transaction) {
@@ -149,6 +187,13 @@
         live = nil
       }
     }
+  }
+
+  private struct HandBack {
+    let contentHeight: CGFloat
+    let position: CGFloat
+    /// The lazy grid's reported height wobbles by a point between passes.
+    static let tolerance: CGFloat = 3
   }
 
   /// The scroll view's half: the gesture and the scroll position it shifts.
@@ -166,7 +211,7 @@
         .coordinateSpace(.named(ColumnPinch.scrollSpace))
         .scrollPosition($pinch.scrollPosition)
         .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, geometry in
-          pinch.scroll.geometry = geometry
+          pinch.scrollGeometryChanged(to: geometry)
         }
         .simultaneousGesture(magnifyGesture, including: isEnabled ? .all : .subviews)
         .onChange(of: isMagnifying) { _, active in
