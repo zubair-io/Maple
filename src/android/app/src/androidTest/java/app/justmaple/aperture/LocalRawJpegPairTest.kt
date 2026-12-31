@@ -149,7 +149,7 @@ class LocalRawJpegPairTest {
             compose
                 .onAllNodesWithContentDescription("RAW+JPEG", useUnmergedTree = true)
                 .assertCountEquals(1)
-            compose.onNodeWithText("4 photos").assertIsDisplayed()
+            compose.onNodeWithTag("browse-summary").assertIsDisplayed().assertTextContains("4 photos", substring = true)
 
             val saved = runBlocking {
                 model.library.save(pair, XmpDocument().withAttribute("xmp:Rating", "3"), null)
@@ -167,7 +167,7 @@ class LocalRawJpegPairTest {
             compose
                 .onAllNodesWithContentDescription("RAW+JPEG", useUnmergedTree = true)
                 .assertCountEquals(0)
-            compose.onNodeWithText("5 photos").assertIsDisplayed()
+            compose.onNodeWithTag("browse-summary").assertIsDisplayed().assertTextContains("5 photos", substring = true)
             val separateJpeg = model.state.value.photos.single { it.name == "img_1.jpg" }
             assertEquals(
                 saved.baseline,
