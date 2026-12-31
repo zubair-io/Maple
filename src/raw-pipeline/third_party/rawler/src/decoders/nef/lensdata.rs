@@ -58,8 +58,8 @@ pub(super) fn from_makernote(makernote: &IFD) -> Result<Option<NefLensData>> {
     let mut buf = levels.get_data().clone();
 
     let mut version: u32 = 0;
-    for i in 0..4 {
-      version = (version << 4) + (buf[i] - b'0') as u32;
+    for digit in buf.get(..4).ok_or(ERRMSG)? {
+      version = (version << 4) + digit.wrapping_sub(b'0') as u32;
     }
 
     let lensdata = match version {
@@ -95,7 +95,10 @@ pub(super) fn from_makernote(makernote: &IFD) -> Result<Option<NefLensData>> {
         parse_lensdata_0x800(version, &buf)?
       }
 
-      _ => todo!("Lensdata version: 0x{:x} not implemented", version),
+      _ => {
+        log::warn!("NEF lens data version 0x{:x} is not known", version);
+        return Ok(None);
+      }
     };
 
     log::debug!("NEF lens data version: 0x{:x}, lensdata: {:?}", version, lensdata);

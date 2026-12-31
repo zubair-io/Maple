@@ -39,8 +39,9 @@ struct X3fImage {
 impl X3fFile {
   fn new(file: &RawSource) -> Result<X3fFile> {
     let buf = file.as_vec()?;
-    let offset = LEu32(&buf, buf.len() - 4) as usize;
-    let data = &buf[offset..];
+    let footer = buf.len().checked_sub(4).ok_or("X3F: file too short")?;
+    let offset = LEu32(&buf, footer) as usize;
+    let data = buf.get(offset..).filter(|data| data.len() >= 12).ok_or("X3F: directory outside the file")?;
     let version = LEu32(data, 4);
     if version < 0x00020000 {
       return Err(format_args!("X3F: Directory version too old {}", version).into());
@@ -63,7 +64,7 @@ impl X3fFile {
 
 impl X3fDirectory {
   fn new(buf: &[u8], offset: usize) -> Result<X3fDirectory> {
-    let data = &buf[offset..];
+    let data = buf.get(offset..).filter(|data| data.len() >= 12).ok_or("X3F: directory entry outside the file")?;
     let off = LEu32(data, 0) as usize;
     let len = LEu32(data, 4) as usize;
     let name = String::from_utf8_lossy(&data[8..12]).to_string();
@@ -74,7 +75,7 @@ impl X3fDirectory {
 
 impl X3fImage {
   fn new(buf: &[u8], offset: usize) -> Result<X3fImage> {
-    let data = &buf[offset..];
+    let data = buf.get(offset..).filter(|data| data.len() >= 28).ok_or("X3F: image header outside the file")?;
 
     Ok(X3fImage {
       typ: LEu32(data, 8) as usize,
@@ -110,11 +111,10 @@ impl<'a> Decoder for X3fDecoder<'a> {
       .iter()
       .find(|i| i.typ == 2 && i.format == 0x12)
       .ok_or("X3F: Couldn't find camera info")?;
-    let data = &buffer[caminfo.doffset + 6..];
-    if data[0..4] != b"Exif"[..] {
+    if buffer.get(caminfo.doffset + 6..caminfo.doffset + 10) != Some(&b"Exif"[..]) {
       return Err("X3F: Couldn't find EXIF info".into());
     }
-    let tiff = IFD::new(&mut Cursor::new(&buffer), (caminfo.doffset + 12) as u32, 0, 0, Endian::Little, &[]).unwrap();
+    let tiff = IFD::new(&mut Cursor::new(&buffer), (caminfo.doffset + 12) as u32, 0, 0, Endian::Little, &[])?;
 
     let camera = self.rawloader.check_supported(&tiff)?;
 
@@ -143,7 +143,7 @@ impl<'a> Decoder for X3fDecoder<'a> {
   }
 
   fn raw_metadata(&self, _file: &RawSource, _params: &RawDecodeParams) -> Result<RawMetadata> {
-    todo!()
+    Err("X3F: reading metadata is not supported".into())
   }
 }
 

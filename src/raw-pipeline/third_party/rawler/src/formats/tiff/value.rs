@@ -421,7 +421,7 @@ impl Value {
   pub fn get_string(&self) -> Result<&String> {
     match self {
       Self::Ascii(v) => Ok(&v.strings()[0]),
-      _ => todo!(),
+      _ => Err(TiffError::FormatMismatch("expected text".into())),
     }
   }
 

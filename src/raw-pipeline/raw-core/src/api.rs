@@ -18,6 +18,7 @@
 //! sole XMP implementation is [`crate::xmp`].
 
 use crate::error::{Error, Result};
+use crate::guarded_decoder;
 use crate::image::{ExifOrientation, RawImage};
 
 use rawler::decoders::{RawDecodeParams, WellKnownIFD};
@@ -83,13 +84,23 @@ pub fn read_exif(bytes: &[u8], ext: &str) -> Result<Exif> {
 pub fn read_exif_from(source: RawSource<'_>, ext: &str) -> Result<Exif> {
     let hint_path = format!("rawfile.{}", ext);
     let source = source.with_path(std::path::Path::new(&hint_path));
-    let exif = read_exif_source(&source, &hint_path);
+    let exif = guarded_decoder::catch(
+        || read_exif_source(&source, &hint_path),
+        || header_panic(&hint_path),
+    );
     match source.failure() {
         Some(failure) => Err(Error::Io {
             path: source.path().to_owned(),
             source: failure,
         }),
         None => exif,
+    }
+}
+
+fn header_panic(path: &str) -> Error {
+    Error::Decode {
+        path: std::path::PathBuf::from(path),
+        reason: "the decoder panicked while reading the headers".to_owned(),
     }
 }
 
@@ -114,6 +125,10 @@ fn read_exif_source(source: &RawSource<'_>, hint_path: &str) -> Result<Exif> {
 /// data; a TIFF is its own directory. Either costs a few small reads. Errors when the
 /// file is neither, or a JPEG carries no EXIF.
 pub fn read_raster_exif_from(source: RawSource<'_>) -> Result<Exif> {
+    guarded_decoder::catch(|| read_raster_exif_source(&source), || header_panic("image"))
+}
+
+fn read_raster_exif_source(source: &RawSource<'_>) -> Result<Exif> {
     let decode_error = |reason: &str| Error::Decode {
         path: std::path::PathBuf::from("image"),
         reason: reason.to_owned(),
@@ -125,7 +140,7 @@ pub fn read_raster_exif_from(source: RawSource<'_>) -> Result<Exif> {
     let root = if is_tiff {
         rawler::formats::tiff::IFD::new_root(&mut source.reader(), 0)
     } else {
-        let tiff = jpeg_exif_tiff(&source).ok_or_else(|| decode_error("no EXIF segment"))?;
+        let tiff = jpeg_exif_tiff(source).ok_or_else(|| decode_error("no EXIF segment"))?;
         rawler::formats::tiff::IFD::new_root(&mut std::io::Cursor::new(tiff), 0)
     }
     .map_err(|e| decode_error(&e.to_string()))?;

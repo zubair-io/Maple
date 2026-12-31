@@ -41,6 +41,7 @@ use rayon::prelude::*;
 
 use crate::color::illuminant::Illuminant as CoreIlluminant;
 use crate::error::Error;
+use crate::guarded_decoder;
 use crate::image::{CfaPattern, ExifOrientation, RawImage};
 use crate::math::Matrix3;
 use crate::Result;
@@ -88,9 +89,7 @@ pub fn decode_bytes(bytes: &[u8], ext: &str) -> Result<RawImage> {
     // of the decode path uses `ext` for routing.
     if ext.eq_ignore_ascii_case("x3f") {
         return Err(Error::UnsupportedFormat(
-            "Sigma Foveon (.X3F) decoding is not supported — the embedded \
-             rawler decoder is a stub. Tracked under #417."
-                .into(),
+            "Maple can't develop Sigma Foveon (.X3F) photos".into(),
         ));
     }
 
@@ -135,10 +134,10 @@ pub fn decode_bytes(bytes: &[u8], ext: &str) -> Result<RawImage> {
     //
     // The same decoder is also queried below for the Root IFD so we can
     // read BaselineExposure (§ 1b). Reusing the decoder avoids re-parsing.
-    let decoder = rawler::get_decoder(&source).ok();
+    let decoder = guarded_decoder::open(&source).ok();
     let orientation = decoder
         .as_ref()
-        .and_then(|dec| dec.raw_metadata(&source, &params).ok())
+        .and_then(|dec| guarded_decoder::metadata(dec.as_ref(), &source).ok())
         .and_then(|md| md.exif.orientation)
         .map(ExifOrientation::from_u16)
         .unwrap_or_else(|| rawler_orientation_to_core(&raw.orientation));
@@ -279,7 +278,7 @@ pub fn decode_bytes(bytes: &[u8], ext: &str) -> Result<RawImage> {
     // ── 4a. RawTherapee camconst.json override ────────────────────────────
     let iso: u32 = decoder
         .as_ref()
-        .and_then(|dec| dec.raw_metadata(&source, &params).ok())
+        .and_then(|dec| guarded_decoder::metadata(dec.as_ref(), &source).ok())
         .and_then(|md| md.exif.iso_speed_ratings.map(|v| v as u32))
         .filter(|&iso| iso > 0)
         .unwrap_or(100);
@@ -652,7 +651,7 @@ pub fn decode_bytes(bytes: &[u8], ext: &str) -> Result<RawImage> {
 
     let md = decoder
         .as_ref()
-        .and_then(|dec| dec.raw_metadata(&source, &params).ok());
+        .and_then(|dec| guarded_decoder::metadata(dec.as_ref(), &source).ok());
     let aperture = md.as_ref().and_then(|m| m.exif.fnumber).map(|r| {
         if r.d == 0 {
             0.0

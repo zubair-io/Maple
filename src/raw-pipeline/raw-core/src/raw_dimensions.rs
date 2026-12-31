@@ -7,6 +7,7 @@
 //! pin its crop and orientation against the pixel decoder.
 use crate::{
     error::Error,
+    guarded_decoder,
     image::{CropRect, ExifOrientation},
     Result,
 };
@@ -36,6 +37,16 @@ pub fn from_bytes(bytes: &[u8], hint: &str) -> Result<[u32; 2]> {
 /// file declares none), swapped into display orientation. DNG bypasses
 /// rawler's pixel-decoding dummy path; other formats use its dummy metadata.
 pub fn from_source(source: &RawSource) -> Result<[u32; 2]> {
+    guarded_decoder::catch(
+        || read_dimensions(source),
+        || Error::Decode {
+            path: source.path().to_path_buf(),
+            reason: "the decoder panicked while reading the size".into(),
+        },
+    )
+}
+
+fn read_dimensions(source: &RawSource) -> Result<[u32; 2]> {
     let fail = |reason: String| Error::Decode {
         path: source.path().to_path_buf(),
         reason,

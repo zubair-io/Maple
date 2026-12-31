@@ -40,13 +40,13 @@ use std::path::Path;
 use std::process::Command;
 
 use image::DynamicImage;
-use rawler::decoders::RawDecodeParams;
 use rawler::rawsource::RawSource;
 
 use super::preview_presence;
 use super::preview_sources::{extract_in_process, PreviewSource};
 
 use crate::color::matrices::{M_REC2020_TO_SRGB, M_XYZ_D65_TO_REC2020};
+use crate::guarded_decoder;
 use crate::image::{apply_orientation, ExifOrientation};
 use crate::math::Matrix3;
 use crate::view::encode::srgb_gamma;
@@ -157,9 +157,9 @@ pub fn preview_orientation<P: AsRef<Path>>(path: P) -> ExifOrientation {
 }
 
 fn orientation_from_rawsource(src: &RawSource<'_>) -> ExifOrientation {
-    rawler::get_decoder(src)
+    guarded_decoder::open(src)
         .ok()
-        .and_then(|dec| dec.raw_metadata(src, &RawDecodeParams::default()).ok())
+        .and_then(|dec| guarded_decoder::metadata(dec.as_ref(), src).ok())
         .and_then(|md| md.exif.orientation)
         .map(ExifOrientation::from_u16)
         .unwrap_or(ExifOrientation::Normal)
@@ -404,11 +404,11 @@ pub fn detect_jpeg_color_space_from_bytes(bytes: &[u8], ext: &str) -> JpegColorS
 }
 
 pub(super) fn detect_jpeg_color_space_from_rawsource(raw_src: &RawSource<'_>) -> JpegColorSpace {
-    let decoder = match rawler::get_decoder(raw_src) {
+    let decoder = match guarded_decoder::open(raw_src) {
         Ok(d) => d,
         Err(_) => return JpegColorSpace::SRgb,
     };
-    let meta = match decoder.raw_metadata(raw_src, &RawDecodeParams::default()) {
+    let meta = match guarded_decoder::metadata(decoder.as_ref(), raw_src) {
         Ok(m) => m,
         Err(_) => return JpegColorSpace::SRgb,
     };

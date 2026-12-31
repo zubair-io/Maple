@@ -16,12 +16,14 @@ Read [architecture.md](architecture.md) for how the pieces fit together, [pipeli
 
 | Bucket        | Extensions                                                            | Handling                                                          |
 | ------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| RAW           | `cr2 cr3 nef arw dng raf orf rw2 pef srw x3f 3fr mef erf mrw raw fff` | Full decode + develop through the Rust core                       |
+| RAW           | `cr2 cr3 nef arw dng raf orf rw2 pef srw x3f 3fr mef erf mrw raw fff` | Full decode + develop through the Rust core, except `x3f` (below) |
 | Bitmap        | `jpg jpeg png webp gif tif tiff heic heif avif`                       | Decoded via sharp / heic-convert (server) or the platform decoder |
 | Layered / HDR | `psd psb hdr`                                                         | Flattened to RGBA8 first, then treated as a bitmap                |
 | Video         | `mov mp4 m4v avi mkv webm mts m2ts 3gp mxf 3g2 flv vob mpg wmv f4v`   | Listed, thumbnailed, playable — not developable                   |
 | Audio         | `mp3 wav m4a aac`                                                     | Indexed for filename/size/date only                               |
 | Stubs         | `eip braw afphoto ai`                                                 | Listed with metadata only; no viable decode path exists           |
+
+Sigma's `x3f` shows the preview the camera stored in the file. The core can't decode or develop it.
 
 ### Source kinds
 

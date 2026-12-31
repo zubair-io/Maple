@@ -299,7 +299,7 @@ impl IFD {
         }
         val => {
           debug!("Found IFD offset tag, but type mismatch: {:?}", val);
-          todo!()
+          Ok(None)
         }
       }
     } else {

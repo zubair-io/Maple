@@ -620,6 +620,108 @@
    let line_width = pixbuf.width;
    // If we have a continous buffer, we can optimize decompression of multiple strips.
    if let Some(src) = cont {
+--- a/src/decoders/x3f.rs
++++ b/src/decoders/x3f.rs
+@@ -39,8 +39,9 @@ struct X3fImage {
+ impl X3fFile {
+   fn new(file: &RawSource) -> Result<X3fFile> {
+     let buf = file.as_vec()?;
+-    let offset = LEu32(&buf, buf.len() - 4) as usize;
+-    let data = &buf[offset..];
++    let footer = buf.len().checked_sub(4).ok_or("X3F: file too short")?;
++    let offset = LEu32(&buf, footer) as usize;
++    let data = buf.get(offset..).filter(|data| data.len() >= 12).ok_or("X3F: directory outside the file")?;
+     let version = LEu32(data, 4);
+     if version < 0x00020000 {
+       return Err(format_args!("X3F: Directory version too old {}", version).into());
+@@ -63,7 +64,7 @@ impl X3fFile {
+ 
+ impl X3fDirectory {
+   fn new(buf: &[u8], offset: usize) -> Result<X3fDirectory> {
+-    let data = &buf[offset..];
++    let data = buf.get(offset..).filter(|data| data.len() >= 12).ok_or("X3F: directory entry outside the file")?;
+     let off = LEu32(data, 0) as usize;
+     let len = LEu32(data, 4) as usize;
+     let name = String::from_utf8_lossy(&data[8..12]).to_string();
+@@ -74,7 +75,7 @@ impl X3fDirectory {
+ 
+ impl X3fImage {
+   fn new(buf: &[u8], offset: usize) -> Result<X3fImage> {
+-    let data = &buf[offset..];
++    let data = buf.get(offset..).filter(|data| data.len() >= 28).ok_or("X3F: image header outside the file")?;
+ 
+     Ok(X3fImage {
+       typ: LEu32(data, 8) as usize,
+@@ -110,11 +111,10 @@ impl<'a> Decoder for X3fDecoder<'a> {
+       .iter()
+       .find(|i| i.typ == 2 && i.format == 0x12)
+       .ok_or("X3F: Couldn't find camera info")?;
+-    let data = &buffer[caminfo.doffset + 6..];
+-    if data[0..4] != b"Exif"[..] {
++    if buffer.get(caminfo.doffset + 6..caminfo.doffset + 10) != Some(&b"Exif"[..]) {
+       return Err("X3F: Couldn't find EXIF info".into());
+     }
+-    let tiff = IFD::new(&mut Cursor::new(&buffer), (caminfo.doffset + 12) as u32, 0, 0, Endian::Little, &[]).unwrap();
++    let tiff = IFD::new(&mut Cursor::new(&buffer), (caminfo.doffset + 12) as u32, 0, 0, Endian::Little, &[])?;
+ 
+     let camera = self.rawloader.check_supported(&tiff)?;
+ 
+@@ -143,7 +143,7 @@ impl<'a> Decoder for X3fDecoder<'a> {
+   }
+ 
+   fn raw_metadata(&self, _file: &RawSource, _params: &RawDecodeParams) -> Result<RawMetadata> {
+-    todo!()
++    Err("X3F: reading metadata is not supported".into())
+   }
+ }
+ 
+--- a/src/decoders/nef/lensdata.rs
++++ b/src/decoders/nef/lensdata.rs
+@@ -58,8 +58,8 @@ pub(super) fn from_makernote(makernote: &IFD) -> Result<Option<NefLensData>> {
+     let mut buf = levels.get_data().clone();
+ 
+     let mut version: u32 = 0;
+-    for i in 0..4 {
+-      version = (version << 4) + (buf[i] - b'0') as u32;
++    for digit in buf.get(..4).ok_or(ERRMSG)? {
++      version = (version << 4) + digit.wrapping_sub(b'0') as u32;
+     }
+ 
+     let lensdata = match version {
+@@ -95,7 +95,10 @@ pub(super) fn from_makernote(makernote: &IFD) -> Result<Option<NefLensData>> {
+         parse_lensdata_0x800(version, &buf)?
+       }
+ 
+-      _ => todo!("Lensdata version: 0x{:x} not implemented", version),
++      _ => {
++        log::warn!("NEF lens data version 0x{:x} is not known", version);
++        return Ok(None);
++      }
+     };
+ 
+     log::debug!("NEF lens data version: 0x{:x}, lensdata: {:?}", version, lensdata);
+--- a/src/formats/tiff/ifd.rs
++++ b/src/formats/tiff/ifd.rs
+@@ -299,7 +299,7 @@ impl IFD {
+         }
+         val => {
+           debug!("Found IFD offset tag, but type mismatch: {:?}", val);
+-          todo!()
++          Ok(None)
+         }
+       }
+     } else {
+--- a/src/formats/tiff/value.rs
++++ b/src/formats/tiff/value.rs
+@@ -421,7 +421,7 @@ impl Value {
+   pub fn get_string(&self) -> Result<&String> {
+     match self {
+       Self::Ascii(v) => Ok(&v.strings()[0]),
+-      _ => todo!(),
++      _ => Err(TiffError::FormatMismatch("expected text".into())),
+     }
+   }
+ 
 --- /dev/null
 +++ b/data/cameras/hasselblad/h2d.toml
 @@ -0,0 +1,12 @@
