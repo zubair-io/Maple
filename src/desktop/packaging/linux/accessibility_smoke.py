@@ -68,10 +68,29 @@ STATE_NAMES = (
 )
 
 ENABLED_STATE = STATE_NAMES.index("enabled")
+SELECTED_STATE = STATE_NAMES.index("selected")
+# AT-SPI role 37 is PageTab, used for the Color/Light group buttons;
+# only the active group's button carries the `selected` state.
+GROUP_BUTTON_ROLE = 37
 
 
 def is_enabled(states):
     return ENABLED_STATE in states
+
+
+def is_selected(states):
+    return SELECTED_STATE in states
+
+
+def is_selected_group(name, role, states, label):
+    """True only for the named group's button, selected, in its tab role.
+
+    A panel click is acknowledged on dispatch, before the replacement panel
+    renders, so an enabled Exposure slider may still belong to the previous
+    Light panel. Gating on this state, not just on enabled Exposure, proves
+    the requested panel transition actually rendered.
+    """
+    return name == label and role == GROUP_BUTTON_ROLE and is_selected(states)
 
 
 def decode_state_set(words):
@@ -258,6 +277,17 @@ def inspect(binary):
                         None,
                     )
 
+                def selected_group(label):
+                    return any(
+                        is_selected_group(
+                            node["name"],
+                            node["role"],
+                            node_states(dbus.Interface(node["object"], ACCESSIBLE)),
+                            label,
+                        )
+                        for node in nodes()
+                    )
+
                 def tree_dump():
                     records = []
                     seen = set()
@@ -350,8 +380,22 @@ def inspect(binary):
                     )
                     click("Edit photo")
                     # The open group's own button folds the panel, so arrive from another.
+                    # DoAction acknowledges dispatch before the new panel renders,
+                    # so wait for each group's `selected` state before clicking
+                    # on, or editing from, the next panel.
                     click("Color")
+                    wait_for(
+                        lambda: selected_group("Color"),
+                        process,
+                        "the Color group selected",
+                    )
                     click("Light")
+                    wait_for(
+                        lambda: selected_group("Light"),
+                        process,
+                        "the Light group selected",
+                    )
+
                     def enabled_exposure():
                         obj = named("Exposure", VALUE, 51)
                         if obj is None:
