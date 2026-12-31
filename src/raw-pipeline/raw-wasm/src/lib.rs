@@ -246,6 +246,9 @@ pub fn version() -> String {
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod non_raw_geometry_tests;
+
 // Fit identity checks do not require a GPU adapter; physical input is opt-in.
 #[cfg(all(test, feature = "gpu", not(target_arch = "wasm32")))]
 mod auto_fit_status_tests;
