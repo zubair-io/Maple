@@ -10,7 +10,8 @@ impl WebLiveSession {
     ) -> Result<String, JsError> {
         let orientation = self.raw_img.orientation;
         let sensor = display_dims(orientation, (self.full_width, self.full_height));
-        let edge = frame_edge(orientation, sensor, model, self.target_long_edge);
+        let decoded = (self.raw_img.width, self.raw_img.height);
+        let edge = frame_edge(orientation, sensor, decoded, model, self.target_long_edge);
         let frame = self.part.map_or(self.session.dims(), |p| p.window.frame);
         let moved = edge != self.frame_edge || part(orientation, frame, model) != self.part;
         if moved
