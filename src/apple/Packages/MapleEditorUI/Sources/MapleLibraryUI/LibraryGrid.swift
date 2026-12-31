@@ -213,7 +213,8 @@
 
     /// A host's header, then the filter's own message. The button floats over
     /// photos but beside these; without them it needs a row of its own above
-    /// folder tiles. The header goes while selecting.
+    /// folder tiles. The header goes while selecting. A host may ask for the
+    /// photo count beside the button instead, which nothing removes.
     private func rowsAbovePhotos(
       matchingCount: Int, keptWhileSelecting: Bool = false
     ) -> some View {
@@ -221,17 +222,32 @@
         button: showsFilterButton
           ? CGSize(width: GridFilterButton.roomWidth, height: GridFilterButton.roomHeight) : .zero
       ) {
+        if showsPhotoCount { filterMessage(matchingCount: matchingCount, orCount: true) }
         hostSlots.header(in: vm, keptWhileSelecting: keptWhileSelecting)
-        if showsFilterButton, let onReadGridFilterMetadata {
+        if showsFilterButton, !showsPhotoCount {
           if GridFilterMessage.isNeeded(in: vm, matchingCount: matchingCount) {
-            GridFilterMessage(
-              vm: vm, readMetadata: onReadGridFilterMetadata, matchingCount: matchingCount)
+            filterMessage(matchingCount: matchingCount)
           } else if showsFolderTiles, !showsHeader(keptWhileSelecting: keptWhileSelecting) {
             Color.clear.frame(height: 0)
           }
         }
       }
     }
+
+    /// The filter's own message, else how many photos it shows.
+    @ViewBuilder
+    private func filterMessage(matchingCount: Int, orCount: Bool = false) -> some View {
+      if let onReadGridFilterMetadata,
+        GridFilterMessage.isNeeded(in: vm, matchingCount: matchingCount)
+      {
+        GridFilterMessage(
+          vm: vm, readMetadata: onReadGridFilterMetadata, matchingCount: matchingCount)
+      } else if orCount {
+        GridPhotoCount(line: GridPhotoCount.line(shown: matchingCount, of: vm.assets.count))
+      }
+    }
+
+    private var showsPhotoCount: Bool { showsFilterButton && hostSlots.showsPhotoCount }
 
     private var showsFilterButton: Bool {
       !vm.assets.isEmpty && onReadGridFilterMetadata != nil
@@ -247,7 +263,8 @@
 
     private func needsFilterRow(matchingCount: Int) -> Bool {
       showsFilterButton
-        && (showsFolderTiles || GridFilterMessage.isNeeded(in: vm, matchingCount: matchingCount))
+        && (hostSlots.showsPhotoCount || showsFolderTiles
+          || GridFilterMessage.isNeeded(in: vm, matchingCount: matchingCount))
     }
 
     private func grid(visibleAssets: [AssetRef]) -> some View {

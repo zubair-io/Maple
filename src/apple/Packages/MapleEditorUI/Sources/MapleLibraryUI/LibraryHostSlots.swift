@@ -40,6 +40,10 @@ public struct LibraryHostSlots {
   /// for a host that offers the device library from its own section. That
   /// host's row is then the way to the permission panel (#2454).
   public var hidesPhotosSection: Bool
+  /// `true` puts the number of photos beside the phone grid's filter button,
+  /// in a row above the photos and above any `folderHeader`, also while
+  /// selecting. For a host whose own navigation names the folder.
+  public var showsPhotoCount: Bool
 
   public init(
     folderHeader: (@MainActor (URL) -> AnyView)? = nil,
@@ -50,7 +54,8 @@ public struct LibraryHostSlots {
     sourceSections: (@MainActor (Binding<LibrarySelection>) -> AnyView)? = nil,
     leadingSourceSections: (@MainActor (Binding<LibrarySelection>) -> AnyView)? = nil,
     infoAccessory: (@MainActor (AssetRef) -> AnyView)? = nil,
-    hidesPhotosSection: Bool = false
+    hidesPhotosSection: Bool = false,
+    showsPhotoCount: Bool = false
   ) {
     self.folderHeader = folderHeader
     self.hidesSubfolders = hidesSubfolders
@@ -61,6 +66,7 @@ public struct LibraryHostSlots {
     self.leadingSourceSections = leadingSourceSections
     self.infoAccessory = infoAccessory
     self.hidesPhotosSection = hidesPhotosSection
+    self.showsPhotoCount = showsPhotoCount
   }
 
   /// The folder the header is for: the local folder on screen, when the host
