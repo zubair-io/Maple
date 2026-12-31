@@ -7,9 +7,9 @@ use crate::FrameWindow;
 use raw_core::pipeline::{scene_linear_chain_window_reach_px, ChainWindow};
 use raw_core::types::{AdjustmentModel, LocalAdjustment, PartialAdjustments, Point2};
 
-const FRAME: (u32, u32) = (420, 300);
+const FRAME: (u32, u32) = (1200, 1000);
 /// The shown part: x, y, width, height.
-const SHOWN: (u32, u32, u32, u32) = (170, 120, 80, 60);
+const SHOWN: (u32, u32, u32, u32) = (500, 420, 80, 60);
 /// Largest difference from the whole frame, in 8-bit levels.
 const TOLERANCE: f32 = 0.05;
 /// What a missing place or margin must exceed.
@@ -64,7 +64,7 @@ fn steps() -> Vec<Step> {
         step("film stock grain", true, false, AdjustmentModel { film_look: film_stock(), film_strength: 100.0, film_grain: 100.0, ..off() }),
         step("masks", true, false, AdjustmentModel { local_adjustments: layers(point), ..off() }),
         step("mask detail", true, true, AdjustmentModel { local_adjustments: layers(detail.clone()), ..off() }),
-        step("highlights and shadows", false, true, AdjustmentModel { highlights: -80.0, shadows: 70.0, ..off() }),
+        step("highlights and shadows", true, true, AdjustmentModel { highlights: -80.0, shadows: 70.0, ..off() }),
         step("clarity", false, true, AdjustmentModel { clarity: 70.0, ..off() }),
         step("texture", false, true, AdjustmentModel { texture: 90.0, ..off() }),
         step("sharpening", false, true, AdjustmentModel { sharpen_amount: 120.0, sharpen_radius: 3.0, ..off() }),
@@ -117,7 +117,7 @@ fn difference(
     ctx: &GpuContext,
     frame: &[f32],
     whole: &[f32],
-    inputs: &FullChainInputs<'_>,
+    mut inputs: FullChainInputs<'_>,
     margin: u32,
     placed: bool,
 ) -> f32 {
@@ -132,7 +132,6 @@ fn difference(
         .flat_map(|row| &frame[at(x0, row, FRAME.0)..][..size.0 as usize * 4])
         .copied()
         .collect();
-    let mut inputs = inputs.clone();
     if placed {
         inputs.window = Some(FrameWindow {
             origin: (x0, y0),
@@ -154,9 +153,32 @@ fn difference(
     worst
 }
 
+/// Scenes whose surroundings differ from the shown part: the parity scene as
+/// it is, with a bright area left of the part and a dark one right of it, and
+/// a mid-grey step at the part's edges. Each filter shows a missing margin
+/// clearly on at least one of them.
+fn scenes() -> [Vec<f32>; 3] {
+    let even = scene_linear_rgba(FRAME.0 as usize, FRAME.1 as usize);
+    let surrounded = |mut frame: Vec<f32>, left: f32, right: f32| {
+        for (index, pixel) in frame.chunks_exact_mut(4).enumerate() {
+            let x = index as u32 % FRAME.0;
+            let gain = match x {
+                _ if x < SHOWN.0 => left,
+                _ if x >= SHOWN.0 + SHOWN.2 => right,
+                _ => continue,
+            };
+            pixel[..3].iter_mut().for_each(|value| *value *= gain);
+        }
+        frame
+    };
+    let grey = [0.18, 0.18, 0.18, 1.0].repeat((FRAME.0 * FRAME.1) as usize);
+    let edged = surrounded(even.clone(), 6.0, 0.1);
+    [even, edged, surrounded(grey, 1.6, 0.5)]
+}
+
 fn check(orientation: u32) {
     let ctx = GpuContext::new_blocking().unwrap();
-    let frame = scene_linear_rgba(FRAME.0 as usize, FRAME.1 as usize);
+    let scenes = scenes();
     let full = ChainWindow {
         x: 0,
         y: 0,
@@ -175,20 +197,30 @@ fn check(orientation: u32) {
             film_lut: None,
             film_strength: 0.0,
         };
-        let mut inputs = case.gpu_inputs_for(&frame);
-        inputs.mask_orientation = orientation;
-        let whole = render(&ctx, &frame, FRAME, &inputs);
-        let compare = |margin, placed| difference(&ctx, &frame, &whole, &inputs, margin, placed);
-        let right = compare(margin, true);
+        let room = SHOWN.0.min(SHOWN.1);
+        assert!(margin < room, "{name}: the frame leaves nothing to cut");
+        let (mut right, mut unplaced, mut bare) = (0.0_f32, 0.0_f32, 0.0_f32);
+        for frame in &scenes {
+            let inputs = || FullChainInputs {
+                mask_orientation: orientation,
+                ..case.gpu_inputs_for(frame)
+            };
+            let whole = render(&ctx, frame, FRAME, &inputs());
+            let compare =
+                |margin, placed| difference(&ctx, frame, &whole, inputs(), margin, placed);
+            right = right.max(compare(margin, true));
+            unplaced = unplaced.max(compare(margin, false));
+            bare = bare.max(compare(0, true));
+        }
         assert!(right <= TOLERANCE, "{name}: {right} levels off the frame");
-        if step.needs_place {
-            let lost = compare(margin, false);
-            assert!(lost > VISIBLE, "{name}: no place, yet only {lost} off");
-        }
-        if step.needs_margin {
-            let lost = compare(0, true);
-            assert!(lost > VISIBLE, "{name}: no margin, yet only {lost} off");
-        }
+        assert!(
+            !step.needs_place || unplaced > VISIBLE,
+            "{name}: no place, yet only {unplaced} off"
+        );
+        assert!(
+            !step.needs_margin || bare > VISIBLE,
+            "{name}: no margin, yet only {bare} off"
+        );
     }
 }
 
