@@ -55,6 +55,11 @@ impl Browser {
         let Some(editor) = self.editor.as_mut() else {
             return;
         };
+        // The handler is only attached when straightening is available, but
+        // guard anyway: a turn may have been restored between renders.
+        if !editor.can_straighten() {
+            return;
+        }
         if let Some(track) = editor
             .crop
             .as_ref()
@@ -104,6 +109,7 @@ impl Browser {
                 }))
                 .child(preset.label)
             });
+        let can_straighten = editor_state.can_straighten();
         let places = tool.places.clone();
         let at = angle_fraction(angle) as f32;
         let track = line_track(theme, at, 0.5, false).flex_1().child(
@@ -127,13 +133,21 @@ impl Browser {
             .flex()
             .items_center()
             .gap(px(space(1)))
-            .cursor_pointer()
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                    this.press_straighten_at(event, cx)
-                }),
-            )
+            .when(!can_straighten, |straighten| {
+                straighten
+                    .aria_description("Straighten is unavailable while the crop is turned by 90, 180 or 270 degrees")
+                    .opacity(0.4)
+            })
+            .when(can_straighten, |straighten| {
+                straighten
+                    .cursor_pointer()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                            this.press_straighten_at(event, cx)
+                        }),
+                    )
+            })
             .child(icon("straighten", editor("dock_icon"), theme.ink_muted))
             .child(track)
             .child(
