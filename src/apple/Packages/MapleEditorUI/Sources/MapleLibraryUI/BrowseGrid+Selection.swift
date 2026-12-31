@@ -29,6 +29,7 @@ extension BrowseGrid {
     actions.onExport = onExport ?? onExportRecipes.map { recipes in { _ in recipes() } }
     actions.onMove = onMove
     actions.onEditMetadata = onEditMetadata
+    actions.metadataHost = metadataHost
     actions.onBatchRename = onBatchRename
     if let clipboard {
       actions.onCopySettings = copyAdjustments

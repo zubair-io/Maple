@@ -28,7 +28,7 @@ public enum MetadataFieldKey: String, CaseIterable {
 ///
 /// GPS lat/lon/alt are `Double??`: outer nil = untouched; `.some(nil)` = clear.
 /// `keywords` is `[String]??`: outer nil = untouched; `.some([])` = explicit clear.
-public struct TouchedMetadata {
+public struct TouchedMetadata: Sendable {
   public var gpsLatitude: Double?? = nil
   public var gpsLongitude: Double?? = nil
   public var gpsAltitude: Double?? = nil

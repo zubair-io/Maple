@@ -18,6 +18,7 @@
     let onEditCulling: @MainActor ([AssetRef], @escaping (inout CullingState) -> Void) async -> Int
 
     @Environment(\.batchAdjustmentLibrary) private var batchLibrary
+    @Environment(\.batchMetadataHost) private var metadataHost
     @State private var adjustmentDraft: AdjustmentTransferDraft?
 
     @State private var trashCandidates: [AssetRef.ID] = []
@@ -27,6 +28,7 @@
       actions.onExport = onExport
       actions.onMove = onMove
       actions.onEditMetadata = onEditMetadata
+      actions.metadataHost = metadataHost
       actions.onBatchRename = onBatchRename
       actions.onPasteSettings = clipboard != nil ? pasteSettings : nil
       actions.onSyncSettings = clipboard != nil ? syncSettings : nil

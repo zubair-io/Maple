@@ -4,7 +4,7 @@ import Foundation
 
 @MainActor
 extension EditSession {
-  var hasUnconfirmedSidecarUpdate: Bool {
+  package var hasUnconfirmedSidecarUpdate: Bool {
     sidecarUpdateGeneration > confirmedSidecarGeneration || sidecarError != nil
   }
   package var sidecarStore: (any SidecarStoreProtocol)? {
