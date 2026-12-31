@@ -418,7 +418,7 @@ pub use haze::{scene_linear_chain_haze_map, scene_linear_chain_haze_map_cancella
 mod window;
 pub use window::{
     apply_scene_linear_chain_f32_windowed, apply_scene_linear_chain_f32_windowed_cancellable,
-    scene_linear_chain_window_reach_px, ChainWindow,
+    scene_linear_chain_window_full_reach_px, scene_linear_chain_window_reach_px, ChainWindow,
 };
 
 /// Patch-compositing wrappers ([`apply_scene_linear_chain_with_patches`],

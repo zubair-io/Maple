@@ -30,6 +30,7 @@ use crate::stages::local_adjustments::spatial;
 use crate::stages::{
     capture_sharpening, clarity, defringe, noise_reduction, scene_tone_controls, sharpen, texture,
 };
+use crate::types::PartialAdjustments;
 use crate::xmp::AdjustmentModel;
 
 /// Reach of the stages that run before the chain is in scene-linear space
@@ -98,6 +99,39 @@ pub(crate) fn scene_linear_chain_reach_px(model: &AdjustmentModel, mask_long_edg
             .unwrap_or(0)
         + local_spatial_reach_px(model)
         + tail_reach_px(model)
+}
+
+/// The most [`scene_linear_chain_reach_px`] can become while sliders move:
+/// every global stage at full, and every control of each layer that engages
+/// one. A host that holds a cut of the frame sizes its margin by this, so no
+/// slider asks for a new cut (#6933). Runs on render ticks, so it only borrows.
+pub(crate) fn scene_linear_chain_full_reach_px(
+    model: &AdjustmentModel,
+    mask_long_edge: usize,
+) -> usize {
+    const MAX_SHARPEN_RADIUS: f32 = 3.0;
+    let every = PartialAdjustments {
+        clarity: Some(100.0),
+        texture: Some(100.0),
+        sharpness: Some(100.0),
+        luminance_noise: Some(100.0),
+        defringe: Some(100.0),
+        ..Default::default()
+    };
+    let layers = model
+        .local_adjustments
+        .iter()
+        .filter(|layer| spatial::stencil_reach_px(&layer.adjustments) > 0)
+        .count();
+    // Highlights and shadows each blur the mask, one after the other.
+    2 * scene_tone_controls::sh_mask_blur_radius(mask_long_edge)
+        + clarity::CLARITY_GUIDED_REACH_PX
+        + texture::TEXTURE_GUIDED_REACH_PX
+        + defringe::DEFRINGE_REACH_PX
+        + layers * spatial::stencil_reach_px(&every)
+        + sharpen::stencil_reach_px(MAX_SHARPEN_RADIUS)
+        + noise_reduction::LUMA_REACH_PX
+        + noise_reduction::HALF_RES_CHROMA_REACH_PX
 }
 
 /// Reach of the per-mask spatial controls (#3407). Every layer's engaged

@@ -167,7 +167,7 @@ fn render_chain_to_f32_second_render_is_zero_alloc() {
 }
 
 #[path = "allocation_counter.rs"]
-pub(super) mod allocations;
+pub(crate) mod allocations;
 
 #[test]
 fn auto_scalar_ticks_retain_the_fitted_curve_allocation() {

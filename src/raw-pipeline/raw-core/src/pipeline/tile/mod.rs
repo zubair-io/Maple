@@ -86,6 +86,7 @@ pub(crate) fn raster_window_overlap(model: &AdjustmentModel, long_edge: u32) -> 
 pub(crate) fn scene_linear_chain_window_reach(model: &AdjustmentModel, full_long_edge: u32) -> u32 {
     overlap::scene_linear_chain_reach_px(model, full_long_edge as usize) as u32
 }
+pub(crate) use overlap::scene_linear_chain_full_reach_px;
 use overlap::tile_overlap_px;
 use region::{trim_image_to_inner, TileWindow};
 

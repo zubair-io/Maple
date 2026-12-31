@@ -9,10 +9,9 @@
 use crate::cpu_budget::clamp_develop_long_edge;
 use crate::web_live_geometry::{display_dims, source_bounds};
 use raw_core::image::ExifOrientation;
-use raw_core::pipeline::{scene_linear_chain_window_reach_px, ChainWindow};
+use raw_core::pipeline::scene_linear_chain_window_full_reach_px;
 use raw_core::stages::crop::CropPresentation;
 use raw_core::stages::perspective::Perspective;
-use raw_core::types::local_adjustment::PartialAdjustments;
 use raw_core::xmp::AdjustmentModel;
 use raw_gpu::FrameWindow;
 
@@ -46,48 +45,10 @@ fn is_cropped(orientation: ExifOrientation, frame: (u32, u32), model: &Adjustmen
 
 /// Pixels the filters read past the shown part. Counted with every global
 /// neighbourhood slider at full, and every one of a layer that uses any, so
-/// dragging them never asks for a new cut.
-pub(crate) fn margin(model: &AdjustmentModel, frame: (u32, u32)) -> u32 {
-    let mut full = AdjustmentModel {
-        highlights: 100.0,
-        shadows: 100.0,
-        clarity: 100.0,
-        texture: 100.0,
-        sharpen_amount: 150.0,
-        sharpen_radius: 3.0,
-        nr_luminance: 100.0,
-        nr_color: 100.0,
-        defringe_purple_amount: 20.0,
-        defringe_green_amount: 20.0,
-        ..model.clone()
-    };
-    for layer in &mut full.local_adjustments {
-        let own = &mut layer.adjustments;
-        let used = [
-            own.clarity,
-            own.texture,
-            own.sharpness,
-            own.luminance_noise,
-            own.defringe,
-        ];
-        if used.into_iter().flatten().any(|v| v.abs() >= 1e-3) {
-            *own = PartialAdjustments {
-                clarity: Some(100.0),
-                texture: Some(100.0),
-                sharpness: Some(100.0),
-                luminance_noise: Some(100.0),
-                defringe: Some(100.0),
-                ..own.clone()
-            };
-        }
-    }
-    let window = ChainWindow {
-        x: 0,
-        y: 0,
-        full_width: frame.0,
-        full_height: frame.1,
-    };
-    scene_linear_chain_window_reach_px(&full, window) + SAMPLING_MARGIN_PX
+/// dragging them never asks for a new cut. Runs on every render tick, several
+/// times for a crop, so nothing on the way here may allocate.
+fn margin(model: &AdjustmentModel, frame: (u32, u32)) -> u32 {
+    scene_linear_chain_window_full_reach_px(model, frame.0.max(frame.1)) + SAMPLING_MARGIN_PX
 }
 
 /// `sensor` fit to `edge`, as the develop's `downsample_long_edge` rounds it.
@@ -185,6 +146,9 @@ pub(crate) fn cut(
     (out, *size)
 }
 
+#[cfg(test)]
+#[path = "web_live_window_margin_tests.rs"]
+mod margin_tests;
 #[cfg(test)]
 #[path = "web_live_window_tests.rs"]
 mod tests;
