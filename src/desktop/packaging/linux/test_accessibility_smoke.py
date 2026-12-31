@@ -82,6 +82,39 @@ class DecodeStateSetTest(unittest.TestCase):
         self.assertFalse(accessibility_smoke.is_enabled([25, 30]))
         self.assertFalse(accessibility_smoke.is_enabled([]))
 
+    def test_is_selected_requires_the_selected_state_bit(self) -> None:
+        # 23 is `selected`; 24 is `sensitive`.
+        self.assertTrue(accessibility_smoke.is_selected([8, 23, 24, 25]))
+        self.assertFalse(accessibility_smoke.is_selected([8, 24, 25]))
+        self.assertFalse(accessibility_smoke.is_selected([8, 25, 30]))
+        self.assertFalse(accessibility_smoke.is_selected([]))
+
+    def test_selected_group_requires_name_role_and_selected(self) -> None:
+        # Role 37 is PageTab; only the active group's button is selected.
+        self.assertTrue(
+            accessibility_smoke.is_selected_group("Light", 37, [8, 23, 24, 25], "Light")
+        )
+        self.assertFalse(
+            accessibility_smoke.is_selected_group("Light", 37, [8, 24, 25, 30], "Light")
+        )
+        self.assertFalse(
+            accessibility_smoke.is_selected_group("Light", 43, [8, 23, 24, 25], "Light")
+        )
+        self.assertFalse(
+            accessibility_smoke.is_selected_group("Color", 37, [8, 23, 24, 25], "Light")
+        )
+
+    def test_selected_group_rejects_previous_panel_still_selected(self) -> None:
+        # Regression for the back-to-back Color/Light clicks: an enabled
+        # Exposure slider from the previous Light panel must not satisfy the
+        # gate while Color is still the selected group.
+        self.assertFalse(
+            accessibility_smoke.is_selected_group("Color", 37, [8, 23, 24, 25], "Light")
+        )
+        self.assertTrue(
+            accessibility_smoke.is_selected_group("Color", 37, [8, 23, 24, 25], "Color")
+        )
+
     def test_node_states_reads_the_get_state_method(self) -> None:
         # AT-SPI's Accessible interface exposes GetState (`au`); there is no
         # GetStateSet, whose D-Bus error used to be swallowed as `states=[]`.
