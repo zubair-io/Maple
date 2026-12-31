@@ -130,9 +130,10 @@ class LayoutWalkthroughTest {
         compose.onNodeWithContentDescription("Close").performClick()
         compose.waitUntil(30_000) { model.state.value.mode == PhotoMode.Preview }
         compose.onNodeWithContentDescription("Edit").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithContentDescription("Close").performClick()
         compose.waitUntil(30_000) { model.state.value.mode == PhotoMode.Browse }
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithTag("browse-more").performClick()
+        compose.onNodeWithTag("browse-settings").performScrollTo().performClick()
         compose.onNodeWithText("Sources").assertIsDisplayed()
         compose.captureWalkthrough("04-settings")
         compose.onNode(hasText("General") and hasClickAction()).performClick()

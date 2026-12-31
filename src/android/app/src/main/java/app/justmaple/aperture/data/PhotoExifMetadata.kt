@@ -59,7 +59,7 @@ suspend fun readPhotoExif(library: PhotoLibrary, photo: Photo): PhotoExifMetadat
 
 /** What the photo's header says, read in place; empty where the provider can't seek in the file. */
 internal suspend fun readHeaderExif(library: PhotoLibrary, photo: Photo): PhotoExifMetadata =
-    withContext(Dispatchers.IO) { library.header(photo, ::parseExif) } ?: PhotoExifMetadata()
+    withContext(Dispatchers.IO) { library.peek(photo) { parseExif(ExifInterface(it)) } } ?: PhotoExifMetadata()
 
 private fun parseExif(exif: ExifInterface): PhotoExifMetadata =
     parseExifAttributes(

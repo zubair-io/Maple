@@ -39,9 +39,10 @@ internal fun rememberBrowseCulling(
     selected: Photo?,
     document: XmpDocument,
     documentLoaded: Boolean,
+    marksWritten: Int,
 ): Map<String, PhotoCulling> {
     var scanned by remember { mutableStateOf(emptyMap<String, PhotoCulling>()) }
-    LaunchedEffect(photos, selected?.uri) { scanned = withContext(Dispatchers.IO) { scan.scan(photos) } }
+    LaunchedEffect(photos, selected?.uri, marksWritten) { scanned = withContext(Dispatchers.IO) { scan.scan(photos) } }
     return remember(scanned, selected?.uri, document, documentLoaded) {
         val key = selected?.uri?.toString()
         if (documentLoaded && key != null && key in scanned) scanned + (key to cullingOf(document)) else scanned

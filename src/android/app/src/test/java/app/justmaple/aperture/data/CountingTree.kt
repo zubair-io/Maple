@@ -16,6 +16,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
+/** For `@Config(instrumentedPackages = …)`: the Rust library's calls then do nothing instead of failing to link. */
+const val NATIVE_BRIDGE = "app.justmaple.aperture.data.NativeBridge"
+
 /** A flat real folder behind a document provider that counts listings and opens and can hold one open. */
 class CountingTree : ContentProvider() {
     class Gate(val name: String) {
@@ -53,9 +56,10 @@ class CountingTree : ContentProvider() {
         }
         check(!failListings && !failNextListing.getAndSet(false)) { "listing is refused" }
         val folder = file(uri).takeIf { id != ROOT && it.isDirectory } ?: directory
-        val prefix = if (folder == directory) ROOT else id
+        val document = file(uri).takeIf { uri.lastPathSegment != "children" && it.isFile }
+        val prefix = if (document != null) id.substringBeforeLast('/') else if (folder == directory) ROOT else id
         return MatrixCursor(projection).apply {
-            folder.listFiles().orEmpty().sortedBy { it.name }.forEach { entry ->
+            (document?.let { arrayOf(it) } ?: folder.listFiles().orEmpty()).sortedBy { it.name }.forEach { entry ->
                 addRow(
                     projection!!.map { column ->
                         when (column) {
@@ -72,7 +76,7 @@ class CountingTree : ContentProvider() {
                     }
                 )
             }
-            if (folder == directory)
+            if (folder == directory && document == null)
                 phantomNames.forEach { phantom ->
                     addRow(
                         projection!!.map { column ->

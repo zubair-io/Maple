@@ -9,7 +9,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -35,32 +34,21 @@ internal fun FolderSources(
     onSelect: (FolderTreeEntry) -> Unit,
     onFolder: () -> Unit,
     onPhoto: () -> Unit,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
 ) {
-    var localOpen by rememberSaveable { mutableStateOf(true) }
     val local = state.sources
-    LaunchedEffect(state.folderTrail) {
-        if (state.folderTrail.any { folder -> local.any { it.uri == folder.uri } }) localOpen = true
-    }
     Column(Modifier.fillMaxSize().testTag("folder-navigation")) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            MuiIconButton("Collapse sources", Icons.Outlined.Menu, onClick = onClose)
-        }
-        LazyColumn(Modifier.weight(1f)) {
-            if (local.isNotEmpty()) {
-                item("folders-heading") {
-                    FolderSectionHeader("Folders", localOpen, { localOpen = !localOpen }, onFolder)
-                }
-                if (localOpen)
-                    items(tree.entries(local), key = { it.rowKey }) { entry ->
-                        SourceFolderRow(entry, state, tree, onSelect)
-                    }
-                item("folders-separator") { SourceSeparator() }
+        if (onClose == null) Spacer(Modifier.height(24.dp))
+        else
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                MuiIconButton("Collapse sources", Icons.Outlined.Menu, onClick = onClose)
             }
+        LazyColumn(Modifier.weight(1f)) {
+            items(tree.entries(local), key = { it.rowKey }) { entry -> SourceFolderRow(entry, state, tree, onSelect) }
         }
         // Only implemented source actions are shown; device-library/Timeline remains #4623.
         SourceAction("Open photo…", Icons.Outlined.Image, onPhoto)
-        if (!state.sourcesPending && local.isEmpty()) SourceAction("Add folder…", Icons.Outlined.CreateNewFolder, onFolder)
+        if (!state.sourcesPending) SourceAction("Add folder…", Icons.Outlined.CreateNewFolder, onFolder)
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -79,9 +67,9 @@ private fun SourceFolderRow(
     Row(
         Modifier.fillMaxWidth()
             .testTag("folder-row:${entry.folder.uri}")
-            .background(if (selected) MapleColors.raised else MapleColors.sidebar)
+            .background(if (selected) MapleColors.tile else MapleColors.background)
             .drawBehind {
-                if (selected) drawRect(MapleColors.primary, size = Size(2.dp.toPx(), size.height))
+                if (selected) drawRect(MapleColors.active, size = Size(2.dp.toPx(), size.height))
             }
             .padding(start = 8.dp + 16.dp * depth, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -140,46 +128,6 @@ private fun SourceFolderRow(
 }
 
 @Composable
-private fun FolderSectionHeader(
-    label: String,
-    open: Boolean,
-    onToggle: () -> Unit,
-    onAdd: (() -> Unit)? = null,
-) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f)
-                .heightIn(min = 44.dp)
-                .clickable(
-                    onClickLabel = "${if (open) "Collapse" else "Expand"} $label",
-                    onClick = onToggle,
-                )
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                painterResource(
-                    if (open) R.drawable.nav_expand_more else R.drawable.nav_chevron_right
-                ),
-                null,
-                Modifier.size(14.dp),
-                tint = MapleColors.muted,
-            )
-            Text(
-                label.uppercase(),
-                fontSize = 10.sp,
-                letterSpacing = 1.4.sp,
-                color = MapleColors.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (onAdd != null) MuiIconButton("Add folder", Icons.Outlined.Add, onClick = onAdd)
-    }
-}
-
-@Composable
 private fun FolderLoadError(tree: FolderTree, folder: Folder) {
     val message = tree.errors[folder.uri.toString()] ?: return
     TextButton({ tree.load(folder) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -208,13 +156,4 @@ private fun SourceAction(
             color = MapleColors.text,
         )
     }
-}
-
-@Composable
-private fun SourceSeparator() {
-    HorizontalDivider(
-        Modifier.padding(vertical = 4.dp),
-        thickness = .5.dp,
-        color = MapleColors.border,
-    )
 }

@@ -101,7 +101,8 @@ class LocalRawJpegPairTest {
                     }
                 }
         fun toggleSetting() {
-            compose.onNodeWithContentDescription("Settings").performClick()
+            compose.onNodeWithTag("browse-more").performClick()
+            compose.onNodeWithTag("browse-settings").performScrollTo().performClick()
             compose.onNode(hasText("General") and hasClickAction()).performClick()
             compose.onNodeWithTag("settings-stack-raw-jpeg").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Close Settings").performClick()
