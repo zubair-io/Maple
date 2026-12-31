@@ -142,7 +142,7 @@
           // above the tiles scrolls away with them, as in the SwiftUI grid.
           let hasHeader =
             hostSlots.headerFolder(in: vm) != nil
-            || needsFilterRoom(matchingCount: visibleAssets.count)
+            || needsFilterRow(matchingCount: visibleAssets.count)
           RustPhotoGrid(
             // The same folders, in the same order, as the SwiftUI grid's tiles.
             folders: hostSlots.showsSubfolders(in: vm) ? vm.subfolders : [],
@@ -160,11 +160,8 @@
             provider: provider,
             header: hasHeader
               ? AnyView(
-                VStack(alignment: .leading, spacing: 0) {
-                  filterRoom(matchingCount: visibleAssets.count)
-                  hostSlots.header(in: vm, keptWhileSelecting: true)
-                }
-                .padding([.top, .horizontal], LibraryGridZoom.spacing)) : nil,
+                rowsAbovePhotos(matchingCount: visibleAssets.count, keptWhileSelecting: true)
+                  .padding([.top, .horizontal], LibraryGridZoom.spacing)) : nil,
             listing: vm.listingGeneration,
             place: rustGridPlace,
             onOpen: { asset, frame in
@@ -202,7 +199,7 @@
     /// reads what the filter needs whether its menu is open or not.
     @ViewBuilder
     private var filterButton: some View {
-      if !vm.assets.isEmpty, let onReadGridFilterMetadata {
+      if showsFilterButton, let onReadGridFilterMetadata {
         GridFilterButton(
           vm: vm,
           displayMode: RustGridPreference.drawsGrid(enabled: useRustGrid, in: vm)
@@ -214,38 +211,55 @@
       }
     }
 
-    /// The button floats over photos, but not over a folder's name, a host's
-    /// header or the filter's own message. The header goes while selecting.
-    private func needsFilterRoom(matchingCount: Int) -> Bool {
-      !vm.assets.isEmpty && onReadGridFilterMetadata != nil
-        && ((hostSlots.headerFolder(in: vm) != nil && !vm.isSelecting)
-          || (!vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm))
-          || GridFilterMessage.isNeeded(in: vm, matchingCount: matchingCount))
+    /// A host's header, then the filter's own message. The button floats over
+    /// photos but beside these; without them it needs a row of its own above
+    /// folder tiles. The header goes while selecting.
+    private func rowsAbovePhotos(
+      matchingCount: Int, keptWhileSelecting: Bool = false
+    ) -> some View {
+      GridFilterRoom(
+        button: showsFilterButton
+          ? CGSize(width: GridFilterButton.roomWidth, height: GridFilterButton.roomHeight) : .zero
+      ) {
+        hostSlots.header(in: vm, keptWhileSelecting: keptWhileSelecting)
+        if showsFilterButton, let onReadGridFilterMetadata {
+          if GridFilterMessage.isNeeded(in: vm, matchingCount: matchingCount) {
+            GridFilterMessage(
+              vm: vm, readMetadata: onReadGridFilterMetadata, matchingCount: matchingCount)
+          } else if showsFolderTiles, !showsHeader(keptWhileSelecting: keptWhileSelecting) {
+            Color.clear.frame(height: 0)
+          }
+        }
+      }
     }
 
-    @ViewBuilder
-    private func filterRoom(matchingCount: Int) -> some View {
-      if needsFilterRoom(matchingCount: matchingCount), let onReadGridFilterMetadata {
-        HStack(spacing: 0) {
-          GridFilterMessage(
-            vm: vm, readMetadata: onReadGridFilterMetadata, matchingCount: matchingCount)
-        }
-        .padding(.leading, GridFilterButton.roomWidth)
-        .frame(maxWidth: .infinity, minHeight: GridFilterButton.roomHeight, alignment: .leading)
-      }
+    private var showsFilterButton: Bool {
+      !vm.assets.isEmpty && onReadGridFilterMetadata != nil
+    }
+
+    private var showsFolderTiles: Bool {
+      !vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm)
+    }
+
+    private func showsHeader(keptWhileSelecting: Bool) -> Bool {
+      hostSlots.headerFolder(in: vm) != nil && (keptWhileSelecting || !vm.isSelecting)
+    }
+
+    private func needsFilterRow(matchingCount: Int) -> Bool {
+      showsFilterButton
+        && (showsFolderTiles || GridFilterMessage.isNeeded(in: vm, matchingCount: matchingCount))
     }
 
     private func grid(visibleAssets: [AssetRef]) -> some View {
       ScrollViewReader { proxy in
         ScrollView {
           VStack(alignment: .leading, spacing: 0) {
-            filterRoom(matchingCount: visibleAssets.count)
-            hostSlots.header(in: vm)
+            rowsAbovePhotos(matchingCount: visibleAssets.count)
             // Sub-folders first (Finder-style) in their own tile section
             // above the images (#3099) — the same `FolderTile` the desktop
             // BrowseGrid renders. Order stays reversed per #782 so the
             // first-level folders read newest/last-first on the phone.
-            if !vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm) {
+            if showsFolderTiles {
               FolderTileSection {
                 ForEach(vm.subfoldersLastFirst, id: \.self) { url in
                   FolderTile(url: url) { onNavigateFolder(url) }
