@@ -107,7 +107,8 @@ pub use scene_linear_chain::{
     encode_display_auto_richness_f32, encode_display_f32, encode_display_p3_auto_f32,
     encode_display_richness_f32, encode_display_srgb_f32, encode_display_u10_f32,
     scene_linear_chain_haze_map, scene_linear_chain_haze_map_cancellable,
-    scene_linear_chain_window_reach_px, ChainOptions, ChainWindow,
+    scene_linear_chain_window_full_reach_px, scene_linear_chain_window_reach_px, ChainOptions,
+    ChainWindow,
 };
 pub use sensor_share::SensorShare;
 pub use tile::{
