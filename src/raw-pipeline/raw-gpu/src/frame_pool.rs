@@ -160,56 +160,6 @@ pub struct FramePool {
 }
 
 impl FramePool {
-    /// Reclaim retired images while preserving every live session's warm bucket.
-    pub(crate) fn retire_sessions(&mut self) {
-        let used = self.buckets.len();
-        let previous = self.recent;
-        let live = |bucket: &Bucket| {
-            bucket
-                .owner
-                .as_ref()
-                .is_none_or(|owner| owner.strong_count() > 0)
-        };
-        self.buckets.retain(|_, bucket| live(bucket));
-        self.detached.retain(|_, bucket| live(bucket));
-        self.recent = [0; 4];
-        let mut position = 0;
-        for key in previous.into_iter().take(used) {
-            if self.buckets.contains_key(&key) {
-                self.recent[position] = key;
-                position += 1;
-            }
-        }
-    }
-
-    /// Destroy every buffer pooled for `owner` and forget its buckets.
-    pub(crate) fn release_owner(&mut self, owner: &Arc<()>) {
-        let owned = |bucket: &Bucket| {
-            let holder = bucket.owner.as_ref();
-            holder.is_some_and(|holder| std::ptr::eq(holder.as_ptr(), Arc::as_ptr(owner)))
-        };
-        let destroy = |bucket: &mut Bucket| {
-            bucket
-                .scratch
-                .iter()
-                .for_each(|entry| entry.buffer.destroy());
-            bucket
-                .dispatches
-                .iter()
-                .for_each(|entry| entry.uniform.destroy());
-            bucket.owner = Some(Weak::new());
-        };
-        let buckets = self.buckets.values_mut().chain(self.detached.values_mut());
-        buckets.filter(|bucket| owned(bucket)).for_each(destroy);
-        self.retire_sessions();
-    }
-
-    pub(crate) fn begin_session_frame(&mut self, sig: u64, owner: &Arc<()>) {
-        self.retire_sessions();
-        self.begin_frame(sig);
-        self.buckets.get_mut(&sig).unwrap().owner = Some(Arc::downgrade(owner));
-    }
-
     /// Begin a render for chain signature `sig`: select that signature's bucket
     /// and rewind the dispatch + scratch cursors so this render reuses the same
     /// resources the last render of `sig` created. Must be paired with
@@ -575,6 +525,8 @@ pub(crate) fn pool_dispatch(
     PooledDispatch { bind_group }
 }
 
+#[path = "frame_pool_owner.rs"]
+mod owner;
 #[path = "frame_pool_resume.rs"]
 mod resume;
 pub(crate) use resume::FramePosition;

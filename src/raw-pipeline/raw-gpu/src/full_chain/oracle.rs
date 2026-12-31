@@ -137,7 +137,6 @@ impl Case {
         FullChainInputs {
             nr_sampling_scale: 1.0,
             nr_grid_origin: [0, 0],
-            window: None,
             whites_anchor_ev: frame_whites_anchor(input),
             ..self.gpu_inputs()
         }
