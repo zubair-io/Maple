@@ -23,8 +23,9 @@ import XCTest
         if window.width > window.height && window.height > 600 {
           let dock = app.editorElement("editor-tool-dock")
           XCTAssertTrue(dock.waitForExistence(timeout: 10))
+          // The dock's frame starts inside the plate's 4 pt padding.
           XCTAssertEqual(
-            window.maxX - dock.frame.maxX, 14, accuracy: 1, "The rail left the trailing edge")
+            window.maxX - dock.frame.maxX, 14 + 4, accuracy: 1, "The rail left the trailing edge")
         }
         for group in ["color", "effects", "detail", "light"] {
           let button = app.buttons["editor-dock-group-\(group)"]
