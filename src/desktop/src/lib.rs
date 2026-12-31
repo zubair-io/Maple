@@ -11,6 +11,7 @@ mod browse;
 mod chrome;
 pub mod commands;
 mod context_menu;
+pub mod crash;
 pub mod culling;
 pub mod diag;
 #[cfg(target_os = "linux")]
