@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.justmaple.aperture.MapleState
@@ -89,23 +90,24 @@ internal fun RulerSliders(
 }
 
 /** Fades the row at an edge that hides more of it, so a cut-off name reads as one to scroll to. */
-private fun Modifier.fadingWhereItScrolls(scroll: ScrollState) =
+internal fun Modifier.fadingWhereItScrolls(scroll: ScrollState) =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
-            val before = min(EDGE_FADE.toPx(), scroll.value.toFloat())
-            val after = min(EDGE_FADE.toPx(), (scroll.maxValue - scroll.value).toFloat())
-            if (before > 0f)
+            val start = min(EDGE_FADE.toPx(), scroll.value.toFloat())
+            val end = min(EDGE_FADE.toPx(), (scroll.maxValue - scroll.value).toFloat())
+            val (left, right) = if (layoutDirection == LayoutDirection.Ltr) start to end else end to start
+            if (left > 0f)
                 drawRect(
-                    Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, before),
-                    size = Size(before, size.height),
+                    Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, left),
+                    size = Size(left, size.height),
                     blendMode = BlendMode.DstIn,
                 )
-            if (after > 0f)
+            if (right > 0f)
                 drawRect(
-                    Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - after, size.width),
-                    topLeft = Offset(size.width - after, 0f),
-                    size = Size(after, size.height),
+                    Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - right, size.width),
+                    topLeft = Offset(size.width - right, 0f),
+                    size = Size(right, size.height),
                     blendMode = BlendMode.DstIn,
                 )
         }
