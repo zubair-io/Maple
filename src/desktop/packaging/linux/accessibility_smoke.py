@@ -67,6 +67,12 @@ STATE_NAMES = (
     "read-only",
 )
 
+ENABLED_STATE = STATE_NAMES.index("enabled")
+
+
+def is_enabled(states):
+    return ENABLED_STATE in states
+
 
 def decode_state_set(words):
     """AT-SPI `Accessible.GetState` returns the state set as a bitfield of
@@ -346,10 +352,18 @@ def inspect(binary):
                     # The open group's own button folds the panel, so arrive from another.
                     click("Color")
                     click("Light")
+                    def enabled_exposure():
+                        obj = named("Exposure", VALUE, 51)
+                        if obj is None:
+                            return None
+                        if not is_enabled(node_states(dbus.Interface(obj, ACCESSIBLE))):
+                            return None
+                        return obj
+
                     slider = wait_for(
-                        lambda: named("Exposure", VALUE, 51),
+                        enabled_exposure,
                         process,
-                        "the Exposure slider",
+                        "the enabled Exposure slider",
                     )
                     properties = dbus.Interface(slider, PROPERTIES)
                     if float(properties.Get(VALUE, "CurrentValue")) != 0.0:

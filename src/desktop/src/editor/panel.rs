@@ -384,6 +384,7 @@ impl Browser {
             .aria_min_numeric_value(f64::from(min))
             .aria_max_numeric_value(f64::from(max))
             .aria_numeric_value_step(f64::from(control.step()))
+            .aria_enabled(enabled)
             .px(px(inset))
             .py(px(ROW_PADDING))
             .when(!enabled, |row| row.opacity(0.4))
