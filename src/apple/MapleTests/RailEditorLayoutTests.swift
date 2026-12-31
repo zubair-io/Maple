@@ -32,6 +32,34 @@ final class RailEditorLayoutTests: XCTestCase {
     }
   }
 
+  /// The open Duo on its side: 951 by 669 points with an 84 point column at
+  /// the trailing edge, whose icons end 189 points down.
+  func testTheRailStandsUnderTheOpenDuosStatusIcons() {
+    let size = CGSize(width: 867, height: 636)
+    let status = CGRect(x: 867, y: 0, width: 84, height: 189)
+    let top = RailEditorLayout.statusColumnTop(
+      size: size, trailingInset: 84, occlusions: [status])
+    XCTAssertEqual(top, 201)
+    XCTAssertLessThanOrEqual(201 + RailEditorLayout.railHeight, size.height)
+  }
+
+  func testTheRailKeepsItsPlaceWithoutARoomyStatusColumn() {
+    let size = CGSize(width: 867, height: 636)
+    let status = CGRect(x: 867, y: 0, width: 84, height: 189)
+    let tall = CGRect(x: 867, y: 0, width: 84, height: 300)
+    let leading = CGRect(x: -84, y: 0, width: 84, height: 189)
+    let above = CGRect(x: 867, y: -82, width: 84, height: 82)
+    for (inset, occlusions) in [
+      (CGFloat(0), [status]), (59, [status]), (84, []), (84, [tall]), (84, [leading]),
+      (84, [above]),
+    ] {
+      XCTAssertNil(
+        RailEditorLayout.statusColumnTop(
+          size: size, trailingInset: inset, occlusions: occlusions),
+        "\(inset) \(occlusions)")
+    }
+  }
+
   func testThePanelStaysInsideTheWindow() {
     for size in [
       CGSize(width: 1440, height: 900), CGSize(width: 951, height: 669),
@@ -40,8 +68,10 @@ final class RailEditorLayoutTests: XCTestCase {
     ] {
       let layout = RailEditorLayout(size: size)
       XCTAssertLessThanOrEqual(layout.panelWidth(in: size), size.width)
-      XCTAssertGreaterThan(layout.panelMaxHeight(in: size), 150)
-      XCTAssertLessThan(layout.panelMaxHeight(in: size), size.height)
+      let maxHeight = layout.panelMaxHeight(
+        in: size, sideTop: RailEditorLayout.sideTop(height: size.height))
+      XCTAssertGreaterThan(maxHeight, 150)
+      XCTAssertLessThan(maxHeight, size.height)
     }
   }
 
