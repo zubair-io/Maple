@@ -83,7 +83,7 @@ On the web one rule, `photoRect` (`image-canvas/photo-rect.ts`), places the phot
 - An edge on a fraction of a pixel shows as a faded row, and a browser then resamples the whole photo softer.
 - The renderer rounds a render's short side the same way, so at fit a photo that spans the window's long side is drawn one to one. Rounding the two edges instead makes the box a row taller or shorter than the render at some window sizes, and that resamples all of it. In a window wider than the photo the render is larger than the photo is shown, and a cropped photo's is smaller: those are still scaled.
 - A size that is already whole stays exact, so 100% stays one photo pixel on one device pixel. Otherwise the photo's proportions change by at most one device pixel an edge.
-- Rounding follows the zoom and pan while they move. Each edge only ever steps to the next pixel in the direction it is going, so a gesture does not jitter.
+- Rounding follows the zoom and pan while they move. Panning never changes the photo's size. In a zoom about the photo's centre an edge only ever steps on in the direction it is going. In a zoom about a point near an edge, that edge hardly moves while the size rounds up and down, so it can step back and forth by one device pixel, never more.
 - A preview's shape is off by its own rounding (512 × 341 for a 3000 × 2000 photo), enough to put an edge on another pixel. `sizeToFitBy` keeps the size the photo was first fitted by, and the frame handed between viewer and editor carries it (`PhotoFrame.extent`).
 - Browsers round a CSS box to whole CSS pixels in places, but not a transform. A canvas on its own layer is therefore sized in device pixels and scaled by `1 / devicePixelRatio`.
 
