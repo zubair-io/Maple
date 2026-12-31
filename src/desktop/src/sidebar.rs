@@ -1,6 +1,6 @@
 //! The sidebar of the Transit browse design: a PHOTOS heading over the folders the user
 //! added, each opening onto its subfolders, the open folder as a filled rounded row, and
-//! a SETTINGS row at the foot of the list. The design's Timeline, Maps and Photo Library
+//! under the list, always in view, Add Folder, Open Photo and Settings. The design's Timeline, Maps and Photo Library
 //! rows have nothing behind them on this platform, so they are not drawn.
 use std::path::{Path, PathBuf};
 
@@ -22,8 +22,11 @@ pub const SIDEBAR_WIDTH: f32 = 320.0;
 /// Below this window width the folder tree hides (Transit 5.4).
 const SIDEBAR_BREAKPOINT: f32 = 760.0;
 const ROW_HEIGHT: f32 = 32.0;
+const FOOT_ROW_HEIGHT: f32 = 36.0;
 const ROW_INDENT: f32 = 16.0;
 const INSET: f32 = 12.0;
+pub(crate) const ADD_FOLDER: &str = "Add Folder\u{2026}";
+pub(crate) const OPEN_PHOTO: &str = "Open Photo\u{2026}";
 
 /// A window below the design's narrow breakpoint: no folder tree, and the title on a
 /// line of its own.
@@ -68,9 +71,9 @@ impl Browser {
                                 .into_iter()
                                 .map(|row| self.folder_row(row, cx)),
                         )
-                    })
-                    .child(self.settings_row(cx)),
+                    }),
             ))
+            .child(self.sidebar_foot(cx))
     }
 
     fn heading(
@@ -111,9 +114,46 @@ impl Browser {
             }))
     }
 
-    fn settings_row(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        self.heading("sidebar-settings", "tune", "Settings")
-            .on_click(cx.listener(|this, _, _, cx| this.show_preferences(cx)))
+    /// Outside the scrolling list, so a long folder tree never pushes these out of view.
+    fn sidebar_foot(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = &self.theme;
+        let hover = theme.raised;
+        let item = |id: &'static str, glyph: &'static str, label: &'static str| {
+            div()
+                .id(id)
+                .role(Role::Button)
+                .aria_label(label)
+                .h(px(FOOT_ROW_HEIGHT))
+                .px(px(INSET))
+                .flex()
+                .items_center()
+                .gap(px(crate::theme::space(1)))
+                .rounded(px(crate::theme::radius("control")))
+                .cursor_pointer()
+                .hover(move |row| row.bg(hover))
+                .text_size(px(f32::from(crate::theme::type_role("callout").size)))
+                .child(icon(glyph, 16.0, theme.ink_muted))
+                .child(label)
+        };
+        div()
+            .flex_none()
+            .p(px(INSET))
+            .border_t_1()
+            .border_color(theme.line)
+            .child(
+                item("sidebar-add-folder", "add", ADD_FOLDER).on_click(
+                    cx.listener(|this, _, window, cx| this.prompt_to_add_folder(window, cx)),
+                ),
+            )
+            .child(
+                item("sidebar-open-photo", "photo", OPEN_PHOTO).on_click(
+                    cx.listener(|this, _, window, cx| this.prompt_to_open_photo(window, cx)),
+                ),
+            )
+            .child(
+                item("sidebar-settings", "tune", "Settings")
+                    .on_click(cx.listener(|this, _, _, cx| this.show_preferences(cx))),
+            )
     }
 
     fn folder_row(&self, row: Row, cx: &mut Context<Self>) -> AnyElement {
@@ -256,6 +296,38 @@ impl Browser {
             };
             if let Some(folder) = paths.into_iter().next() {
                 let _ = this.update_in(cx, |this, window, cx| this.pick(&folder, window, cx));
+            }
+        })
+        .detach();
+    }
+
+    pub(crate) fn prompt_to_open_photo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Open".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = chosen.await else {
+                return;
+            };
+            if let Some(photo) = paths.into_iter().next() {
+                let _ = this.update_in(cx, |this, window, cx| {
+                    if crate::library::media_kind(&photo).is_some() {
+                        this.open_photo(&photo, window, cx);
+                    } else {
+                        // The system's picker can't be told which files are photos.
+                        let name = crate::folder_menu::name_of(&photo);
+                        this.error = Some(format!("Maple can't open {name}.").into());
+                        this.retry = None;
+                        // Only Browse shows the banner.
+                        if this.mode == crate::app::Mode::Preview {
+                            this.show(crate::app::Mode::Browse, cx);
+                        }
+                        cx.notify();
+                    }
+                });
             }
         })
         .detach();

@@ -175,7 +175,10 @@ pub fn reveal(paths: &[PathBuf], _cx: &gpui::App) {
 #[cfg(not(target_os = "macos"))]
 pub fn reveal(paths: &[PathBuf], cx: &gpui::App) {
     if let Some(first) = paths.first() {
-        cx.reveal_path(first);
+        // A Store install keeps its files elsewhere than the path it wrote them to, which
+        // only the canonical path tells; Explorer needs that path in its ordinary form.
+        let real = std::fs::canonicalize(first).unwrap_or_else(|_| first.clone());
+        cx.reveal_path(&crate::folders::plain(&real));
     }
 }
 

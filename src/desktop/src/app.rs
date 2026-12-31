@@ -10,13 +10,15 @@ use std::{
 
 use futures::StreamExt;
 use gpui::{
-    div, prelude::*, px, Context, FocusHandle, PathPromptOptions, RenderImage, SharedString, Task,
+    div, prelude::*, px, Context, FocusHandle, RenderImage, SharedString, Task,
     UniformListScrollHandle, Window,
 };
 use maple_browse::thumb_pack::ThumbPack;
 
 use crate::{
-    commands::{OpenFolder, Redo, ShowBrowse, ShowPreview, ShowSettings, ToggleSidebar, Undo},
+    commands::{
+        AddFolder, OpenPhoto, Redo, ShowBrowse, ShowPreview, ShowSettings, ToggleSidebar, Undo,
+    },
     culling::{self, Culling, Written},
     diag,
     elastic::Elastic,
@@ -170,8 +172,9 @@ impl Browser {
             .as_ref()
             .map(SettingsStore::load)
             .unwrap_or_default();
+        let folders = crate::folders::tidied(saved.folders);
         std::thread::spawn({
-            let roots = saved.folders.clone();
+            let roots = folders.clone();
             move || crate::maple_trash::sweep_all(&roots)
         });
         Self {
@@ -186,7 +189,7 @@ impl Browser {
             reveal: std::cell::Cell::new(None),
             day_gutter_shown: false,
             written_sidecars: HashSet::new(),
-            tree: FolderTree::with_roots(saved.folders),
+            tree: FolderTree::with_roots(folders),
             sidebar_visible: saved.sidebar_visible.unwrap_or(true),
             stack_pairs: saved.stack_raw_jpeg.unwrap_or(true),
             tile_size: crate::grid::TileSize::of(saved.thumbnail_size),
@@ -234,6 +237,7 @@ impl Browser {
             .as_ref()?
             .load()
             .last_folder
+            .map(|folder| crate::folders::plain(&folder))
             .filter(|folder| folder.is_dir())
     }
 
@@ -453,24 +457,6 @@ impl Browser {
         }
         cx.notify();
     }
-
-    fn prompt_for_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let chosen = cx.prompt_for_paths(PathPromptOptions {
-            files: false,
-            directories: true,
-            multiple: false,
-            prompt: Some("Open".into()),
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(Some(paths))) = chosen.await else {
-                return;
-            };
-            if let Some(folder) = paths.into_iter().next() {
-                let _ = this.update_in(cx, |this, window, cx| this.pick(&folder, window, cx));
-            }
-        })
-        .detach();
-    }
 }
 
 pub fn free(window: &mut Window, images: impl IntoIterator<Item = Arc<RenderImage>>) {
@@ -518,7 +504,14 @@ impl Render for Browser {
             .map(|root| self.drag_out(root, cx))
             .map(|root| self.zoom_actions(root, cx))
             .on_action(
-                cx.listener(|this, _: &OpenFolder, window, cx| this.prompt_for_folder(window, cx)),
+                cx.listener(|this, _: &AddFolder, window, cx| {
+                    this.prompt_to_add_folder(window, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &OpenPhoto, window, cx| {
+                    this.prompt_to_open_photo(window, cx)
+                }),
             )
             .size_full()
             .flex()

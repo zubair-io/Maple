@@ -1,5 +1,8 @@
 [
   { "tree": "browse.json" },
+  { "click": "Settings" },
+  { "snap": "settings.png" },
+  { "click": "Close Settings" },
   { "click": "More" },
   { "key": "escape" },
   { "key": "right" },
