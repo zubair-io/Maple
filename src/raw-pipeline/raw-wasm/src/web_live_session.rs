@@ -255,7 +255,8 @@ impl WebLiveSession {
         // A cropped photo develops larger, so its kept part fills the target.
         let orientation = raw_img.orientation;
         let sensor = display_dims(orientation, (full_width, full_height));
-        let frame_edge = frame_edge(orientation, sensor, &model, target_long_edge);
+        let decoded = (raw_img.width, raw_img.height);
+        let frame_edge = frame_edge(orientation, sensor, decoded, &model, target_long_edge);
         let CapturePrefix {
             rgba,
             width,

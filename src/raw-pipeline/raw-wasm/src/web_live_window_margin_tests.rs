@@ -71,7 +71,7 @@ fn a_render_tick_allocates_nothing_to_place_the_cut() {
         for orientation in [ExifOrientation::Normal, ExifOrientation::Rotate90] {
             let mut edge = 0;
             let count = allocations::count(|| {
-                edge = frame_edge(orientation, SENSOR, model, 2560);
+                edge = frame_edge(orientation, SENSOR, SENSOR, model, 2560);
                 std::hint::black_box(part(orientation, fitted(SENSOR, edge), model));
             });
             assert_eq!(count, 0, "{orientation:?}, developed at {edge}");

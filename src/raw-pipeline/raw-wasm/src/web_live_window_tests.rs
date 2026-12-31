@@ -41,7 +41,7 @@ fn a_crop_never_holds_more_pixels_or_shows_more_than_the_uncropped_photo() {
             for share in [0.95, 0.7, 0.4, 0.2, 0.05] {
                 for angle in [0.0, 4.0, 90.0] {
                     let model = cropped(share, angle);
-                    let edge = frame_edge(orientation, sensor, &model, TARGET);
+                    let edge = frame_edge(orientation, sensor, sensor, &model, TARGET);
                     let frame = fitted(sensor, edge);
                     let part = part(orientation, frame, &model).expect("a cropped photo is cut");
                     let whole = pixels(fitted(sensor, TARGET));
@@ -64,13 +64,30 @@ fn a_crop_is_developed_larger_so_its_kept_part_is_sharper() {
     for sensor in SENSORS {
         for share in [0.7, 0.4, 0.2] {
             let model = cropped(share, 0.0);
-            let edge = frame_edge(UPRIGHT, sensor, &model, TARGET);
+            let edge = frame_edge(UPRIGHT, sensor, sensor, &model, TARGET);
             let before = shown(fitted(sensor, TARGET), &model);
             let after = shown(fitted(sensor, edge), &model);
             println!("{sensor:?} {share}: {before} -> {after} px, developed at {edge}");
             assert!(after > before);
         }
     }
+}
+
+/// The demosaic holds the whole sensor, so a DefaultCrop that brings a photo
+/// under the full-develop limit must not lift its heap ceiling.
+#[test]
+fn the_heap_ceiling_counts_the_sensor_before_default_crop() {
+    let decoded = (7360, 4912);
+    let sensor = (7360, 4140);
+    let native = Some(sensor.0);
+    assert_eq!(clamp_develop_long_edge(sensor.0, sensor.1, native), native);
+    let model = cropped(0.2, 0.0);
+    let edge = frame_edge(UPRIGHT, sensor, decoded, &model, TARGET);
+    assert!(edge > TARGET, "a crop is still developed larger: {edge}");
+    assert!(edge * 2 <= decoded.0, "half-size demosaic: {edge}");
+    // A turned sensor has the same ceiling.
+    let turned = frame_edge(UPRIGHT, (4140, 7360), (4912, 7360), &model, TARGET);
+    assert!(turned > TARGET && turned * 2 <= 7360, "{turned}");
 }
 
 #[test]
@@ -102,8 +119,8 @@ fn moving_a_slider_never_asks_for_a_new_cut() {
     busy.grain_amount = 50.0;
     busy.local_adjustments[0].adjustments.sharpness = Some(70.0);
     busy.local_adjustments[0].adjustments.defringe = Some(70.0);
-    let edge = frame_edge(UPRIGHT, sensor, &quiet, TARGET);
-    assert_eq!(edge, frame_edge(UPRIGHT, sensor, &busy, TARGET));
+    let edge = frame_edge(UPRIGHT, sensor, sensor, &quiet, TARGET);
+    assert_eq!(edge, frame_edge(UPRIGHT, sensor, sensor, &busy, TARGET));
     let frame = fitted(sensor, edge);
     let cut = part(UPRIGHT, frame, &quiet).unwrap();
     assert_eq!(Some(cut), part(UPRIGHT, frame, &busy));
@@ -142,7 +159,7 @@ fn edits_a_cut_cannot_render_keep_the_whole_frame() {
     };
     for model in [dehaze, mask_dehaze, staged, AdjustmentModel::default()] {
         for sensor in SENSORS {
-            assert_eq!(frame_edge(UPRIGHT, sensor, &model, TARGET), TARGET);
+            assert_eq!(frame_edge(UPRIGHT, sensor, sensor, &model, TARGET), TARGET);
             assert_eq!(part(UPRIGHT, fitted(sensor, TARGET), &model), None);
         }
     }
@@ -152,7 +169,7 @@ fn edits_a_cut_cannot_render_keep_the_whole_frame() {
 fn a_photo_no_larger_than_the_canvas_develops_as_it_is() {
     let small = (2000, 1500);
     let model = cropped(0.4, 0.0);
-    assert_eq!(frame_edge(UPRIGHT, small, &model, TARGET), TARGET);
+    assert_eq!(frame_edge(UPRIGHT, small, small, &model, TARGET), TARGET);
     assert!(part(UPRIGHT, small, &model).is_some());
 }
 
