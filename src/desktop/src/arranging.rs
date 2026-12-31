@@ -475,13 +475,10 @@ impl Browser {
     pub(crate) fn arranging_follows(&mut self, folder: &Path, cx: &mut Context<Self>) {
         let listed: HashSet<&PathBuf> = self.photos.iter().map(|photo| &photo.path).collect();
         if self.folder.as_deref() != Some(folder) {
-            let saved = self.settings.as_ref().and_then(|settings| {
-                settings
-                    .load()
-                    .folder_views
-                    .get(folder.to_string_lossy().as_ref())
-                    .cloned()
-            });
+            let saved = self
+                .settings
+                .as_ref()
+                .and_then(|settings| settings.load().view_of(folder).cloned());
             self.grid_menu.list = saved.as_ref().is_some_and(|saved| saved.list);
             self.grid_menu.arranging = Arranging {
                 view: saved.as_ref().map(View::saved).unwrap_or_default(),
