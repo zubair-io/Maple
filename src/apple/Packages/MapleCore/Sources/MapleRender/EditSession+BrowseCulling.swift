@@ -23,12 +23,16 @@ extension EditSession {
     isHydratingInitialState = false
   }
 
-  /// Shows culling another writer has already put in the sidecar. It is not an
-  /// edit of this session, so no save is scheduled or queued. A session that is
-  /// not open yet reads the sidecar again when it opens; a rating the user
-  /// changed meanwhile stays on top and queued.
+  /// Shows what another writer has already put in the sidecar. It is not an edit of this
+  /// session, so nothing is saved or queued for it. An open session shows the sidecar as it
+  /// is now. One that is not open yet shows `change`, and reads the sidecar again when it
+  /// opens; a rating the user changed meanwhile stays on top and queued.
   package func adoptSavedCulling(_ change: (inout CullingState) -> Void) async {
     if !hasLoadedSidecar { await sidecarStore?.discardLoaded() }
+    guard !hasLoadedSidecar else {
+      await adoptReplacedSidecar()
+      return
+    }
     var saved = culling
     change(&saved)
     isHydratingInitialState = true

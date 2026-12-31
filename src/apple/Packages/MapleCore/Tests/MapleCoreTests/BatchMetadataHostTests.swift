@@ -273,6 +273,94 @@ final class BatchMetadataHostTests: EditorTestCase {
     XCTAssertEqual(session.culling.flag, .pick)
   }
 
+  /// An open photo rated 1, after batch metadata rated it 4.
+  private func openPhotoRatedFourByTheHost() async throws -> EditSession {
+    try await saveElsewhere("open.dng", CullingState(stars: 1), city: "Oslo")
+    let asset = try photo("open.dng")
+    let session = session(asset)
+    await session.loadSidecar()
+    let vm = BatchMetadataViewModel(
+      assets: [asset], sessions: [asset.id: session], host: host(Library(folder)))
+    vm.touchedMetadata.stars = 4
+    try await vm.apply()
+    XCTAssertEqual(session.culling.stars, 4)
+    return session
+  }
+
+  func testOpenPhotoRatedBackToItsOldRatingAfterTheHostSavedKeepsThatEdit() async throws {
+    let session = try await openPhotoRatedFourByTheHost()
+    session.culling.stars = 1
+    try await session.flushPendingSidecarWriteConfirmed()
+    XCTAssertEqual(try saved("open.dng").1.stars, 1)
+  }
+
+  func testOpenPhotoRatedElsewhereAfterTheHostSavedKeepsThatRatingThroughAnotherEdit()
+    async throws
+  {
+    let session = try await openPhotoRatedFourByTheHost()
+    try await saveElsewhere("open.dng", CullingState(stars: 5))
+    session.model.exposure = 0.75
+    try await session.flushPendingSidecarWriteConfirmed()
+    let (model, culling) = try saved("open.dng")
+    XCTAssertEqual(culling.stars, 5)
+    XCTAssertEqual(model.exposure, 0.75)
+  }
+
+  func testOpenPhotoWhoseNewSidecarCannotBeReadMergesItsNextSave() async throws {
+    try await saveElsewhere("open.dng", CullingState(stars: 1), city: "Oslo")
+    let asset = try photo("open.dng")
+    let session = session(asset)
+    await session.loadSidecar()
+    let sidecarURL = SidecarPath.sidecarURL(for: url("open.dng"))
+    let library = Library(folder)
+    let vm = BatchMetadataViewModel(
+      assets: [asset], sessions: [asset.id: session],
+      host: BatchMetadataHost(
+        handles: { _ in true }, readSidecar: { try await library.read($0.displayName) },
+        write: { photos, touched in
+          let failures = await library.write(photos, touched)
+          try? FileManager.default.setAttributes(
+            [.posixPermissions: 0], ofItemAtPath: sidecarURL.path)
+          return failures
+        }))
+    vm.touchedMetadata.stars = 4
+    try await vm.apply()
+    XCTAssertEqual(session.culling.stars, 1, "It shows what its next save is based on")
+
+    try FileManager.default.setAttributes(
+      [.posixPermissions: 0o644], ofItemAtPath: sidecarURL.path)
+    session.model.exposure = 0.75
+    try await session.flushPendingSidecarWriteConfirmed()
+    let (model, culling) = try saved("open.dng")
+    XCTAssertEqual(culling.stars, 4)
+    XCTAssertEqual(model.exposure, 0.75)
+  }
+
+  func testOpenPhotoEditedWhileTheHostSavesKeepsBothAndSavesTheEdit() async throws {
+    try await saveElsewhere("open.dng", CullingState(stars: 1), city: "Oslo")
+    let asset = try photo("open.dng")
+    let session = session(asset)
+    await session.loadSidecar()
+    let library = Library(folder)
+    let vm = BatchMetadataViewModel(
+      assets: [asset], sessions: [asset.id: session],
+      host: BatchMetadataHost(
+        handles: { _ in true }, readSidecar: { try await library.read($0.displayName) },
+        write: { photos, touched in
+          let failures = await library.write(photos, touched)
+          await MainActor.run { session.model.exposure = 0.75 }
+          return failures
+        }))
+    vm.touchedMetadata.stars = 4
+    try await vm.apply()
+    try await session.flushPendingSidecarWriteConfirmed()
+    let (model, culling) = try saved("open.dng")
+    XCTAssertEqual(culling.stars, 4)
+    XCTAssertEqual(model.exposure, 0.75)
+    XCTAssertEqual(session.culling.stars, 4)
+    XCTAssertEqual(session.model.exposure, 0.75)
+  }
+
   func testOpenPhotoWhoseEditsCannotBeSavedIsReportedAndNotWritten() async throws {
     let open = try photo("open.dng")
     let session = session(open)
