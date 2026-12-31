@@ -11,6 +11,7 @@ use crate::{
     app::{free, Browser, Mode},
     chrome::hairline,
     icons::icon,
+    sidebar::{ADD_FOLDER, OPEN_PHOTO},
 };
 
 impl Browser {
@@ -18,11 +19,17 @@ impl Browser {
     /// grid does. A path the folder scan doesn't list leaves the folder in Browse.
     pub fn open_photo(&mut self, photo: &Path, window: &mut Window, cx: &mut Context<Self>) {
         // The scan lists canonical paths (`\\?\C:\…` on Windows), so match in that form.
+        let given = photo.parent().map(Path::to_path_buf);
         let photo = std::fs::canonicalize(photo).unwrap_or_else(|_| photo.to_path_buf());
-        let Some(folder) = photo.parent() else {
+        let Some(real) = photo.parent() else {
             return;
         };
-        self.open(folder, window, cx);
+        // The folder opens as the user knows it (a mapped drive, not the share behind it),
+        // so it is found under the folder already saved.
+        let folder = given
+            .filter(|given| std::fs::canonicalize(given).is_ok_and(|given| given == real))
+            .unwrap_or_else(|| crate::folders::plain(real));
+        self.open(&folder, window, cx);
         // An editor whose last save failed stays up to retry or discard.
         if self.editor.is_some() {
             return;
@@ -105,8 +112,8 @@ impl Browser {
     }
 
     /// An open folder with no photos says so quietly under its head (Transit 5.4); with
-    /// no folder open, the photo stack, a title and one line of help.
-    fn empty_state(&self) -> AnyElement {
+    /// no folder open, the photo stack, a title, one line of help and the two ways in.
+    fn empty_state(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = &self.theme;
         if self.folder.is_some() {
             return div()
@@ -136,14 +143,34 @@ impl Browser {
                     .font_weight(gpui::FontWeight::LIGHT)
                     .font_family(crate::theme::LIGHT_FAMILY)
                     .text_size(px(f32::from(crate::theme::type_role("title").size)))
-                    .child("No assets yet"),
+                    .child("No photos yet"),
             )
             .child(
                 div()
                     .text_size(px(14.0))
                     .text_color(theme.ink_muted)
                     .text_center()
-                    .child("Pick a folder in the sidebar, or open one with \u{2318}O."),
+                    .child("Add a folder to browse its photos, or open a single one."),
+            )
+            .child(
+                div()
+                    .mt(px(crate::theme::space(1)))
+                    .flex()
+                    .flex_wrap()
+                    .justify_center()
+                    .gap(px(crate::theme::space(1)))
+                    .child(
+                        crate::overlays::pill_button("empty-add-folder", ADD_FOLDER, true, theme)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.prompt_to_add_folder(window, cx)
+                            })),
+                    )
+                    .child(
+                        crate::overlays::pill_button("empty-open-photo", OPEN_PHOTO, false, theme)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.prompt_to_open_photo(window, cx)
+                            })),
+                    ),
             )
             .into_any_element()
     }
@@ -336,7 +363,7 @@ impl Browser {
         let nothing_here = self.photos.is_empty() && self.subfolders.is_empty();
         let body = if nothing_here {
             self.drive_bench(window, cx);
-            self.empty_state()
+            self.empty_state(cx)
         } else {
             {
                 let all_folded = !self.grid_menu.arranging.sections.is_empty();

@@ -137,19 +137,28 @@ impl Browser {
             Item::Trash => self.grid_menu.folders.confirming = Some(folder.to_path_buf()),
             Item::ShowTrash => self.show_trash(folder, window, cx),
             Item::Reveal => finder::reveal(&[folder.to_path_buf()], cx),
-            Item::Remove => {
-                if self.tree.remove_root(folder) {
-                    self.save_roots();
-                }
-                let orphaned = self
-                    .folder
-                    .as_deref()
-                    .is_some_and(|open| !self.tree.holds(open));
-                if orphaned {
-                    self.open_what_is_left(window, cx);
-                }
-            }
+            Item::Remove => self.remove_from_list(folder, window, cx),
         }
+    }
+
+    /// Takes a saved folder off the list; nothing on disk changes.
+    pub(crate) fn remove_from_list(
+        &mut self,
+        folder: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.tree.remove_root(folder) {
+            self.save_roots();
+        }
+        let orphaned = self
+            .folder
+            .as_deref()
+            .is_some_and(|open| !self.tree.holds(open));
+        if orphaned {
+            self.open_what_is_left(window, cx);
+        }
+        cx.notify();
     }
 
     /// The Mac's cold-start pick once the open folder is gone: the first saved folder

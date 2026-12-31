@@ -284,7 +284,7 @@ fn headless_wanted(arguments: &Arguments) -> bool {
 }
 
 /// A headless run reads and writes none of the user's settings, so it opens the folder it
-/// is given and nothing else.
+/// is given and nothing else, unless `MAPLE_SETTINGS_DIR` names a folder of its own.
 #[cfg(feature = "headless")]
 fn run_headless(arguments: Arguments) -> i32 {
     use maple_desktop::headless;
@@ -302,8 +302,10 @@ fn run_headless(arguments: Arguments) -> i32 {
         scale: arguments.scale.unwrap_or(1.0),
     };
     let folder = arguments.folder;
+    let settings = std::env::var_os("MAPLE_SETTINGS_DIR")
+        .map(|folder| SettingsStore::in_folder(&PathBuf::from(folder)));
     match headless::run(request, start, move |window, cx| {
-        browser(None, None, folder, Host::Headless, window, cx)
+        browser(None, settings, folder, Host::Headless, window, cx)
     }) {
         Ok(()) => 0,
         Err(error) => {

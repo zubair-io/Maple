@@ -8,11 +8,15 @@ use gpui::{
 
 use crate::{
     chrome::hairline,
+    icons::icon,
     theme::{self, Theme},
 };
 
 const MENU_WIDTH: f32 = 200.0;
 const DIALOG_MAX_WIDTH: f32 = 420.0;
+const PAGE_WIDTH: f32 = 640.0;
+const PAGE_HEAD: f32 = 76.0;
+const SWITCH: (f32, f32) = (40.0, 24.0);
 const SCRIM_OPACITY: f32 = 0.55;
 
 pub(crate) type Chosen = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -206,6 +210,170 @@ pub(crate) fn chip(label: &'static str, on: bool, theme: &Theme) -> gpui::Statef
             .when(on, |chip| chip.bg(float).font_weight(FontWeight::SEMIBOLD))
             .child(label),
     )
+}
+
+/// A page over the window, such as Settings: a big Light title, a close button and groups
+/// that scroll under them. A click beside it closes it, as the button does.
+pub(crate) fn page(
+    title: &'static str,
+    groups: Vec<AnyElement>,
+    theme: &Theme,
+    window: &Window,
+    close: impl Fn(&mut Window, &mut App) + Clone + 'static,
+) -> Deferred {
+    let heading = theme::type_role("title");
+    let missed = close.clone();
+    let tallest = f32::from(window.viewport_size().height) - 2.0 * theme::space(3) - PAGE_HEAD;
+    let head = div()
+        .h(px(PAGE_HEAD))
+        .flex_none()
+        .pl(px(theme::space(5)))
+        .pr(px(theme::space(4)))
+        .flex()
+        .items_center()
+        .justify_between()
+        .child(
+            div()
+                .id("page-title")
+                .role(Role::Heading)
+                .aria_label(title)
+                .font_family(theme::LIGHT_FAMILY)
+                .font_weight(FontWeight::LIGHT)
+                .text_size(px(f32::from(heading.size)))
+                .line_height(px(f32::from(heading.line_height)))
+                .child(title),
+        )
+        .child(
+            icon_button("page-close", "close", format!("Close {title}"), theme)
+                .on_click(move |_, window, cx| close(window, cx)),
+        );
+    let body = transit_gpui::scroll_area(
+        div()
+            .id("page-scroll")
+            .max_h(px(tallest))
+            .px(px(theme::space(3)))
+            .pb(px(theme::space(4)))
+            .flex()
+            .flex_col()
+            .gap(px(theme::space(4)))
+            .children(groups),
+    );
+    let panel = panel(title.into(), Role::Dialog, theme)
+        .max_w(px(PAGE_WIDTH))
+        .p(px(0.0))
+        .gap(px(0.0))
+        .child(head)
+        .child(body);
+    over_scrim(panel, window, missed)
+}
+
+/// A round target around one glyph.
+pub(crate) fn icon_button(
+    id: impl Into<gpui::ElementId>,
+    glyph: &'static str,
+    label: impl Into<SharedString>,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    let hover = theme.line;
+    div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(label)
+        .size(px(32.0))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .cursor_pointer()
+        .hover(move |button| button.bg(hover))
+        .child(icon(glyph, 16.0, theme.ink_muted))
+}
+
+/// A button drawn as an outlined pill, or filled when it is the one to press first.
+pub(crate) fn pill_button(
+    id: &'static str,
+    label: &'static str,
+    filled: bool,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    let hover = theme.raised;
+    div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(label)
+        .h(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
+        .px(px(theme::space(3)))
+        .flex()
+        .flex_none()
+        .items_center()
+        .rounded_full()
+        .border_1()
+        .font_weight(FontWeight::BOLD)
+        .text_size(px(f32::from(theme::type_role("callout").size)))
+        .cursor_pointer()
+        .map(|button| {
+            if filled {
+                button
+                    .bg(theme.button)
+                    .border_color(theme.button)
+                    .text_color(theme.on_button)
+                    .hover(|button| button.opacity(0.9))
+            } else {
+                button
+                    .border_color(theme.line)
+                    .hover(move |button| button.bg(hover))
+            }
+        })
+        .child(label)
+}
+
+/// A button that is only its words, for the end of a row.
+pub(crate) fn text_button(
+    id: &'static str,
+    label: &'static str,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    let hover = theme.line;
+    let role = theme::type_role("label");
+    div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(label)
+        .flex_none()
+        .px(px(theme::space(1)))
+        .py(px(theme::space(0)))
+        .rounded(px(theme::radius("control")))
+        .text_size(px(f32::from(role.size)))
+        .font_weight(FontWeight::BOLD)
+        .cursor_pointer()
+        .hover(move |button| button.bg(hover))
+        .child(label)
+}
+
+/// How an on or off setting is drawn; the row around it carries the name and the click.
+pub(crate) fn switch(on: bool, theme: &Theme) -> gpui::Div {
+    let (width, height) = SWITCH;
+    let gap = 3.0;
+    div()
+        .w(px(width))
+        .h(px(height))
+        .flex_none()
+        .p(px(gap))
+        .flex()
+        .when(on, |track| track.justify_end())
+        .rounded_full()
+        .bg(if on {
+            theme.active
+        } else {
+            theme.ink.opacity(0.2)
+        })
+        .child(
+            div()
+                .size(px(height - 2.0 * gap))
+                .rounded_full()
+                .bg(theme.ink),
+        )
 }
 
 fn panel(title: SharedString, role: Role, theme: &Theme) -> gpui::Stateful<gpui::Div> {

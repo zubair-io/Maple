@@ -9,7 +9,8 @@ packaged as a .deb, AppImage and Flatpak (see
 own app, Maple Syrup (`app.justmaple.maplesyrup`), beside the store app (see
 [packaging/macos/README.md](packaging/macos/README.md)); it is not released yet.
 
-What it does today: open a folder (it reopens the last one at launch), show
+What it does today: add a folder (it reopens the last one at launch) or open a single
+photo, both from the foot of the sidebar, show
 every photo in a virtualised grid with a 1,280 px preview of the selected photo
 beside it, and fill the window with that photo in Preview (Enter or a
 double-click; Esc returns to Browse). Arrow keys move the selection. The pencil
@@ -88,7 +89,7 @@ A build with `--features headless` opens the app in GPUI's headless platform: no
 X server, compositor or screen recording. It plays a script, then writes the
 window as a PNG (`--snap`) and its accessibility tree as JSON (`--tree`: each
 control's role, name, state and bounds in device pixels). It reads and writes
-none of the user's settings. `--size` sets the window in points (default
+none of the user's settings, only those in `MAPLE_SETTINGS_DIR` when that is set. `--size` sets the window in points (default
 1440x900) and `--scale` the pixel density (default 1).
 
 ```bash

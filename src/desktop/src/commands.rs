@@ -8,7 +8,8 @@ use gpui::{actions, Action, App, KeyBinding, KeyBindingContextPredicate, Menu, M
 actions!(
     maple_desktop,
     [
-        OpenFolder,
+        AddFolder,
+        OpenPhoto,
         Quit,
         Undo,
         Redo,
@@ -136,10 +137,16 @@ pub struct Command {
 
 pub const COMMANDS: &[Command] = &[
     Command {
-        label: "Open Folder…",
+        label: crate::sidebar::ADD_FOLDER,
         menu: Some(MenuName::File),
         keys: &[Key::Primary("o")],
-        action: || Box::new(OpenFolder),
+        action: || Box::new(AddFolder),
+    },
+    Command {
+        label: crate::sidebar::OPEN_PHOTO,
+        menu: Some(MenuName::File),
+        keys: &[Key::Primary("shift-o")],
+        action: || Box::new(OpenPhoto),
     },
     Command {
         label: "Settings…",

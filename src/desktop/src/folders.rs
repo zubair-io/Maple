@@ -85,6 +85,40 @@ fn same_place(one: &Path, other: &Path) -> bool {
     one == other || folded(one) == folded(other)
 }
 
+/// The ordinary spelling of a path that `canonicalize` returned on Windows:
+/// `\\?\C:\Photos` is `C:\Photos`, and `\\?\UNC\nas\Photos` is `\\nas\Photos`. A path too long
+/// for the ordinary form keeps the other.
+fn ordinary(path: &str) -> Option<String> {
+    const LONGEST: usize = 259;
+    let rest = path.strip_prefix(r"\\?\")?;
+    let plain = match rest.strip_prefix(r"UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None if rest.as_bytes().get(1) == Some(&b':') => rest.to_owned(),
+        None => return None,
+    };
+    (plain.encode_utf16().count() <= LONGEST).then_some(plain)
+}
+
+/// `path` as the user would type it, which is how folders are saved, compared and shown.
+pub fn plain(path: &Path) -> PathBuf {
+    path.to_str()
+        .filter(|_| cfg!(windows))
+        .and_then(ordinary)
+        .map_or_else(|| path.to_path_buf(), PathBuf::from)
+}
+
+/// Saved folders as they are shown, one row each: opening a photo used to save its folder
+/// a second time under Windows' `\\?\` spelling.
+pub fn tidied(saved: Vec<PathBuf>) -> Vec<PathBuf> {
+    saved.into_iter().fold(Vec::new(), |mut kept, folder| {
+        let folder = plain(&folder);
+        if !kept.iter().any(|other| same_place(other, &folder)) {
+            kept.push(folder);
+        }
+        kept
+    })
+}
+
 impl FolderTree {
     pub fn with_roots(roots: Vec<PathBuf>) -> Self {
         Self {
@@ -388,6 +422,35 @@ mod tests {
                 PathBuf::from("/archive"),
                 PathBuf::from("/photos")
             ]
+        );
+    }
+
+    #[test]
+    fn windows_long_spelling_reads_as_the_user_would_type_it() {
+        assert_eq!(
+            ordinary(r"\\?\C:\Photos\2025").as_deref(),
+            Some(r"C:\Photos\2025")
+        );
+        assert_eq!(
+            ordinary(r"\\?\UNC\nas\Photos").as_deref(),
+            Some(r"\\nas\Photos")
+        );
+        assert_eq!(ordinary(r"C:\Photos"), None);
+        assert_eq!(ordinary(r"\\?\Volume{0}\Photos"), None);
+        assert_eq!(ordinary(&format!(r"\\?\C:\{}", "a".repeat(300))), None);
+    }
+
+    #[test]
+    fn saved_folders_list_each_place_once() {
+        let saved = ["/photos", "/photos/", "/photos/2025"].map(PathBuf::from);
+        assert_eq!(
+            tidied(saved.to_vec()),
+            [PathBuf::from("/photos"), PathBuf::from("/photos/2025")]
+        );
+        #[cfg(windows)]
+        assert_eq!(
+            tidied(vec![r"C:\Photos".into(), r"\\?\C:\Photos".into()]),
+            [PathBuf::from(r"C:\Photos")]
         );
     }
 

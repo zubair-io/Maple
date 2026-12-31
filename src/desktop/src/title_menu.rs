@@ -1,5 +1,5 @@
 //! The menus that open from the folder head, the editor and the selection bar.
-//! The folder's More holds Add, Inspect, the view options and the menu bar's commands;
+//! The folder's More holds New Folder, Inspect, the view options and the menu bar's commands;
 //! macOS also lists the commands in its own menu bar.
 use gpui::{
     accesskit::Role, anchored, deferred, div, point, prelude::*, px, Anchor, AnchoredPositionMode,
@@ -10,7 +10,7 @@ use crate::{
     app::Browser,
     arranging::{GROUPS, SORTS},
     chrome::eyebrow,
-    commands::{self, MenuName},
+    commands::{self, Command, MenuName},
     folder_naming::Kind,
     grid::TileSize,
     theme::{self, Theme},
@@ -20,6 +20,8 @@ const MENU_WIDTH: f32 = 260.0;
 /// More holds every view option; past this it scrolls rather than leave the window.
 const MENU_MAX_HEIGHT: f32 = 560.0;
 const MORE_SECTIONS: [MenuName; 3] = [MenuName::File, MenuName::Edit, MenuName::View];
+/// The commands that lead More: a narrow window has no sidebar to offer them.
+const LEADING: [&str; 2] = [crate::sidebar::ADD_FOLDER, crate::sidebar::OPEN_PHOTO];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TitleMenu {
@@ -180,8 +182,8 @@ impl Browser {
             .into_any_element()
     }
 
-    /// More over the folder: what the checked photos can do, Add's rows, Inspect, the view
-    /// options, then the commands.
+    /// More over the folder: what the checked photos can do, the ways to bring
+    /// photos in, New Folder, Inspect, the view options, then the other commands.
     fn folder_more_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let inspect = self.menu_row("Inspect", "", Some(self.inspecting()), cx, |this, _, cx| {
             this.toggle_inspect(cx)
@@ -191,9 +193,14 @@ impl Browser {
             .h(px(1.0))
             .bg(self.theme.line)
             .into_any_element();
+        let opening: Vec<_> = commands::in_menu(MenuName::File)
+            .filter(|command| LEADING.contains(&command.label))
+            .map(|command| self.command_row(command, cx))
+            .collect();
         self.selection_rows(cx)
             .into_iter()
-            .chain(self.add_rows(cx))
+            .chain(opening)
+            .chain(self.new_folder_row(cx))
             .chain(std::iter::once(inspect))
             .chain(self.view_rows(cx))
             .chain(std::iter::once(rule))
@@ -201,21 +208,24 @@ impl Browser {
             .collect()
     }
 
-    fn add_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let inside = self.folder.clone().map(|folder| {
+    fn command_row(&self, command: &'static Command, cx: &mut Context<Self>) -> AnyElement {
+        let shown = command
+            .keys
+            .first()
+            .map(|key| key.shown())
+            .unwrap_or_default();
+        self.menu_row(command.label, shown, None, cx, move |_, window, cx| {
+            window.dispatch_action((command.action)(), cx)
+        })
+    }
+
+    fn new_folder_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let folder = self.folder.clone()?;
+        Some(
             self.menu_row("New Folder", "", None, cx, move |this, window, cx| {
                 this.ask_for_name(Kind::New, &folder, window, cx)
-            })
-        });
-        std::iter::once(self.menu_row(
-            "Add a Folder to Maple\u{2026}",
-            "",
-            None,
-            cx,
-            |this, window, cx| this.prompt_to_add_folder(window, cx),
-        ))
-        .chain(inside)
-        .collect()
+            }),
+        )
     }
 
     pub(crate) fn set_tile_size(&mut self, size: TileSize, cx: &mut Context<Self>) {
@@ -314,16 +324,9 @@ impl Browser {
                         .bg(theme.line)
                         .into_any_element()
                 });
-                let rows = commands::in_menu(menu).map(|command| {
-                    let shown = command
-                        .keys
-                        .first()
-                        .map(|key| key.shown())
-                        .unwrap_or_default();
-                    self.menu_row(command.label, shown, None, cx, move |_, window, cx| {
-                        window.dispatch_action((command.action)(), cx)
-                    })
-                });
+                let rows = commands::in_menu(menu)
+                    .filter(|command| !LEADING.contains(&command.label))
+                    .map(|command| self.command_row(command, cx));
                 rule.into_iter().chain(rows.collect::<Vec<_>>())
             })
             .collect()
@@ -341,14 +344,10 @@ mod tests {
             .flat_map(commands::in_menu)
             .map(|command| command.label)
             .collect();
-        for expected in [
-            "Open Folder\u{2026}",
-            "Settings\u{2026}",
-            "Undo",
-            "Toggle Sidebar",
-        ] {
+        for expected in ["Settings\u{2026}", "Undo", "Toggle Sidebar"] {
             assert!(labels.contains(&expected), "{expected}");
         }
+        assert!(LEADING.iter().all(|label| labels.contains(label)));
         assert!(!labels.contains(&"Pick"));
         assert!(!labels.contains(&"Zoom In"));
     }
