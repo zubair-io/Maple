@@ -63,6 +63,8 @@
         nearestColumns: columns,
         lastMagnification: 1,
         isSettling: false,
+        startRoom: scroll.room(
+          geometry: geometry, baseColumns: columns, targetColumns: interpolation.from),
         scrollRoom: scroll.room(
           geometry: geometry, baseColumns: columns, targetColumns: interpolation.to)
       )
@@ -73,6 +75,9 @@
       session.lastMagnification = magnification
       session.interpolation = LibraryGridZoom.interpolation(
         baseColumns: session.baseColumns, magnification: magnification, width: session.width)
+      session.startRoom = scroll.room(
+        geometry: session.geometry, baseColumns: session.baseColumns,
+        targetColumns: session.interpolation.from)
       session.scrollRoom = scroll.room(
         geometry: session.geometry, baseColumns: session.baseColumns,
         targetColumns: session.interpolation.to)

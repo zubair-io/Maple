@@ -33,6 +33,15 @@
       let bottom = box(offset: 4_000 - 562 - 82, contentHeight: 4_000)
         .room(geometry: grid, baseColumns: 3, targetColumns: 3)
       XCTAssertEqual(bottom.down, 0)
+      XCTAssertEqual(bottom.forced, 0)
+    }
+
+    func testAShorterTierPullsTheEndOfTheGridUp() {
+      let room = box(offset: 4_000 - 562 - 82, contentHeight: 4_000)
+        .room(geometry: grid, baseColumns: 2, targetColumns: 3)
+      XCTAssertEqual(room.forced, -grid.heightDelta(from: 2, to: 3), accuracy: 0.001)
+      XCTAssertGreaterThan(room.forced, 0)
+      XCTAssertEqual(room.down, 0)
     }
   }
 #endif
