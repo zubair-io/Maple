@@ -324,13 +324,13 @@ class RejectButtonTest {
     fun rejectButtonTogglesTheFlagOffAndOn() {
         compose.setContent {
             val state by model.state.collectAsState()
-            PreviewActions(model, state)
+            PreviewTopControls(model, state, {}, {})
         }
-        compose.onNodeWithTag("reject-button").assertIsDisplayed()
-
+        compose.onNodeWithContentDescription("More photo actions").performClick()
         compose.onNodeWithTag("reject-button").performClick()
         compose.runOnIdle { assertEquals("reject", model.state.value.document.attribute("papp:Flag")) }
 
+        compose.onNodeWithContentDescription("More photo actions").performClick()
         compose.onNodeWithTag("reject-button").performClick()
         compose.runOnIdle { assertNull(model.state.value.document.attribute("papp:Flag")) }
     }

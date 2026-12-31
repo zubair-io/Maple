@@ -47,7 +47,13 @@ object MapleColors {
 }
 
 internal val Lato =
-    FontFamily(Font(R.font.lato_regular), Font(R.font.lato_bold, FontWeight.Bold))
+    FontFamily(
+        Font(R.font.lato_light, FontWeight.Light),
+        Font(R.font.lato_regular), 
+        Font(R.font.lato_bold, FontWeight.Bold),
+    )
+
+internal val Mono = FontFamily(Font(R.font.jetbrains_mono))
 
 @Composable
 fun MapleTheme(content: @Composable () -> Unit) {

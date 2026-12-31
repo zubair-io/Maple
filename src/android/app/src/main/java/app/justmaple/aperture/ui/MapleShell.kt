@@ -108,7 +108,9 @@ fun MapleShell(model: MapleViewModel) {
     val content: @Composable () -> Unit = {
         val floatingTabs = !tablet && browsing
         Column(
-            Modifier.fillMaxSize().background(MapleColors.background).windowInsetsPadding(
+            Modifier.fillMaxSize()
+                .background(if (state.mode == PhotoMode.Preview) MapleColors.canvas else MapleColors.background)
+                .windowInsetsPadding(
                 when {
                     // Text over a photo is typed in dialogs; the keyboard must not relayout the editor behind them.
                     !browsing -> WindowInsets.systemBars.union(WindowInsets.displayCutout)
