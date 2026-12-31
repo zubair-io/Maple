@@ -18,7 +18,8 @@ in Preview opens the editor: the photo developed on the GPU under a floating pan
 sliders and a tool rail (Light, Color, Effects, Detail, Crop, and More for Tone Curve,
 Film, Lens, Geometry, Mask and Heal), saved to the XMP sidecar when each drag ends. Dragging a
 slider hides everything but that slider. Under 760 points wide the rail runs along the
-window's foot. Close or Esc leaves the editor.
+window's foot. The path line stays at the foot over the photo: pressing the photo's name
+(or Esc) leaves the editor, and pressing a folder goes back to its photos.
 
 - **Commands** live in one table (`src/commands.rs`): the keymap, the macOS menu
   bar and the menu bar drawn inside the window on Windows and Linux are built

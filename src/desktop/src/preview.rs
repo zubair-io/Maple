@@ -1,10 +1,10 @@
 //! The photo view a grid click opens, laid out as the Transit design's full-screen
-//! photo (5.4): the photo edge to edge, a Close circle at the top right, the bar over its
-//! foot (name, camera facts, filmstrip, stars, Edit), and the Info panel when asked for.
+//! photo (5.4): the photo edge to edge, the bar over its foot (name, camera facts,
+//! filmstrip, stars, Edit) with the path line under it, and the Info panel when asked for.
 use std::sync::Arc;
 
 use gpui::{
-    accesskit::Role, div, img, prelude::*, px, AnyElement, Context, ImageSource, ObjectFit,
+    accesskit::Role, div, img, prelude::*, AnyElement, Context, ImageSource, ObjectFit,
     RenderImage, Task, Window,
 };
 use raw_core::stages::crop::CropPresentation;
@@ -21,14 +21,6 @@ use crate::{
     tiles::Tile,
     zoom::Zoom,
 };
-
-const INSET: f32 = 16.0;
-const CLOSE: f32 = 48.0;
-/// Windows lays its caption buttons over the top right corner of the photo.
-#[cfg(target_os = "windows")]
-const CAPTION_CLEARANCE: f32 = crate::title_row::CAPTION_HEIGHT;
-#[cfg(not(target_os = "windows"))]
-const CAPTION_CLEARANCE: f32 = 0.0;
 
 /// Preview's own state: the Info panel and the zoom.
 pub struct Viewer {
@@ -183,28 +175,6 @@ impl Browser {
             .into_any_element()
     }
 
-    fn close_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let top = if self.viewer.info_open {
-            INSET
-        } else {
-            INSET + CAPTION_CLEARANCE
-        };
-        floating(div().id("preview-close"), &self.theme)
-            .role(Role::Button)
-            .aria_label("Close")
-            .absolute()
-            .top(px(top))
-            .right(px(INSET))
-            .size(px(CLOSE))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .cursor_pointer()
-            .on_click(cx.listener(|this, _, _, cx| this.show(Mode::Browse, cx)))
-            .child(icon("close", 20.0, self.theme.ink))
-    }
-
     pub(crate) fn toggle_info(&mut self, cx: &mut Context<Self>) {
         self.viewer.info_open = !self.viewer.info_open;
         if let Some(settings) = self.settings.as_ref() {
@@ -230,7 +200,7 @@ impl Browser {
         };
         let width = f32::from(window.viewport_size().width) - panel;
         let bar = self.preview_bar(width, window, cx);
-        // A pull down fades the bar and Close away as the photo travels.
+        // A pull down fades the bar and the path line away as the photo travels.
         let chrome = self.swiped(window).chrome_opacity();
         let info_open = self.viewer.info_open;
         div()
@@ -251,7 +221,7 @@ impl Browser {
                             .absolute()
                             .inset_0()
                             .opacity(chrome)
-                            .child(self.close_button(cx)),
+                            .child(self.photo_path_line(width, cx)),
                     ),
             )
             .when(info_open, |view| view.child(self.info_panel(cx)))

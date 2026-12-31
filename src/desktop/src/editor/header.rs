@@ -1,6 +1,6 @@
 //! The editor's floating header in the Transit design: one capsule with the rendered
-//! frame's histogram (a click on it opens the scopes), Auto, Undo, Before and More, and a
-//! Close circle at the window's top right. More holds the rest of the editor's commands.
+//! frame's histogram (a click on it opens the scopes), Auto, Undo, Before and More,
+//! which holds the rest of the editor's commands. The path line at the foot leaves.
 use gpui::{accesskit::Role, div, prelude::*, px, Context, SharedString};
 
 use super::histogram::curves;
@@ -15,11 +15,6 @@ use crate::{
 const HEADER_HEIGHT: f32 = 48.0;
 const GLYPH: f32 = 18.0;
 const HISTOGRAM: (f32, f32) = (76.0, 28.0);
-/// Windows lays its caption buttons over the window's top right corner.
-#[cfg(target_os = "windows")]
-const CAPTION_CLEARANCE: f32 = crate::title_row::CAPTION_HEIGHT;
-#[cfg(not(target_os = "windows"))]
-const CAPTION_CLEARANCE: f32 = 0.0;
 
 /// The header's distance from the window's top, in points.
 fn header_top() -> f32 {
@@ -84,22 +79,6 @@ impl Browser {
                 this.compare(false, cx);
             }))
             .child("Before");
-        let close = floating(div().id("editor-done"), theme)
-            .role(Role::Button)
-            .aria_label("Done editing")
-            .absolute()
-            .top(px(CAPTION_CLEARANCE))
-            .right(px(space(3)))
-            .size(px(HEADER_HEIGHT))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .cursor_pointer()
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.leave_editor(window, cx);
-            }))
-            .child(icon("close", GLYPH, ink));
         div()
             .absolute()
             .top(px(header_top()))
@@ -107,7 +86,6 @@ impl Browser {
             .right_0()
             .flex()
             .justify_center()
-            .when(!quiet, |header| header.child(close))
             .child(
                 floating(div().id("editor-actions"), theme)
                     .h(px(HEADER_HEIGHT))

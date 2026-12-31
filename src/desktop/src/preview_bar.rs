@@ -15,7 +15,8 @@ use crate::{
 
 const SIDES: f32 = 32.0;
 const TOP: f32 = 56.0;
-const BOTTOM: f32 = 24.0;
+/// The path line lies under the bar.
+const BOTTOM: f32 = crate::breadcrumb::HEIGHT + 12.0;
 const COLUMN_GAP: f32 = 28.0;
 const ROW_GAP: f32 = 12.0;
 const TITLE_MIN: f32 = 280.0;

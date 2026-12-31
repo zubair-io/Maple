@@ -43,18 +43,20 @@ pub(super) fn rail_is_row(width: f32) -> bool {
     width < ROW_BELOW
 }
 
+/// Where the rail starts as a row, above the path line at the window's foot.
+const ROW_BOTTOM: f32 = crate::breadcrumb::HEIGHT + 8.0;
+
 /// How far up from the window's foot the rail reaches as a row, with the gap over it.
 pub(super) fn row_height() -> f32 {
-    RAIL_INSET + RAIL_ITEM + 2.0 * RAIL_PADDING + editor("chrome_gap")
+    ROW_BOTTOM + RAIL_ITEM + 2.0 * RAIL_PADDING + editor("chrome_gap")
 }
 
 /// The top and the most height of something `wanted` points tall in the side column.
 fn side_column(height: f32, wanted: f32) -> (f32, f32) {
     let clear = header_bottom() + space(1);
-    let top = (height / 2.0 - RISE)
-        .min(height - space(3) - wanted)
-        .max(clear);
-    (top, (height - space(3) - top).max(0.0))
+    let foot = height - crate::breadcrumb::HEIGHT - space(1);
+    let top = (height / 2.0 - RISE).min(foot - wanted).max(clear);
+    (top, (foot - top).max(0.0))
 }
 
 /// The dark plate the editor's controls sit on.
@@ -166,7 +168,7 @@ impl Browser {
         });
         let rail = self.tool_rail(row, cx).absolute();
         let rail = if row {
-            rail.bottom(px(RAIL_INSET))
+            rail.bottom(px(ROW_BOTTOM))
                 .left(px(((width - ROW_MAX_WIDTH) / 2.0).max(RAIL_INSET)))
                 .w(px(ROW_MAX_WIDTH.min(width - 2.0 * RAIL_INSET)))
         } else {
@@ -378,6 +380,6 @@ mod tests {
     fn the_side_column_starts_above_the_middle_and_stays_in_the_window() {
         assert_eq!(side_column(982.0, 356.0).0, 342.0);
         let (top, room) = side_column(480.0, 356.0);
-        assert!(top >= header_bottom() && top + room <= 480.0);
+        assert!(top >= header_bottom() && top + room <= 480.0 - crate::breadcrumb::HEIGHT);
     }
 }
