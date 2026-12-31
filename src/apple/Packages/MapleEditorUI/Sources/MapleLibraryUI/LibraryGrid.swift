@@ -203,9 +203,14 @@
     @ViewBuilder
     private var filterButton: some View {
       if !vm.assets.isEmpty, let onReadGridFilterMetadata {
-        GridFilterButton(vm: vm)
-          .padding(GridFilterButton.margin)
-          .modifier(GridFilterLoader(vm: vm, readMetadata: onReadGridFilterMetadata))
+        GridFilterButton(
+          vm: vm,
+          displayMode: RustGridPreference.drawsGrid(enabled: useRustGrid, in: vm)
+            ? nil : $displayMode
+        )
+        .padding(GridFilterButton.margin)
+        .padding(.top, GridFilterButton.topMargin - GridFilterButton.margin)
+        .modifier(GridFilterLoader(vm: vm, readMetadata: onReadGridFilterMetadata))
       }
     }
 
@@ -225,8 +230,8 @@
           GridFilterMessage(
             vm: vm, readMetadata: onReadGridFilterMetadata, matchingCount: matchingCount)
         }
-        .padding(.leading, GridFilterButton.room)
-        .frame(maxWidth: .infinity, minHeight: GridFilterButton.room, alignment: .leading)
+        .padding(.leading, GridFilterButton.roomWidth)
+        .frame(maxWidth: .infinity, minHeight: GridFilterButton.roomHeight, alignment: .leading)
       }
     }
 

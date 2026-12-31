@@ -7,13 +7,18 @@ import SwiftUI
 /// photos (#6904). Its menu opens over them and it takes no row of its own.
 struct GridFilterButton: View {
   let vm: BrowseViewModel
+  /// Nil when the grid on screen has no such choice, as the Rust grid.
+  var displayMode: Binding<GridDisplayMode>? = nil
   @State private var isOpen = false
   @State private var opensTyping = false
   @State private var afterMenu: (() -> Void)?
 
   static let margin = TransitTokens.space[1]
-  /// The square the button and its margins cover.
-  static let room = TransitTokens.target + margin * 2
+  /// Closer to the top edge, a closed iPhone Duo drops some of the taps.
+  static let topMargin = margin * 2
+  /// What the button and its margins cover.
+  static let roomWidth = TransitTokens.target + margin * 2
+  static let roomHeight = topMargin + TransitTokens.target + margin
 
   /// "Filter, Picks, beach": what is on while the menu is closed.
   static func label(for query: String) -> String {
@@ -38,7 +43,7 @@ struct GridFilterButton: View {
     .accessibilityAddTraits(isOn ? .isSelected : [])
     .accessibilityIdentifier("grid-filter-button")
     .popover(isPresented: $isOpen, arrowEdge: .underAnchor) {
-      GridFilterMenu(vm: vm, opensTyping: opensTyping) { action in
+      GridFilterMenu(vm: vm, displayMode: displayMode, opensTyping: opensTyping) { action in
         afterMenu = action
         isOpen = false
       }
@@ -73,9 +78,11 @@ struct GridFilterButton: View {
   }
 }
 
-/// The text filter, the presets with the current one marked, and Select.
+/// The text filter, the presets and tile shapes with the current one marked,
+/// and Select.
 private struct GridFilterMenu: View {
   let vm: BrowseViewModel
+  let displayMode: Binding<GridDisplayMode>?
   /// Opened from the keyboard, the menu starts in its text field.
   let opensTyping: Bool
   /// Closes the menu; the action runs once it is gone.
@@ -99,6 +106,11 @@ private struct GridFilterMenu: View {
         }
         .accessibilityIdentifier("grid-filter-\(choice.rawValue)")
       }
+      if let displayMode {
+        BrowseMenuDivider()
+        tileRow("Fill the tile", .fill, id: "fill", in: displayMode)
+        tileRow("Fit inside the tile", .fit, id: "fit", in: displayMode)
+      }
       if !vm.isSelecting {
         BrowseMenuDivider()
         BrowseMenuButton(name: "Select photos", icon: "check_circle") {
@@ -117,5 +129,14 @@ private struct GridFilterMenu: View {
     .onDisappear {
       if filter.text != filter.applied { filter.apply(to: vm) }
     }
+  }
+
+  private func tileRow(
+    _ name: String, _ mode: GridDisplayMode, id: String, in displayMode: Binding<GridDisplayMode>
+  ) -> some View {
+    BrowseMenuButton(name: name, isCurrent: displayMode.wrappedValue == mode) {
+      displayMode.wrappedValue = mode
+    }
+    .accessibilityIdentifier("browse-view-\(id)")
   }
 }

@@ -57,7 +57,7 @@ import XCTest
           dismissSheet(app)
         }
         XCTAssertTrue(
-          app.buttons["multi-select-toggle"].waitForExistence(timeout: 10),
+          app.selectEntry.waitForExistence(timeout: 10),
           "Browse unusable after Settings (\(attempt))")
       }
     }
@@ -71,15 +71,15 @@ import XCTest
     }
 
     private func tapPanoNote(_ app: XCUIApplication, _ attempt: String) throws {
-      let toggle = app.buttons["multi-select-toggle"]
-      XCTAssertTrue(toggle.waitForExistence(timeout: 60), "Browse never appeared (\(attempt))")
-      if !app.otherElements["selection-bar"].exists { toggle.tap() }
+      XCTAssertTrue(
+        app.selectEntry.waitForExistence(timeout: 60), "Browse never appeared (\(attempt))")
+      if !app.otherElements["selection-bar"].exists { app.enterSelectMode() }
       let selectAll = app.buttons["browse-view-select-all"]
-      app.buttons["browse-more-menu"].tap()
+      app.selectionMenu.tap()
       XCTAssertTrue(selectAll.waitForExistence(timeout: 30))
       if selectAll.label == "Select All" {
         selectAll.tap()
-        app.buttons["browse-more-menu"].tap()
+        app.selectionMenu.tap()
       }
       let merge = app.buttons["browse-view-merge-panorama"]
       XCTAssertTrue(merge.waitForExistence(timeout: 10))

@@ -18,14 +18,13 @@ import XCTest
       app.launchEnvironment["MAPLE_UITEST_FIXTURE"] = fixture.lastPathComponent
       app.launchEnvironment["MAPLE_UITEST_FIXTURE_ROOT"] = directory.path
       app.launchEnvironment["MAPLE_UITEST_START"] = "browse"
+      app.launchArguments = ["-browse.query", ""]
       app.launch()
       defer { app.terminate() }
 
-      let select = app.buttons["multi-select-toggle"]
       let tile = app.buttons["thumb-rgb-gradient"].firstMatch
-      XCTAssertTrue(select.waitForExistence(timeout: 10))
       XCTAssertTrue(tile.waitForExistence(timeout: 10))
-      select.tap()
+      app.enterSelectMode()
       XCTAssertTrue(app.otherElements["selection-bar"].waitForExistence(timeout: 5))
       XCTAssertFalse(app.buttons["selection-export"].isEnabled)
       XCTAssertFalse(app.buttons["selection-rate"].isEnabled)
@@ -45,10 +44,10 @@ import XCTest
       closedScreenshot.lifetime = .keepAlways
       add(closedScreenshot)
 
-      app.buttons["browse-more-menu"].tap()
+      app.selectionMenu.tap()
       app.buttons["browse-view-select-all"].tap()
       waitForLabel("not selected", of: tile)
-      app.buttons["browse-more-menu"].tap()
+      app.selectionMenu.tap()
       app.buttons["browse-view-select-all"].tap()
       waitForLabel(", selected", of: tile)
 
