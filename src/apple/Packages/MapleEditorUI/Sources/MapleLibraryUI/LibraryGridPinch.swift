@@ -61,6 +61,13 @@
     var geometry = ScrollGeometry(
       contentOffset: .zero, contentSize: .zero, contentInsets: EdgeInsets(), containerSize: .zero)
 
+    /// Where `ScrollPosition.scrollTo(y:)` must go to move the photos down by
+    /// `shift`: it counts from the content's top, `contentOffset` from the
+    /// inset one.
+    func position(movingPhotosBy shift: CGFloat) -> CGFloat {
+      geometry.contentOffset.y + geometry.contentInsets.top - shift
+    }
+
     /// Room left toward the top (the offset can drop this far) and the
     /// bottom (rise this far) — the two amounts a pinch's compensation can
     /// be. `contentOffset` counts from the inset content origin, so the
@@ -75,8 +82,9 @@
       let minOffset = -g.contentInsets.top
       let targetContentHeight =
         g.contentSize.height + grid.heightDelta(from: baseColumns, to: targetColumns)
+      // `containerSize` leaves the insets out.
       let maxOffset = max(
-        minOffset, targetContentHeight + g.contentInsets.bottom - g.containerSize.height)
+        minOffset, targetContentHeight - g.contentInsets.top - g.containerSize.height)
       return ScrollRoom(
         up: max(0, g.contentOffset.y - minOffset),
         down: max(0, maxOffset - g.contentOffset.y)
