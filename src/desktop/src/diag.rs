@@ -4,7 +4,7 @@
 use std::{
     fs::OpenOptions,
     io::Write,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicUsize, Ordering},
         mpsc::{self, Receiver, SyncSender, TrySendError},
@@ -22,6 +22,7 @@ enum Record {
 }
 
 struct Log {
+    path: PathBuf,
     queue: SyncSender<Record>,
     dropped: AtomicUsize,
 }
@@ -35,16 +36,18 @@ fn stamp() -> String {
     format!("{}.{:03}", elapsed.as_secs(), elapsed.subsec_millis())
 }
 
+fn append(path: &Path, line: &str) {
+    let _ = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .and_then(|mut file| file.write_all(format!("{line}\n").as_bytes()));
+}
+
 fn write_lines(path: PathBuf, records: Receiver<Record>) {
     for record in records {
         match record {
-            Record::Line(line) => {
-                let _ = OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(&path)
-                    .and_then(|mut file| writeln!(file, "{line}"));
-            }
+            Record::Line(line) => append(&path, &line),
             Record::Flush(done) => {
                 let _ = done.send(());
             }
@@ -62,11 +65,13 @@ pub fn start(folder: Option<PathBuf>) {
     }
     let (queue, records) = mpsc::sync_channel(QUEUE);
     let path = folder.join("maple.log");
+    let writer_path = path.clone();
     let spawned = std::thread::Builder::new()
         .name("maple-log".into())
-        .spawn(move || write_lines(path, records));
+        .spawn(move || write_lines(writer_path, records));
     if spawned.is_ok() {
         let _ = LOG.set(Log {
+            path,
             queue,
             dropped: AtomicUsize::new(0),
         });
@@ -107,6 +112,14 @@ pub fn flush() {
     }
 }
 
+/// Writes on the calling thread after the queued lines, for a process that may be about to end.
+pub(crate) fn log_now(message: &str) {
+    flush();
+    if let Some(log) = LOG.get() {
+        append(&log.path, &format!("{} {message}", stamp()));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,6 +128,7 @@ mod tests {
     fn a_full_queue_counts_drops_instead_of_blocking() {
         let (queue, records) = mpsc::sync_channel(1);
         let log = Log {
+            path: PathBuf::new(),
             queue,
             dropped: AtomicUsize::new(0),
         };

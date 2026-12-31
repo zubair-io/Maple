@@ -114,6 +114,12 @@ jobs:
           name: windows-installer-unsigned-${{ matrix.arch }}
           path: ${{ runner.temp }}/installer/*.exe
           if-no-files-found: error
+      # Turns the module+offset lines of a crash in maple.log back into functions and lines.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-symbols-${{ matrix.arch }}
+          path: src/desktop/target/release/maple_desktop.pdb
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7
         if: always()
         with:

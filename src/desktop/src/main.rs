@@ -128,6 +128,7 @@ fn main() {
     let launched = Instant::now();
     env_logger::init();
     diag::start(maple_desktop::settings::cache_folder());
+    maple_desktop::crash::start();
     let arguments = match arguments() {
         Ok(arguments) => arguments,
         Err(usage) => {

@@ -31,7 +31,10 @@ window's foot. The path line stays at the foot over the photo: pressing the phot
   Support, `%APPDATA%\Maple` or `$XDG_CONFIG_HOME/Maple`; `MAPLE_SETTINGS_DIR`
   overrides it). Every write reloads it first. A `--bench` run never touches it.
 - **Diagnostics** go to `maple.log` in the cache folder through one background
-  writer that drops lines rather than stall a frame.
+  writer that drops lines rather than stall a frame. A panic, or on Windows any
+  exception nothing caught, is written there before the app ends (`crash`): the
+  thread, the message or C++ type, the module that threw it and the stack as
+  `module+offset`, which the CI run's `windows-symbols` artifact turns into lines.
 
 - **Pixels** come from `raw-core`: a RAW's embedded camera preview, read by
   seeking, a develop through the server's preview chain when the RAW has none,
