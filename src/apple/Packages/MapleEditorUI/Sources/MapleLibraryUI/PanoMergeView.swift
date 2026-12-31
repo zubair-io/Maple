@@ -31,8 +31,8 @@
 //
 // Ticket: #1236 / Part of #1234 / #1241 / #4554 / #4579 / #5454 / #5486 / #5662
 
-import MapleLibrary
 import MapleCanvasUI
+import MapleLibrary
 import MapleUI
 import SwiftUI
 
@@ -88,14 +88,10 @@ public struct PanoMergeView: View {
         if session.stitcher.supportsEdges { PanoEdgesSection(session: session) }
 
         switch session.state {
-        case .idle:
-          EmptyView()
-        case .finishingAlignment, .running:
+        case .idle, .finishingAlignment, .running, .error:
           EmptyView()
         case .done(let result):
           resultSection(result: result)
-        case .error(let stitchError):
-          errorSection(stitchError: stitchError)
         }
       }
       .formStyle(.grouped)
@@ -105,10 +101,18 @@ public struct PanoMergeView: View {
           stitchProgress: session.stitchProgress(),
           maxImageHeight: PanoPreviewLayout.maxImageHeight(sheetHeight: sheetHeight),
           onRetry: { session.preview(assets: assets) },
+          onTryAgain: {
+            session.reset()
+            session.start(assets: assets)
+          },
           onOpenPanoSettings: guardedOpenPanoSettings
         )
       }
-      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sheetHeight = $0 }
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.height
+      } action: {
+        sheetHeight = $0
+      }
       .task { session.preview(assets: assets) }
       .interactiveDismissDisabled(session.closingDiscardsWork)
       .confirmationDialog(
@@ -341,35 +345,6 @@ public struct PanoMergeView: View {
       #endif
     } header: {
       Text("Result")
-    }
-  }
-
-  @ViewBuilder
-  private func errorSection(stitchError: PanoMergeSession.StitchError) -> some View {
-    Section {
-      HStack(alignment: .top, spacing: 10) {
-        MuiIcon(name: "warning", size: .sm, filled: true)
-          .foregroundStyle(.red)
-          .imageScale(.large)
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 4) {
-          Text("Merge failed")
-            .font(.subheadline.weight(.medium))
-            .accessibilityLabel("Panorama merge failed")
-          Text(stitchError.message)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-      }
-      .padding(.vertical, 4)
-
-      Button("Try Again") {
-        session.reset()
-        session.start(assets: assets)
-      }
-      .accessibilityLabel("Retry the panorama merge with the same settings")
-    } header: {
-      Text("Error")
     }
   }
 }

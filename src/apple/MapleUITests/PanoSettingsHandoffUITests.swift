@@ -88,7 +88,9 @@ import XCTest
       let previewReady = app.buttons.matching(
         NSPredicate(format: "label CONTAINS 'reusing the preview'")
       ).firstMatch
-      let failed = app.descendants(matching: .any)["Panorama merge failed"]
+      let failed = app.descendants(matching: .any).matching(
+        NSPredicate(format: "label BEGINSWITH 'Panorama merge failed'")
+      ).firstMatch
       let deadline = Date().addingTimeInterval(240)
       while !note.exists && !previewReady.exists && !failed.exists && Date() < deadline {
         _ = note.waitForExistence(timeout: 2)
