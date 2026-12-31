@@ -6,13 +6,17 @@
 // preview of a 21-frame set takes minutes, not milliseconds, so it always
 // shows staged progress and keeps the previous image visible underneath.
 //
-// A failed full stitch is reported here too, where its progress was: the end
-// of the options is usually scrolled out of view (#6914).
+// A full stitch that failed or finished is reported here too, where its
+// progress was: the end of the options is usually scrolled out of view (#6914).
 
 import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI
+
+#if os(macOS)
+  import AppKit
+#endif
 
 struct PanoPreviewSection: View {
   let session: PanoMergeSession
@@ -30,9 +34,7 @@ struct PanoPreviewSection: View {
     VStack(alignment: .leading, spacing: 8) {
       if let preview = session.lastPreview {
         previewImage(preview)
-        PanoMatcherNote(
-          matcher: preview.matcher, onThisDevice: session.stitcher.runsInDeviceMemory,
-          onOpenPanoSettings: onOpenPanoSettings)
+        if finished == nil { matcherNote(preview.matcher) }
         if session.stitcher.supportsSeamEditing {
           MuiButton(
             label: "Edit Seam Regions", variant: .secondary, size: .sm,
@@ -46,13 +48,17 @@ struct PanoPreviewSection: View {
       }
       if let stitchProgress {
         stitchStatus(stitchProgress)
+      } else if let finished {
+        completion(finished)
       } else if case .error(let error) = session.state {
         mergeFailure(error)
         if session.isPreviewing { status }
       } else {
         status
       }
-      if stitchProgress == nil, let preview = session.lastPreview, !session.isPreviewing {
+      if stitchProgress == nil, finished == nil, let preview = session.lastPreview,
+        !session.isPreviewing
+      {
         Text(preview.alignmentOutcome.summary + " Create Panorama starts from this alignment.")
           .font(.footnote)
           .foregroundStyle(.secondary)
@@ -66,6 +72,55 @@ struct PanoPreviewSection: View {
     .sheet(isPresented: $showsSeamEditor) {
       PanoSeamEditor(session: session)
     }
+  }
+
+  private var finished: PanoResult? {
+    if case .done(let result) = session.state { return result }
+    return nil
+  }
+
+  private func matcherNote(_ matcher: PanoMatcherOutcome) -> some View {
+    PanoMatcherNote(
+      matcher: matcher, onThisDevice: session.stitcher.runsInDeviceMemory,
+      onOpenPanoSettings: onOpenPanoSettings)
+  }
+
+  /// Every stitcher writes into a folder of its own, usually beside the
+  /// frames, so its name is what to look for after Done.
+  static func savedLine(_ url: URL) -> String {
+    let folder = url.deletingLastPathComponent().lastPathComponent
+    return "Saved in the \(folder) folder as \(url.lastPathComponent)"
+  }
+
+  @ViewBuilder
+  private func completion(_ result: PanoResult) -> some View {
+    HStack(alignment: .top, spacing: 10) {
+      MuiIcon(name: "check_circle", size: .sm, filled: true)
+        .foregroundStyle(.green)
+        .imageScale(.large)
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 4) {
+        Text("Panorama complete")
+          .font(.subheadline.weight(.medium))
+        Text(Self.savedLine(result.outputURL))
+          .font(.caption)
+        Text(result.reportSummary)
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
+    }
+    .padding(.vertical, 4)
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("pano-complete")
+
+    matcherNote(result.matcher)
+
+    #if os(macOS)
+      Button("Show in Finder") {
+        NSWorkspace.shared.activateFileViewerSelecting([result.outputURL])
+      }
+      .accessibilityLabel("Reveal panorama output in Finder")
+    #endif
   }
 
   private func previewImage(_ preview: PanoPreview) -> some View {
