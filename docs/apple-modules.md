@@ -399,7 +399,7 @@ Three things every such store owes the document it replaces, each shown by `Seco
 - **Record a real edit.** `commitSemantic` appends a `WorkflowHistoryEntry` with `WorkflowSidecarCore.commit`: its parent is `headId` of the document, its checkpoint is `checkpoint` of what is being saved, its writer is `WorkflowContract.appleWriter`.
 - **Merge a stale save.** When the stored document is no longer the one the editor read, and the two do not `holdSameAdjustments`, the save is `reconcile`d onto it and published through the hub.
 
-A store that keeps what it read also implements `discardLoaded()`: after the host app itself writes a sidecar, as batch metadata does, the next load must read the document again.
+A store that keeps what it read also implements `discardLoaded()`: after the host app itself writes a sidecar, as batch metadata does, the next load must read the document again. For a photo that is open at that moment, `readReplacement(showing:culling:)` hands the editor the document as it is now, and once the editor confirms it, later saves are based on it. A store without it stays correct: the editor keeps what it loaded, and its next save merges.
 
 ### Reopening the app's own source on the next launch
 

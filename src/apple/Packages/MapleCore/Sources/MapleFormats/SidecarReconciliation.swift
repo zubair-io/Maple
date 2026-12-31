@@ -22,6 +22,37 @@ public protocol ReconcilingSidecarStoreProtocol: SidecarStoreProtocol {
   func reconciliations() async -> AsyncStream<ReconciledSidecar>
   /// The editor now shows `xml`: later saves are based on it.
   func confirmAdoption(of xml: String) async
+  /// The sidecar as it is now, after something else replaced the one this
+  /// store's saves are based on; `nil` when nothing did, or while an edit waits
+  /// to be saved. The editor shows it and confirms it like a merge. Until then,
+  /// saves are still based on the document `model` and `culling` represent.
+  func readReplacement(showing model: AdjustmentModel, culling: CullingState) async throws
+    -> SidecarReplacement?
+}
+
+extension ReconcilingSidecarStoreProtocol {
+  /// Without it the editor keeps showing what it loaded, and its next save merges.
+  public func readReplacement(showing model: AdjustmentModel, culling: CullingState) async throws
+    -> SidecarReplacement?
+  { nil }
+}
+
+/// A sidecar something else wrote while the editor was open on the one before.
+public struct SidecarReplacement: Equatable, Sendable {
+  public let document: ReconciledSidecar
+  /// Whether it holds other adjustments than the document it replaced. When it
+  /// does not, the editor keeps its own: they may hold what no sidecar says,
+  /// such as the as-shot white balance of a photo without one.
+  public let changesAdjustments: Bool
+
+  public init(
+    xml: String, replacing previous: String?, showing model: AdjustmentModel,
+    culling: CullingState
+  ) throws {
+    document = ReconciledSidecar(xml: xml, model: model, culling: culling)
+    let before = try previous.map { try XMPParser.parse($0).0 } ?? .default
+    changesAdjustments = try XMPParser.parse(xml).0 != before
+  }
 }
 
 /// A store whose queued debounced write can be dropped, without publishing it, ahead of a
