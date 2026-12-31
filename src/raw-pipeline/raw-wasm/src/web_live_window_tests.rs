@@ -1,5 +1,6 @@
 use super::*;
-use raw_core::types::Crop;
+use raw_core::pipeline::{scene_linear_chain_window_reach_px, ChainWindow};
+use raw_core::types::{Crop, PartialAdjustments};
 
 const TARGET: u32 = 2560;
 /// 24, 50 and 100 MP, landscape and portrait.

@@ -23,6 +23,15 @@ pub fn scene_linear_chain_window_reach_px(model: &AdjustmentModel, window: Chain
     )
 }
 
+/// [`scene_linear_chain_window_reach_px`] with every slider at full: the
+/// margin that stays enough while they move. Allocates nothing.
+pub fn scene_linear_chain_window_full_reach_px(
+    model: &AdjustmentModel,
+    full_long_edge: u32,
+) -> u32 {
+    crate::pipeline::tile::scene_linear_chain_full_reach_px(model, full_long_edge as usize) as u32
+}
+
 /// #3876 native-detail patches include the spatial filter halo; callers trim
 /// that halo after this chain. Coordinates refer to the oriented full image.
 pub fn apply_scene_linear_chain_f32_windowed(
