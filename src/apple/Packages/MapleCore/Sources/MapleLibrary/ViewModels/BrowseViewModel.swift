@@ -31,6 +31,7 @@ public final class BrowseViewModel {
     didSet {
       gridFilterFacts = .empty
       listingFileFacts = [:]
+      listingExif = [:]
       listingCullingRead = false
     }
   }
@@ -39,6 +40,17 @@ public final class BrowseViewModel {
   public internal(set) var listingFileFacts: [AssetRef.ID: ListingFileFacts] = [:] {
     didSet { listingFileFactsRevision &+= 1 }
   }
+  /// Each listed photo's EXIF facts, once a prefetch off the draw path
+  /// has read them (#6743). Cleared with `listingGeneration`, like
+  /// `listingFileFacts`, so a new listing never shows the previous
+  /// folder's camera, lens or exposure. Rows read only this cache and
+  /// never read a file while drawing.
+  public internal(set) var listingExif: [AssetRef.ID: ListExif] = [:] {
+    didSet { listingExifRevision &+= 1 }
+  }
+  /// Observed: a List drawn from its memo reads only this, and must still
+  /// redraw when EXIF facts arrive.
+  var listingExifRevision: UInt64 = 0
   /// Observed: a grid drawn from its memo reads only this, and must still
   /// redraw when shapes and dates arrive.
   var listingFileFactsRevision: UInt64 = 0
@@ -48,6 +60,11 @@ public final class BrowseViewModel {
   public internal(set) var arrangements: [String: BrowseArrangement] =
     UserDefaults.standard.data(forKey: "browse.arrangements")
     .flatMap { try? JSONDecoder().decode([String: BrowseArrangement].self, from: $0) } ?? [:]
+  /// Each folder's List columns (#6743), by folder path; kept across
+  /// launches. A folder with no entry shows `BrowseColumn.defaults`.
+  public internal(set) var listColumnsByFolder: [String: [BrowseColumn]] =
+    UserDefaults.standard.data(forKey: "browse.listColumns")
+    .flatMap { try? JSONDecoder().decode([String: [BrowseColumn]].self, from: $0) } ?? [:]
   /// Each folder's search scope, by folder path, for this session (#6736).
   public internal(set) var searchScopes: [String: BrowseSearchScope] = [:]
   /// How many photos the open folder holds itself, whatever the scope.

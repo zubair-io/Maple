@@ -2,6 +2,8 @@ import Foundation
 import MapleEditModel
 
 /// One photo as a row of the Mac List (#6742): the facts its columns show.
+/// Metadata-backed values stay `nil` until a prefetch fills them; the
+/// List draws the value it has and never reads a file for one.
 public struct BrowseListRow: Equatable, Sendable {
   /// The file's name with its extension, as the design's List shows it.
   public let name: String
@@ -9,13 +11,77 @@ public struct BrowseListRow: Equatable, Sendable {
   public let kind: String
   public let flag: CullFlag
   public let stars: Int
+  /// The color label's display name, when the photo has one.
+  public let label: String?
   public let edited: Bool
   /// The day the photo's edits last changed, such as "2 Dec", or empty
   /// when it has never been edited.
   public let changed: String
+  public let camera: String?
+  public let lens: String?
+  public let iso: Int?
+  public let aperture: Double?
+  public let shutter: String?
+  public let sizeBytes: Int64?
+  public let taken: Date?
+
+  public init(
+    name: String, kind: String, flag: CullFlag, stars: Int, label: String? = nil,
+    edited: Bool, changed: String, camera: String? = nil, lens: String? = nil,
+    iso: Int? = nil, aperture: Double? = nil, shutter: String? = nil,
+    sizeBytes: Int64? = nil, taken: Date? = nil
+  ) {
+    self.name = name
+    self.kind = kind
+    self.flag = flag
+    self.stars = stars
+    self.label = label
+    self.edited = edited
+    self.changed = changed
+    self.camera = camera
+    self.lens = lens
+    self.iso = iso
+    self.aperture = aperture
+    self.shutter = shutter
+    self.sizeBytes = sizeBytes
+    self.taken = taken
+  }
 }
 
 extension BrowseViewModel {
+  /// The List's columns for the current folder, or the pre-#6743
+  /// defaults when the folder has no saved choice. A stored set is
+  /// normalized on read, so a damaged entry still shows a usable List.
+  public var listColumns: [BrowseColumn] {
+    guard let stored = listColumnsByFolder[arrangementKey] else { return BrowseColumn.defaults }
+    return BrowseColumn.normalized(stored)
+  }
+
+  /// Keeps `newColumns` for the current folder, as the arrangement save
+  /// keeps its choice: normalized, written through to `UserDefaults`
+  /// under `browse.listColumns`, and untouched when nothing changed.
+  public func setListColumns(_ newColumns: [BrowseColumn]) {
+    let normalized = BrowseColumn.normalized(newColumns)
+    guard normalized != listColumns else { return }
+    listColumnsByFolder[arrangementKey] = normalized
+    if let stored = try? JSONEncoder().encode(listColumnsByFolder) {
+      UserDefaults.standard.set(stored, forKey: "browse.listColumns")
+    }
+  }
+
+  /// Adds or removes one column for the current folder, keeping the
+  /// result. Name and About are pinned and never toggle off.
+  public func toggleListColumn(_ column: BrowseColumn) {
+    setListColumns(column.toggled(column, in: listColumns))
+  }
+
+  /// Returns the current folder to the pre-#6743 default column set,
+  /// persisting the reset through `setListColumns` so an untouched
+  /// folder keeps its saved choice.
+  public func resetListColumns() {
+    setListColumns(BrowseColumn.defaults)
+  }
+
   /// `asset`'s row, from the open session's culling when it has one and the
   /// facts already read otherwise; it touches no file, since every visible
   /// row is read on each redraw.
@@ -23,14 +89,47 @@ extension BrowseViewModel {
     let session = sessions[asset.id].flatMap { $0.hasLoadedSidecar ? $0 : nil }
     let metadata = gridFilterMetadata[asset.id]
     let culling = session?.culling ?? metadata?.culling ?? CullingState()
-    let changed = listingFileFacts[asset.id]?.changed
+    let facts = listingFileFacts[asset.id]
+    let changed = facts?.changed
+    let exif = listingExif[asset.id]
     return BrowseListRow(
       name: asset.primaryURL?.lastPathComponent ?? asset.displayName,
       kind: Self.kindWord(of: asset),
       flag: culling.flag,
       stars: culling.stars,
+      label: culling.colorLabel?.rawValue.capitalized,
       edited: (metadata?.hasEdits ?? false) || changed != nil,
-      changed: changed.map(Self.changedDay) ?? "")
+      changed: changed.map(Self.changedDay) ?? "",
+      camera: exif?.camera,
+      lens: exif?.lens,
+      iso: exif?.iso,
+      aperture: exif?.aperture,
+      shutter: exif?.shutter,
+      sizeBytes: facts?.bytes,
+      taken: facts?.captured)
+  }
+
+  /// Prefetches the EXIF facts the List's Camera, Lens, ISO, Aperture and
+  /// Shutter columns show, off the main actor and never from row drawing.
+  ///
+  /// Only an asset with a primary file and no cached entry is read, so a
+  /// second call is a no-op for an asset already loaded and a cached
+  /// empty result is not re-read. The caller passes the row's own
+  /// `AssetRef` directly, so the read never scans the whole listing.
+  /// The read runs in a detached utility task; when it returns, the
+  /// result is published only if the task was not cancelled and
+  /// `listingGeneration` is unchanged — a folder change clears
+  /// `listingExif`, so facts from a previous listing cannot land in
+  /// the new one. A visible-column gate is left to the caller, which
+  /// knows the current width.
+  public func loadListingExif(_ asset: AssetRef) async {
+    guard let url = asset.primaryURL, listingExif[asset.id] == nil else { return }
+    let generation = listingGeneration
+    let exif = await Task.detached(priority: .utility) {
+      ListExif.read(from: url)
+    }.value
+    guard !Task.isCancelled, listingGeneration == generation, listingExif[asset.id] == nil else { return }
+    listingExif[asset.id] = exif
   }
 
   /// Moves when an open photo is rated, flagged or given a sidecar, so the

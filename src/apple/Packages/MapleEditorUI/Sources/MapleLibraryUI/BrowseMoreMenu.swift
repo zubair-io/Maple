@@ -86,6 +86,27 @@ struct BrowseMoreMenu: View {
         row("List", id: "layout-list", icon: "view_list", isCurrent: isList) {
           vm.setArrangement(arrangement.laidOut(as: .list))
         }
+        if isList {
+          Menu("Columns") {
+            ForEach(BrowseColumn.allCases, id: \.self) { column in
+              Toggle(
+                column.title,
+                isOn: Binding(
+                  get: { vm.listColumns.contains(column) },
+                  set: { _ in vm.toggleListColumn(column) }
+                )
+              )
+              .disabled(column.isPinned)
+            }
+            if vm.listColumns != BrowseColumn.defaults {
+              Divider()
+              Button("Reset to Defaults") {
+                vm.resetListColumns()
+              }
+            }
+          }
+          .accessibilityIdentifier("browse-view-columns")
+        }
         divider
       }
       if vm.arrangesGrid {
