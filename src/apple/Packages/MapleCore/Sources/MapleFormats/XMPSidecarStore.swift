@@ -107,6 +107,10 @@ public actor XMPSidecarStore: WorkflowSidecarStoreProtocol {
     return result
   }
 
+  public func discardLoaded() {
+    if pendingModel == nil { cached = nil }
+  }
+
   /// Schedule a debounced write. Resets the 750ms timer on each call.
   public func update(model: AdjustmentModel, culling: CullingState) {
     pendingModel = model

@@ -23,7 +23,7 @@ extension BatchMetadataViewModel {
     for asset in ready where refused[asset.id] == nil {
       // Another variant keeps its own rating; going back to Primary reads it again.
       guard let session = sessions[asset.id], Self.editsPrimary(session) else { continue }
-      session.adoptSavedCulling { Self.applyTouchedCulling(touched, to: &$0) }
+      await session.adoptSavedCulling { Self.applyTouchedCulling(touched, to: &$0) }
     }
     return failures.merging(refused) { unsaved, _ in unsaved }
   }

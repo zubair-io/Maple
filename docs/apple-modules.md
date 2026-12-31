@@ -398,6 +398,8 @@ Three things every such store owes the document it replaces, each shown by `Seco
 - **Record a real edit.** `commitSemantic` appends a `WorkflowHistoryEntry` with `WorkflowSidecarCore.commit`: its parent is `headId` of the document, its checkpoint is `checkpoint` of what is being saved, its writer is `WorkflowContract.appleWriter`.
 - **Merge a stale save.** When the stored document is no longer the one the editor read, and the two do not `holdSameAdjustments`, the save is `reconcile`d onto it and published through the hub.
 
+A store that keeps what it read also implements `discardLoaded()`: after the host app itself writes a sidecar, as batch metadata does, the next load must read the document again.
+
 ### Reopening the app's own source on the next launch
 
 Maple saves the last source and reopens it on cold start. An app's source is saved as `SourceSelection.host(kind:payload:)`: `kind` names whose it is, and `payload` is JSON the app wrote. Maple stores the bytes and hands them back; it never reads them.
