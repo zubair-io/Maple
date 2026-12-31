@@ -29,6 +29,8 @@ package struct BrowseHead: View {
   package static let margin = TransitTokens.space[5]
   /// Under this the title sits above the controls, and days get a header bar.
   package static let narrow: CGFloat = 600
+  /// From here the summary and the tools share a line with no name on it.
+  static let oneRow: CGFloat = 440
   /// From here the filter field has room for its shortcut.
   static let roomy: CGFloat = 1000
 
@@ -43,6 +45,9 @@ package struct BrowseHead: View {
   private var isNarrow: Bool { width > 0 && width < Self.narrow }
   /// A phone on its side, or a folding one opened, has the pane's width.
   private var stacks: Bool { model.style == .phone && (width == 0 || isNarrow) }
+  private var isOneRow: Bool {
+    !model.showsTitle && !stacks && (width == 0 || width >= Self.oneRow)
+  }
   /// Little space above and below: a phone's head, or one with no name in it.
   private var isLow: Bool { stacks || isShort || !model.showsTitle }
   private var isRoomy: Bool { width >= Self.roomy }
@@ -55,7 +60,7 @@ package struct BrowseHead: View {
     VStack(alignment: .leading, spacing: TransitTokens.space[1]) {
       if stacks {
         phoneHead
-      } else if !model.showsTitle, !isNarrow {
+      } else if isOneRow {
         toolRow
       } else {
         paneHead.dynamicTypeSize(...(isShort ? .accessibility1 : .accessibility5))
@@ -175,7 +180,7 @@ package struct BrowseHead: View {
     HStack(spacing: TransitTokens.space[0]) {
       if filters {
         BrowseFilterField(vm: vm, state: filter, isFocused: $isFieldFocused, showsKeys: isRoomy)
-          .frame(width: isNarrow || stacks ? nil : isRoomy ? 200 : 116)
+          .frame(width: (isNarrow && !isOneRow) || stacks ? nil : isRoomy ? 200 : 116)
       }
       if let onSearch = model.onSearch {
         iconButton("search", label: "Search", id: "search-toggle", action: onSearch)
