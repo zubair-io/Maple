@@ -33,6 +33,8 @@ struct FolderTile: View {
   /// Gap between neighbouring tiles — the Windows template's 2px margin
   /// on each side.
   static let spacing: CGFloat = 4
+  /// Gap between the folder block and the first photo row.
+  static let sectionGap: CGFloat = 12
 
   let url: URL
   /// How many photos it holds, such as "3 photos"; nil until counted.
@@ -129,9 +131,6 @@ private struct FolderDropTarget: ViewModifier {
 /// than passing an empty `ForEach`) when there are no subfolders or while
 /// multi-selecting.
 struct FolderTileSection<Tiles: View>: View {
-  /// Gap between the folder block and the first photo row.
-  static var sectionGap: CGFloat { 12 }
-
   var spacing: CGFloat = FolderTile.spacing
   @ViewBuilder let tiles: () -> Tiles
   @Environment(\.browseStyle) private var style
@@ -153,7 +152,7 @@ struct FolderTileSection<Tiles: View>: View {
     ) {
       tiles()
     }
-    .padding(.bottom, style == .phone ? 0 : Self.sectionGap)
+    .padding(.bottom, style == .phone ? 0 : FolderTile.sectionGap)
   }
 }
 
