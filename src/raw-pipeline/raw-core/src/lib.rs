@@ -72,6 +72,7 @@ pub mod workflow;
 /// Embedded-preview extraction shared by raw-ffi (native, file-based) and
 /// raw-wasm (browser, bytes-based) — see the module doc for why this lives
 /// here instead of forking per platform (#2010).
+mod guarded_decoder;
 pub mod preview;
 pub mod preview_probe;
 pub mod raster;

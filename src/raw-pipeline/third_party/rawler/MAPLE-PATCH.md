@@ -25,6 +25,9 @@ reports a fetch error so a caller can discard what was decoded after it. No deco
 `data/cameras/hasselblad/h2d.toml` adds the Hasselblad H2D 3FR body (#5499), which upstream lacks:
 black 0 and white 65535 as measured on the files, crop from their DefaultCrop tags, and the
 ColorMatrix1 every H2D 3FR embeds. All other camera and lens data are unchanged.
+Reading headers no longer panics where upstream left `todo!()` (#6927): the X3F decoder returns errors for metadata and for a
+directory, image header or EXIF block outside the file; a Nikon lens data version it doesn't know means no lens; a sub-IFD tag
+that isn't LONG means no sub-IFDs; and `Value::get_string` returns `FormatMismatch` for a value that isn't text.
 The complete source delta is in
 `MAPLE-PATCH.diff`; apply with `patch -p1 < MAPLE-PATCH.diff` on rawler 0.7.2.
 

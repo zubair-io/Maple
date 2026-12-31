@@ -1,5 +1,6 @@
 use super::{native_render_dims, PanoSourceMetadata, RawImage};
-use rawler::decoders::{RawDecodeParams, WellKnownIFD};
+use crate::guarded_decoder;
+use rawler::decoders::WellKnownIFD;
 use rawler::rawsource::RawSource;
 use rawler::tags::{ExifTag, TiffCommonTag};
 
@@ -18,12 +19,11 @@ pub(super) fn read_pano_metadata_from_parts(
 ) -> PanoSourceMetadata {
     let hint_path = format!("rawfile.{}", ext);
     let source = RawSource::new_from_slice(bytes).with_path(std::path::Path::new(&hint_path));
-    let params = RawDecodeParams::default();
-    let decoder = rawler::get_decoder(&source).ok();
+    let decoder = guarded_decoder::open(&source).ok();
 
     let metadata = decoder
         .as_ref()
-        .and_then(|dec| dec.raw_metadata(&source, &params).ok());
+        .and_then(|dec| guarded_decoder::metadata(dec.as_ref(), &source).ok());
     let gps = metadata
         .as_ref()
         .and_then(|md| md.exif.gps.as_ref())

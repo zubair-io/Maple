@@ -6,6 +6,7 @@ use super::{
     OPCODE_ID_FIX_VIGNETTE_RADIAL, OPCODE_ID_GAIN_MAP, OPCODE_ID_MAP_POLYNOMIAL,
     OPCODE_ID_WARP_RECTILINEAR,
 };
+use crate::guarded_decoder;
 use rawler::decoders::{Decoder, WellKnownIFD};
 use rawler::formats::tiff::IFD;
 use rawler::rawsource::RawSource;
@@ -183,7 +184,7 @@ pub struct OpcodeLists {
 pub fn read_opcode_lists(bytes: &[u8], ext: &str, raw_width: u32, raw_height: u32) -> OpcodeLists {
     let hint_path = format!("rawfile.{}", ext);
     let source = RawSource::new_from_slice(bytes).with_path(std::path::Path::new(&hint_path));
-    let Ok(decoder) = rawler::get_decoder(&source) else {
+    let Ok(decoder) = guarded_decoder::open(&source) else {
         return OpcodeLists::default();
     };
     let read = |kind| read_list(decoder.as_ref(), kind, raw_width, raw_height);

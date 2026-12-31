@@ -229,6 +229,19 @@ pub(crate) fn file_size(bytes: u64) -> String {
 mod tests {
     use super::*;
 
+    /// This file closed the Windows app (#6927): rawler knows its signature but panicked
+    /// when asked for its details.
+    #[test]
+    fn an_x3f_has_no_details_and_does_not_end_the_app() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("empty.x3f");
+        let mut file = b"FOVb\x03\x00\x02\x00".to_vec();
+        file.extend([0; 32]);
+        file.extend(b"SECd\x00\x00\x02\x00\x00\x00\x00\x00\x28\x00\x00\x00");
+        std::fs::write(&path, file).unwrap();
+        assert!(matches!(header(&path, MediaKind::Raw), Ok((None, None))));
+    }
+
     #[test]
     fn values_read_the_way_the_apple_app_writes_them() {
         assert_eq!(exif_date("2025:03:14 18:02:11"), "2025-03-14 18:02:11");
