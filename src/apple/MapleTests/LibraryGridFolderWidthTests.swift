@@ -35,19 +35,46 @@
       }
     }
 
-    private func picture(width: CGFloat, folders: Int) async throws -> Picture {
+    /// A folder on a server has no host header, so without the count its first photo starts
+    /// under the filter button. Down the third tile, clear of the button and the count.
+    func testThePhotoCountKeepsTheFilterButtonOffThePhotos() async throws {
+      for width in [393.0, 669.0] {
+        for (counts, selecting) in [(false, false), (true, false), (true, true)] {
+          let picture = try await picture(
+            width: width, folders: 0, photos: 6, countsPhotos: counts, isSelecting: selecting)
+          let photo = try XCTUnwrap(picture.runs(verticalAt: Int(width * 5 / 6)).first)
+          if counts {
+            XCTAssertGreaterThanOrEqual(photo.lowerBound, GridFilterButton.roomHeight)
+          } else {
+            XCTAssertLessThan(photo.lowerBound, GridFilterButton.roomHeight / 2)
+          }
+        }
+      }
+    }
+
+    private func picture(
+      width: CGFloat, folders: Int, photos: Int = 1, countsPhotos: Bool = false,
+      isSelecting: Bool = false
+    ) async throws -> Picture {
       let root = URL(fileURLWithPath: "/nowhere/Coast", isDirectory: true)
       let browse = BrowseViewModel()
       let names = (0..<folders).map { root.appendingPathComponent("\($0)", isDirectory: true) }
-      let asset = AssetRef(
-        displayName: "a.dng", hintExtension: "dng", stableID: "a.dng", bytesProvider: { Data() })
-      await browse.loadHostListing(from: EmptySource()) {
-        .init(assets: [asset], subfolders: names)
+      let assets = (0..<photos).map { index in
+        AssetRef(
+          displayName: "\(index).dng", hintExtension: "dng", stableID: "\(index).dng",
+          bytesProvider: { Data() })
       }
+      await browse.loadHostListing(from: EmptySource()) {
+        .init(assets: assets, subfolders: names)
+      }
+      if isSelecting { browse.enterSelectMode() }
       let grid = LibraryGrid(
         vm: browse, sessions: .constant([:]), sessionBuffer: BrowseSessionBuffer(),
         displayMode: .constant(.fill), onOpenEditor: { _, _ in }, onPrimeVisibleCell: { _ in },
-        onNavigateFolder: { _ in })
+        onReadGridFilterMetadata: folders == 0 ? { _ in throw CancellationError() } : nil,
+        onNavigateFolder: { _ in }
+      )
+      .environment(\.libraryHostSlots, LibraryHostSlots(showsPhotoCount: countsPhotos))
       let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
       let window = UIWindow(windowScene: scene)
       window.frame = CGRect(x: 0, y: 0, width: width, height: 700)

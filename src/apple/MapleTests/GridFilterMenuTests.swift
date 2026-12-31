@@ -82,6 +82,12 @@ final class GridFilterMenuTests: XCTestCase {
     XCTAssertEqual(vm.query, "flag:reject")
   }
 
+  func testThePhotoCountSaysHowManyTheFilterShows() {
+    XCTAssertEqual(GridPhotoCount.line(shown: 1, of: 1), "1 photo")
+    XCTAssertEqual(GridPhotoCount.line(shown: 48, of: 48), "48 photos")
+    XCTAssertEqual(GridPhotoCount.line(shown: 7, of: 48), "7 of 48 photos")
+  }
+
   func testTheFirstRowSharesTheButtonsLineAndTheRestIsFullWidth() {
     let room = GridFilterRoom(button: CGSize(width: 60, height: 68))
     let name: (CGFloat) -> CGSize = { CGSize(width: $0, height: 48) }
