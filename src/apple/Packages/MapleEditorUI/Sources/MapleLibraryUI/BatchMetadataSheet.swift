@@ -56,10 +56,9 @@ public struct BatchMetadataSheet: View {
     /// they are read or left out.
     private var unreadNotice: some View {
         ContentUnavailableView {
-            Label(
+            Text(
                 vm.unread.count == 1
-                    ? "Couldn't read 1 photo" : "Couldn't read \(vm.unread.count) photos",
-                systemImage: "exclamationmark.triangle")
+                    ? "Couldn't read 1 photo" : "Couldn't read \(vm.unread.count) photos")
         } description: {
             Text(BatchMetadataFailure.summary(vm.unread))
         } actions: {

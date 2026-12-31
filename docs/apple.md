@@ -308,7 +308,7 @@ A full-image Preview page (`PreviewCanvasPage`, #5762) paints a cached grid bitm
 
 ## Sidecars
 
-`SidecarStoreProtocol` is what `EditSession` needs: `load()`, `loadIfPresent()`, `update(model:culling:)`, `flush()`, `errors()`. `loadIfPresent()` returning `nil` is the signal to seed from as-shot white balance rather than honour stored edits, so it must distinguish "no sidecar" from "sidecar full of defaults".
+`SidecarStoreProtocol` is what `EditSession` needs: `load()`, `loadIfPresent()`, `update(model:culling:)`, `flush()`, `errors()`. `discardLoaded()` makes the next load read the sidecar again after a host app wrote it; a store that keeps what it read implements it. `loadIfPresent()` returning `nil` is the signal to seed from as-shot white balance rather than honour stored edits, so it must distinguish "no sidecar" from "sidecar full of defaults".
 
 - `XMPSidecarStore` — local files. Writes are debounced 750 ms and land atomically via temp file plus rename, at `<raw-basename>.xmp` beside the original.
 - `SMBSidecarStore` — the same surface over SMB. `XMPSidecarStore`, `PhotoKitSidecarStore` and `SMBSidecarStore` merge a save onto a sidecar another writer changed and record the outside state as an `external` history entry instead of refusing it (#4983, #5828); the editor adopts the merge and rebuilds Undo/Redo from the persisted history, also after reopening.

@@ -18,6 +18,11 @@ public protocol SidecarStoreProtocol: Actor {
   /// Cloud impl: distinguishes a real 200 response from a 404.
   func loadIfPresent() async throws -> (AdjustmentModel, CullingState)?
 
+  /// Forgets the adjustments kept from an earlier read, so the next load reads
+  /// the sidecar again: something other than this store wrote it. An edit that
+  /// is not saved yet stays. A store that keeps what it read must implement it.
+  func discardLoaded() async
+
   func update(model: AdjustmentModel, culling: CullingState) async
   func flush() async
 
@@ -27,6 +32,11 @@ public protocol SidecarStoreProtocol: Actor {
 
   /// Returns an async stream of errors encountered during background writes.
   func errors() async -> AsyncStream<Error>
+}
+
+extension SidecarStoreProtocol {
+  /// For stores that read the sidecar on every load.
+  public func discardLoaded() async {}
 }
 
 /// Concrete capability of stores whose actual editor boundary persists
