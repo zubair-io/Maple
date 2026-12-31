@@ -14,11 +14,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 private data class PinchedGridAnchor(val index: Int, val key: Any, val offset: Int,
     val centroidX: Float, val fractionX: Float)
+
+/** Where a photo lies after a pinch: its item index and its height in px. */
+internal data class PinchPlace(val index: Int, val height: Float)
 
 /** Keep the touched point fixed in both axes, then settle the grid after release. */
 @Composable
@@ -26,10 +30,15 @@ internal fun Modifier.gridPinch(
     state: LazyGridState,
     columns: Int,
     onColumns: (Int) -> Unit,
+    startPadding: Dp = 4.dp,
+    topPadding: Dp = 4.dp,
+    place: ((columns: Int, key: Any) -> PinchPlace?)? = null,
 ): Modifier {
     val density = LocalDensity.current
     val gap = with(density) { 3.dp.toPx() }
-    val padding = with(density) { 4.dp.toPx() }
+    val padding = with(density) { startPadding.toPx() }
+    val top = with(density) { topPadding.toPx() }
+    val placed = rememberUpdatedState(place)
 
     var pendingAnchor by remember(state) { mutableStateOf<PinchedGridAnchor?>(null) }
     var pinching by remember(state) { mutableStateOf(false) }
@@ -50,7 +59,7 @@ internal fun Modifier.gridPinch(
     }
     val currentColumns = rememberUpdatedState(columns)
     val changeColumns = rememberUpdatedState(onColumns)
-    return clipToBounds().pointerInput(state, gap, padding) {
+    return clipToBounds().pointerInput(state, gap, padding, top) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
             var accumulator = 1f
@@ -72,14 +81,15 @@ internal fun Modifier.gridPinch(
                     item.key.toString().startsWith("photo:") &&
                         centroid != Offset.Unspecified &&
                         localX >= item.offset.x && localX < item.offset.x + item.size.width &&
-                        centroid.y >= item.offset.y && centroid.y < item.offset.y + item.size.height
+                        centroid.y - top >= item.offset.y && centroid.y - top < item.offset.y + item.size.height
                 }
                 if (anchor != null) {
-                    val fraction = ((centroid.y - padding - anchor.offset.y) / anchor.size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    val fraction = ((centroid.y - top - anchor.offset.y) / anchor.size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
                     val cell = ((layout.viewportSize.width - 2 * padding - (next - 1) * gap) / next).toInt().coerceAtLeast(1)
-                    val desiredTop = centroid.y - padding - fraction * cell
+                    val landing = placed.value?.invoke(next, anchor.key) ?: PinchPlace(anchor.index, cell.toFloat())
+                    val desiredTop = centroid.y - top - fraction * landing.height
                     val fractionX = ((localX - anchor.offset.x) / anchor.size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    pendingAnchor = PinchedGridAnchor(anchor.index, anchor.key, (-desiredTop).roundToInt(), centroid.x, fractionX)
+                    pendingAnchor = PinchedGridAnchor(landing.index, anchor.key, (-desiredTop).roundToInt(), centroid.x, fractionX)
                 }
                 changeColumns.value(next)
                 accumulator = 1f

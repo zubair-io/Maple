@@ -35,7 +35,8 @@ object MapleColors {
     val error = color(UiTokens.error_text)
 
     val base = color(TransitTokens.base)
-    val plate = color(TransitTokens.raised).copy(alpha = .92f)
+    val tile = color(TransitTokens.raised)
+    val plate = tile.copy(alpha = .92f)
     val ink = color(TransitTokens.ink)
     val active = color(TransitTokens.active)
     val changed = color(TransitTokens.changed)

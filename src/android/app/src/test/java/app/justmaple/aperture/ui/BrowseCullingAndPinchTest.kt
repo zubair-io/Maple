@@ -14,7 +14,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.justmaple.aperture.MapleState
 import app.justmaple.aperture.MapleViewModel
 import app.justmaple.aperture.data.EditorRenderer
@@ -200,29 +202,15 @@ class BrowseFilterBarTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun filterBarExposesEveryChipAndTheSortToggle() {
+    fun everyFilterHasAChip() {
         var selected by mutableStateOf(BrowseFilter.All)
-        var sort by mutableStateOf(BrowseSort.Name)
-        compose.setContent { BrowseFilterBar(selected, { selected = it }, sort, { sort = it }) }
+        compose.setContent { BrowseFilterChips(selected, { selected = it }) }
 
-        for (tag in
-            listOf(
-                "grid-filter-all",
-                "grid-filter-picks",
-                "grid-filter-unrejected",
-                "grid-filter-3plus",
-                "grid-filter-4plus",
-                "grid-sort-toggle",
-            )) compose.onNodeWithTag(tag).assertIsDisplayed()
-
-        compose.onNodeWithTag("grid-filter-3plus").performClick()
-        assertEquals(BrowseFilter.ThreePlus, selected)
-
-        compose.onNodeWithTag("grid-filter-picks").performClick()
-        assertEquals(BrowseFilter.Picks, selected)
-
-        compose.onNodeWithTag("grid-sort-toggle").performClick()
-        assertEquals(BrowseSort.Rating, sort)
+        for (filter in BrowseFilter.entries) {
+            compose.onNodeWithTag(filter.testTag).performScrollTo().performClick()
+            compose.onNodeWithTag(filter.testTag).assertIsSelected()
+            assertEquals(filter, selected)
+        }
     }
 
     @Test
@@ -306,16 +294,18 @@ class RejectButtonTest {
         preferences.edit().putInt("columns", 2).commit()
         var mounted by mutableStateOf(true)
         compose.setContent {
-            if (mounted) BrowseGrid(model, MapleState(), emptyList(), emptyList(), {})
+            if (mounted) BrowseGrid(model, MapleState(), listOf(photo), emptyList(), {})
         }
-        compose.onNodeWithContentDescription("Larger thumbnails").performClick()
+        compose.onNodeWithTag("browse-more").performClick()
+        compose.onNodeWithContentDescription("Larger thumbnails").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(1, preferences.getInt("columns", 0))
         compose.runOnIdle { mounted = false }
         compose.waitForIdle()
         preferences.edit().putInt("columns", 4).commit()
         compose.runOnIdle { mounted = true }
-        compose.onNodeWithContentDescription("Larger thumbnails").performClick()
+        compose.onNodeWithTag("browse-more").performClick()
+        compose.onNodeWithContentDescription("Larger thumbnails").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(3, preferences.getInt("columns", 0))
     }
@@ -353,22 +343,18 @@ class RejectButtonTest {
     }
 
     @Test
-    fun whileTheSavedSourcesAreStillBeingReadNoEmptyStateOrLocalSearchIsDrawn() {
+    fun whileTheSavedSourcesAreStillBeingReadNoEmptyStateIsDrawn() {
         var pending by mutableStateOf(true)
-        compose.setContent {
-            val state = MapleState(sourcesPending = pending)
-            LocalFolderSearch("", {}, model, state, {})
-            BrowseGrid(model, state, emptyList(), emptyList(), {})
-        }
+        compose.setContent { BrowseGrid(model, MapleState(sourcesPending = pending), emptyList(), emptyList(), {}) }
         compose.waitForIdle()
 
-        compose.onAllNodesWithText("Search photos in this folder").assertCountEquals(0)
         compose.onAllNodesWithText("Your library, in Maple").assertCountEquals(0)
 
         compose.runOnIdle { pending = false }
         compose.waitForIdle()
 
-        compose.onAllNodesWithText("Search photos in this folder").assertCountEquals(1)
-        compose.onAllNodesWithText("Your library, in Maple").assertCountEquals(2)
+        compose.onAllNodesWithText("Your library, in Maple").assertCountEquals(1)
+        compose.onNodeWithTag("browse-filter-field").assertDoesNotExist()
+        compose.onNodeWithTag("browse-selection-enter").assertDoesNotExist()
     }
 }

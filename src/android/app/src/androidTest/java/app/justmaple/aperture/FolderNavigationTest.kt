@@ -93,7 +93,10 @@ class FolderNavigationTest {
             val photo =
                 compose.onNodeWithContentDescription("rgb-gradient.png").getUnclippedBoundsInRoot()
             assertTrue("Folder block must be above the photo grid", bounds.bottom < photo.top)
-            compose.onNodeWithContentDescription("Smaller thumbnails").performClick()
+            compose.onNodeWithTag("browse-more").performClick()
+            compose.onNodeWithContentDescription("Smaller thumbnails").performScrollTo().performClick()
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.waitForIdle()
             assertEquals(
                 bounds.right - bounds.left,
                 tile.getUnclippedBoundsInRoot().let { it.right - it.left },
@@ -103,7 +106,7 @@ class FolderNavigationTest {
                 tile.getUnclippedBoundsInRoot().let { it.bottom - it.top },
             )
             openNavigation()
-            compose.onNodeWithContentDescription("Expand folder Portfolio").performClick()
+            compose.onNodeWithContentDescription("Collapse folder Portfolio").assertExists()
             compose
                 .onNode(
                     hasText("Iceland") and
@@ -130,7 +133,7 @@ class FolderNavigationTest {
             compose.onNode(hasText("Iceland") and isSelected()).assertIsDisplayed()
             compose.captureWalkthrough("08-folders-selected")
             closeDrawer()
-            compose.onNodeWithContentDescription("Parent folder").performClick()
+            compose.onNodeWithContentDescription("Open Portfolio").performClick()
             compose.waitUntil(30_000) {
                 !model.state.value.loading && model.state.value.folder?.uri == root.uri
             }
@@ -183,13 +186,13 @@ class FolderNavigationTest {
     }
 
     private fun openNavigation() {
-        if (compose.activity.resources.configuration.screenWidthDp < 1000)
+        if (compose.activity.resources.configuration.screenWidthDp < 760)
             compose.onNodeWithContentDescription("Sources").performClick()
         compose.onNodeWithTag("folder-navigation").assertIsDisplayed()
     }
 
     private fun closeDrawer() {
-        if (compose.activity.resources.configuration.screenWidthDp < 1000)
+        if (compose.activity.resources.configuration.screenWidthDp < 760)
             compose.onNodeWithContentDescription("Collapse sources").performClick()
     }
 

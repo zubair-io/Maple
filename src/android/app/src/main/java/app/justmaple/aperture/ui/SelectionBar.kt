@@ -1,0 +1,151 @@
+package app.justmaple.aperture.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.IosShare
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.justmaple.aperture.*
+import app.justmaple.aperture.data.Photo
+import kotlinx.coroutines.flow.update
+
+/** Floats over the photos while selecting: how many are checked, rate, flag, export and Done. The rest is in More. */
+@Composable
+internal fun SelectionBar(model: MapleViewModel, selected: List<Photo>, wide: Boolean, busy: Boolean) {
+    var options by rememberSaveable(stateSaver = ExportOptionsSaver) { mutableStateOf(ExportOptions()) }
+    var choosing by remember { mutableStateOf(false) }
+    val destination =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+            if (tree != null) model.exportSelection(selected, tree, options)
+        }
+    val export by model.browseSelection.export.collectAsState()
+    val enabled = selected.isNotEmpty() && !busy
+    val shape = RoundedCornerShape(4.dp)
+    val mark: (String, String?) -> Unit = { attribute, value -> model.markSelection(selected, attribute, value) }
+    Row(
+        (if (wide) Modifier else Modifier.fillMaxWidth())
+            .shadow(12.dp, shape)
+            .background(MapleColors.tile, shape)
+            .border(1.dp, MapleColors.border, shape)
+            .heightIn(min = 56.dp)
+            .padding(start = 20.dp, end = 4.dp)
+            .testTag("browse-selection-bar"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "${selected.size} selected",
+            Modifier.padding(end = 12.dp).then(if (wide) Modifier else Modifier.weight(1f)),
+            color = MapleColors.ink,
+            fontFamily = Lato,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
+            letterSpacing = 0.sp,
+            maxLines = 1,
+        )
+        BarMenu("Rate", Icons.Filled.Star, enabled) { close ->
+            for (stars in 5 downTo 0)
+                BrowseMenuRow(if (stars == 0) "No rating" else plural(stars, "star"), "selection-rate-$stars") {
+                    close()
+                    mark("xmp:Rating", stars.takeIf { it > 0 }?.toString())
+                }
+        }
+        BarMenu("Flag", Icons.Outlined.Flag, enabled) { close ->
+            for ((name, flag) in listOf("Pick" to "pick", "Reject" to "reject", "No flag" to null))
+                BrowseMenuRow(name, "selection-flag-${flag ?: "none"}") {
+                    close()
+                    mark("papp:Flag", flag)
+                }
+        }
+        MuiIconButton("Export", Icons.Outlined.IosShare, enabled && export?.running != true) { choosing = true }
+        TextButton({ model.browseSelection.cancel() }, Modifier.testTag("browse-selection-cancel")) {
+            Text("Done", color = MapleColors.ink, fontFamily = Lato, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 0.sp)
+        }
+    }
+    if (choosing)
+        ExportOptionsDialog(
+            options,
+            onConfirm = {
+                options = it
+                choosing = false
+                destination.launch(null)
+            },
+            onDismiss = { choosing = false },
+        )
+}
+
+@Composable
+private fun BarMenu(label: String, icon: ImageVector, enabled: Boolean, rows: @Composable (close: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        MuiIconButton(label, icon, enabled) { open = true }
+        BrowseMenu(open, { open = false }) { rows { open = false } }
+    }
+}
+
+/** More's rows for the checked photos. */
+@Composable
+internal fun SelectionMenuRows(
+    model: MapleViewModel,
+    visible: List<Photo>,
+    anySelected: Boolean,
+    canPaste: Boolean,
+    onPaste: () -> Unit,
+    close: () -> Unit,
+) {
+    fun row(action: () -> Unit) = {
+        close()
+        action()
+    }
+    BrowseMenuHeading("Selected photos")
+    BrowseMenuRow("Select all", "browse-select-all", enabled = visible.isNotEmpty(),
+        onClick = row { model.browseSelection.selectAll(visible) })
+    BrowseMenuRow("Clear", "browse-select-none", enabled = anySelected, onClick = row { model.browseSelection.clear() })
+    BrowseMenuRow("Paste settings…", "browse-paste-settings", enabled = canPaste, onClick = row(onPaste))
+    BrowseMenuDivider()
+}
+
+/** An export's progress, which outlives the selection that started it. */
+@Composable
+internal fun SelectionExportProgress(model: MapleViewModel) {
+    val progress = model.browseSelection.export
+    val export = progress.collectAsState().value ?: return
+    Surface(
+        Modifier.fillMaxWidth().padding(8.dp).testTag("browse-export-progress"),
+        color = MapleColors.tile, contentColor = MapleColors.ink, shape = RoundedCornerShape(4.dp),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            val saved = export.done - export.failures.size
+            Text("$saved of ${plural(export.total, "photo")} exported" +
+                if (export.failures.isEmpty()) "" else " · ${export.failures.size} failed")
+            if (export.running) LinearProgressIndicator({ export.done / export.total.toFloat() }, Modifier.fillMaxWidth().padding(top = 8.dp))
+            if (export.failures.isNotEmpty())
+                Column(Modifier.heightIn(max = 120.dp).verticalScroll(rememberScrollState())) {
+                    export.failures.forEach { Text(it, color = MapleColors.error, fontSize = 13.sp, letterSpacing = 0.sp) }
+                }
+            TextButton(
+                { if (export.running) progress.update { it?.copy(running = false) } else progress.value = null },
+                Modifier.align(Alignment.End),
+            ) {
+                Text(if (export.running) "Stop" else "Dismiss")
+            }
+        }
+    }
+}

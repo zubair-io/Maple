@@ -3,7 +3,6 @@ package app.justmaple.aperture.data
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
-import android.media.ExifInterface
 import android.net.Uri
 import android.os.SystemClock
 import androidx.documentfile.provider.DocumentFile
@@ -63,6 +62,7 @@ class PhotoLibrary(
                 BitmapFactory.decodeFileDescriptor(input.fd)
             }
         }
+    internal val facts = PhotoFactsReader(this)
     val sources: List<Folder>
         get() =
             preferences
@@ -102,18 +102,20 @@ class PhotoLibrary(
                     .filter { it.directory && !it.name.startsWith(".") }
                     .map { Folder(it.uri, it.name) }
                     .sortedBy { it.name.lowercase() },
-                entries
-                    .filter {
-                        !it.directory &&
-                            it.name.substringAfterLast('.', "").lowercase() in EXTENSIONS
-                    }
-                    .map {
-                        Photo(it.uri, it.name, it.size, it.modified, folder)
-                    }
-                    .sortedBy { it.name.lowercase() }
-                    .let { if (stackRawJpeg) RawJpegPairing.fold(it) else it },
+                photosIn(folder, entries),
             )
         }
+
+    private fun photosIn(folder: Uri, entries: List<LocalDocument>): List<Photo> =
+        entries
+            .filter { !it.directory && it.name.substringAfterLast('.', "").lowercase() in EXTENSIONS }
+            .map { Photo(it.uri, it.name, it.size, it.modified, folder) }
+            .sortedBy { it.name.lowercase() }
+            .let { if (stackRawJpeg) RawJpegPairing.fold(it) else it }
+
+    /** How many photos the folder itself shows, without touching the open folder's listing. */
+    suspend fun photoCount(folder: Uri): Int =
+        withContext(Dispatchers.IO) { photosIn(folder, local.recent(folder)).size }
 
     suspend fun folders(folder: Uri): List<Folder> = withContext(Dispatchers.IO) { local.folders(folder) }
 
@@ -237,11 +239,11 @@ class PhotoLibrary(
         }
     }
 
-    /** Reads the photo's header in place, copying nothing; null when it can't be read that way. */
-    internal fun <T> header(photo: Photo, read: (ExifInterface) -> T): T? =
+    /** Reads the start of the photo in place, copying nothing; null when it can't be read that way. */
+    internal fun <T> peek(photo: Photo, read: (InputStream) -> T?): T? =
         runCatching {
                 context.contentResolver.openAssetFileDescriptor(photo.uri, "r")?.use { opened ->
-                    opened.createInputStream().use { read(ExifInterface(it)) }
+                    opened.createInputStream().use(read)
                 }
             }
             .getOrNull()

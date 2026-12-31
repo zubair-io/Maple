@@ -65,9 +65,9 @@ class FailedSidecarLoadTest {
                     assertEquals(PhotoMode.Preview, model.state.value.mode)
                 }
                 compose.onNodeWithContentDescription("Rate 5 stars").assertIsNotEnabled()
-                compose.onNodeWithContentDescription("Pick photo").assertIsNotEnabled()
                 compose.onNodeWithContentDescription("Edit").assertIsNotEnabled()
                 compose.onNodeWithContentDescription("More photo actions").performClick()
+                compose.onNodeWithTag("pick-button").assertIsNotEnabled()
                 compose.onNodeWithText("Photo Info").performClick()
                 compose.onNodeWithText("Export XMP sidecar…").assertIsNotEnabled()
                 val destination = File(context.cacheDir, "failed-load-export.xmp")

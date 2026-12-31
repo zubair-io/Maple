@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "en-rGB-w1280dp-h800dp-land-mdpi")
+@Config(sdk = [36], qualifiers = "en-rGB-w1280dp-h800dp-land-mdpi", instrumentedPackages = [NATIVE_BRIDGE])
 class PreviewBarTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val files = TemporaryFolder()

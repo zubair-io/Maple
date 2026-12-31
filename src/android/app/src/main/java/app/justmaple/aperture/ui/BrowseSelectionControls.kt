@@ -1,6 +1,5 @@
 package app.justmaple.aperture.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,76 +12,74 @@ import androidx.compose.ui.unit.dp
 import app.justmaple.aperture.*
 import app.justmaple.aperture.data.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun BrowseSelectionControls(model: MapleViewModel, state: MapleState, visible: List<Photo>) {
-    val selection by model.browseSelection.state.collectAsState()
-    val batch by model.batchSettings.state.collectAsState()
-    val selected = visible.filter { it.uri.toString() in selection.ids }
-    val scope = rememberCoroutineScope()
-    var reviewing by remember { mutableStateOf(false) }
-    var preparing by remember { mutableStateOf(false) }
-    var reviewPhotos by remember { mutableStateOf(emptyList<Photo>()) }
-    var targets by remember { mutableStateOf(emptyList<Pair<XmpDocument, Boolean>>()) }
-    var reviewError by remember { mutableStateOf<String?>(null) }
-    var failures by remember { mutableStateOf(false) }
-    var dismissing by remember { mutableStateOf(false) }
-    BackHandler(selection.active) { model.browseSelection.cancel() }
-    if (selection.active) {
-        Surface(shape = RoundedCornerShape(16.dp), color = MapleColors.raised,
-            modifier = Modifier.fillMaxWidth().padding(8.dp).testTag("browse-selection-bar")) {
-            Column(Modifier.padding(8.dp)) {
-                Text("${selected.size} selected", style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { model.browseSelection.selectAll(visible) },
-                        enabled = visible.isNotEmpty(), modifier = Modifier.testTag("browse-select-all")) { Text("Select all") }
-                    TextButton(onClick = { model.browseSelection.clear() },
-                        enabled = selected.isNotEmpty(), modifier = Modifier.testTag("browse-select-none")) { Text("Clear") }
-                    TextButton(onClick = {
-                        preparing = true
-                        reviewError = null
-                        reviewPhotos = selected
-                        scope.launch {
-                            try {
-                                if (!model.flush()) return@launch
-                                val errors = mutableListOf<String>()
-                                targets = reviewPhotos.mapNotNull { photo ->
-                                    try {
-                                        model.library.loadSidecar(photo).document to isRawTransferTarget(photo)
-                                    } catch (failure: Exception) {
-                                        if (failure is CancellationException) throw failure
-                                        errors += "${photo.name}: ${failure.message ?: "Could not read sidecar"}"
-                                        null
-                                    }
-                                }
-                                reviewError = errors.takeIf { it.isNotEmpty() }?.joinToString("\n")
-                                reviewing = targets.isNotEmpty() && model.browseSelection.state.value.active &&
-                                    model.browseSelection.state.value.ids == reviewPhotos.map { it.uri.toString() }.toSet()
-                            } catch (failure: Exception) {
-                                if (failure is CancellationException) throw failure
-                                reviewError = failure.message ?: "Could not read selection"
-                            } finally { preparing = false }
-                        }
-                    }, enabled = selected.isNotEmpty() && state.copiedSettings != null && !preparing &&
-                        !batch.running && batch.pending == 0 && batch.failed == 0,
-                        modifier = Modifier.testTag("browse-paste-settings")) { Text(if (preparing) "Reading…" else "Paste settings…") }
-                    TextButton(onClick = { model.browseSelection.cancel() },
-                        modifier = Modifier.testTag("browse-selection-cancel")) { Text("Cancel") }
+/** Reads the checked photos' settings, then lets the reader review what the copied ones would change. */
+@Stable
+internal class PasteReview(private val model: MapleViewModel) {
+    var preparing by mutableStateOf(false)
+        private set
+
+    var targets by mutableStateOf(emptyList<Pair<XmpDocument, Boolean>>())
+        private set
+
+    var photos by mutableStateOf(emptyList<Photo>())
+        private set
+
+    var unread by mutableStateOf<String?>(null)
+        private set
+
+    fun close() {
+        targets = emptyList()
+    }
+
+    suspend fun prepare(selected: List<Photo>) {
+        preparing = true
+        try {
+            if (!model.flush()) return
+            val errors = mutableListOf<String>()
+            val read = selected.mapNotNull { photo ->
+                try {
+                    model.library.loadSidecar(photo).document to isRawTransferTarget(photo)
+                } catch (failure: Exception) {
+                    if (failure is CancellationException) throw failure
+                    errors += "${photo.name}: ${failure.message ?: "Could not read sidecar"}"
+                    null
                 }
-                reviewError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
+            val message = errors.takeIf { it.isNotEmpty() }?.joinToString("\n")
+            if (read.isEmpty()) return model.report(IllegalStateException(message ?: "Could not read selection"))
+            val selection = model.browseSelection.state.value
+            if (!selection.active || selection.ids != selected.map { it.uri.toString() }.toSet()) return
+            photos = selected
+            unread = message
+            targets = read
+        } catch (failure: Exception) {
+            if (failure is CancellationException) throw failure
+            model.report(failure)
+        } finally {
+            preparing = false
         }
     }
-    val copied = state.copiedSettings
-    if (reviewing && copied != null && targets.isNotEmpty()) {
-        PasteSettingsDialog(targets.first().first, copied, targets.first().second,
-            onPaste = { groups ->
-                reviewing = false
-                model.pasteSelection(reviewPhotos, groups, copied)
-            }, onDismiss = { reviewing = false }, targets = targets, reviewMessage = reviewError)
-    }
+}
+
+@Composable
+internal fun PasteReviewDialog(review: PasteReview, copied: CopiedSettings?, model: MapleViewModel) {
+    val first = review.targets.firstOrNull()
+    if (copied == null || first == null) return
+    PasteSettingsDialog(first.first, copied, first.second,
+        onPaste = { groups ->
+            review.close()
+            model.pasteSelection(review.photos, groups, copied)
+        }, onDismiss = review::close, targets = review.targets, reviewMessage = review.unread)
+}
+
+/** The batch paste's progress, which outlives the selection that started it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun BatchPasteProgress(model: MapleViewModel) {
+    val batch by model.batchSettings.state.collectAsState()
+    var failures by remember { mutableStateOf(false) }
+    var dismissing by remember { mutableStateOf(false) }
     if (batch.hasJob) {
         Surface(color = MapleColors.raised, shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth().padding(8.dp).testTag("browse-paste-progress")) {

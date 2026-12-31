@@ -30,7 +30,7 @@ class GridPinchAnchorTest {
         var columns by mutableIntStateOf(3)
         compose.setContent {
             Box(Modifier.size(360.dp, 500.dp).testTag("pinch-viewport")) {
-                LazyVerticalGrid(GridCells.Fixed(columns), Modifier.gridPinch(state, columns) { columns = it },
+                LazyVerticalGrid(GridCells.Fixed(columns), Modifier.gridPinch(state, columns, { columns = it }),
                     state = state, contentPadding = PaddingValues(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     items(150, key = { "photo:$it" }) { Box(Modifier.aspectRatio(1f).testTag("photo:$it")) }
@@ -73,7 +73,7 @@ class GridPinchAnchorTest {
         compose.setContent {
             LazyVerticalGrid(
                 GridCells.Fixed(columns),
-                Modifier.size(360.dp, 500.dp).gridPinch(state, columns) { columns = it }.testTag("anchored-grid"),
+                Modifier.size(360.dp, 500.dp).gridPinch(state, columns, { columns = it }).testTag("anchored-grid"),
                 state = state,
                 contentPadding = PaddingValues(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
