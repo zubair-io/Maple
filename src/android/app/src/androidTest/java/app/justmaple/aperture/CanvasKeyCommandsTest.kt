@@ -23,7 +23,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.ViewModelProvider
@@ -56,7 +56,7 @@ class CanvasKeyCommandsTest {
             model.await("photo opens") { it.canChangeMetadata && it.mode == PhotoMode.Preview }
             // The canvas enters the photo's zoom scope (at fit) in an effect; keys follow it.
             compose.waitUntil(30_000) {
-                compose.onAllNodesWithContentDescription("Photo canvas").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithTag("photo-viewport").fetchSemanticsNodes().isNotEmpty()
             }
             compose.waitForIdle()
             press(KeyEvent.KEYCODE_Z)
