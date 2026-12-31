@@ -150,7 +150,8 @@
               foldersReversed: true,
               assets: visibleAssets,
               spacing: RustGridSpacing(
-                columns: LibraryGridZoom.defaultColumns, gap: LibraryGridZoom.spacing, padding: LibraryGridZoom.spacing,
+                columns: LibraryGridZoom.defaultColumns, gap: LibraryGridZoom.spacing,
+                padding: LibraryGridZoom.spacing,
                 radius: ThumbnailImage.cornerRadius),
               level: RustGridLevel(zoom: LibraryGridZoom.rustZoom(columns: storedColumns)) {
                 storedColumns = LibraryGridZoom.columns(rustZoom: $0)
@@ -221,6 +222,10 @@
                   FolderTile(url: url) { onNavigateFolder(url) }
                 }
               }
+              // The phone's tiles, which fill the width; that style leaves out
+              // the gap before the photos.
+              .environment(\.browseStyle, .phone)
+              .padding(.bottom, FolderTile.sectionGap)
               .allowsHitTesting(!vm.isSelecting)
               .accessibilityHidden(vm.isSelecting)
             }
