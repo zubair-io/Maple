@@ -1,6 +1,5 @@
 package app.justmaple.aperture
 
-import app.justmaple.aperture.ui.UNKNOWN_ZOOM
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -24,6 +23,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.ViewModelProvider
@@ -56,7 +56,7 @@ class CanvasKeyCommandsTest {
             model.await("photo opens") { it.canChangeMetadata && it.mode == PhotoMode.Preview }
             // The canvas enters the photo's zoom scope (at fit) in an effect; keys follow it.
             compose.waitUntil(30_000) {
-                runCatching { badge().getOrNull(SemanticsProperties.StateDescription) }.getOrNull() == UNKNOWN_ZOOM
+                compose.onAllNodesWithContentDescription("Photo canvas").fetchSemanticsNodes().isNotEmpty()
             }
             compose.waitForIdle()
             press(KeyEvent.KEYCODE_Z)
@@ -163,7 +163,7 @@ class CanvasKeyCommandsTest {
     }
 
     private fun badgePercent(): Int? =
-        badge().getOrNull(SemanticsProperties.StateDescription)
+        runCatching { badge().getOrNull(SemanticsProperties.StateDescription) }.getOrNull()
             ?.let { Regex("""^(\d+)%""").find(it)?.groupValues?.get(1)?.toInt() }
 
     private fun badge() = compose.onNodeWithTag("canvas-zoom-indicator").fetchSemanticsNode().config
@@ -174,7 +174,7 @@ class CanvasKeyCommandsTest {
         try {
             compose.waitUntil(60_000) { badgePercent()?.let(percent) == true }
         } catch (timeout: Throwable) {
-            throw AssertionError("Badge for $what: ${badge().getOrNull(SemanticsProperties.StateDescription)}", timeout)
+            throw AssertionError("Badge for $what: ${badgePercent()}", timeout)
         }
     }
 

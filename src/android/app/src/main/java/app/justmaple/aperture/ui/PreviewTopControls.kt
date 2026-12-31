@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 import app.justmaple.aperture.MapleState
 import app.justmaple.aperture.MapleViewModel
 
-/** Preview's round Close at the top right, with everything the bar leaves out in More beside it. */
+/** Preview's round Close at the top right, with everything the bar leaves out in More beside it unless the bar holds [more]. */
 @Composable
 internal fun PreviewTopControls(
     model: MapleViewModel,
@@ -22,10 +22,11 @@ internal fun PreviewTopControls(
     onExport: () -> Unit,
     modifier: Modifier = Modifier,
     zoomState: CanvasZoomState? = null,
+    more: Boolean = true,
 ) {
     Box(modifier.fillMaxWidth().padding(horizontal = 12.dp), Alignment.CenterEnd) {
         Row(Modifier.testTag("photo-header"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Round { PhotoActionsMenu(model, state, onInfo, onExport, zoomState) }
+            if (more) Round { PhotoActionsMenu(model, state, onInfo, onExport, zoomState) }
             Round { MuiIconButton("Close", Icons.Outlined.Close, onClick = model::back) }
         }
     }

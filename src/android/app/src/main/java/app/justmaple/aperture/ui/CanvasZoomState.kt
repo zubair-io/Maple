@@ -415,12 +415,9 @@ class CanvasZoomState internal constructor(private val native: CanvasZoomNative)
 
 enum class CanvasZoomCommand { Fit, ActualSize, ZoomIn, ZoomOut }
 
-internal const val UNKNOWN_ZOOM = "Zoom not known until the photo loads"
-
-/** The zoom, as on Apple; a null [label] means the photo's real size isn't known yet. */
 @Composable
 internal fun CanvasZoomBadge(
-    label: String?,
+    label: String,
     actionDescription: String,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -433,14 +430,14 @@ internal fun CanvasZoomBadge(
             .padding(8.dp)
             .semantics {
                 contentDescription = actionDescription
-                stateDescription = label ?: UNKNOWN_ZOOM
+                stateDescription = label
                 role = Role.Button
             }
             .testTag("canvas-zoom-indicator"),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            label ?: "–",
+            label,
             Modifier.background(Color.Black.copy(alpha = .55f), RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
             color = Color.White,
             fontFamily = Lato,

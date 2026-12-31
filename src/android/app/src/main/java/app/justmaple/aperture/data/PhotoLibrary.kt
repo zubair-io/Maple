@@ -15,6 +15,7 @@ import java.io.StringReader
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -443,6 +444,12 @@ class PhotoLibrary(
                 LoadedSidecar(XmpDocument(xml), xml)
             }
         }.also { tiles.cache.drop(photo.uri.toString()) }
+
+    /** Moves the original, so it can't be cancelled halfway. Returns the photos that left their folder. */
+    suspend fun move(photo: Photo, selected: List<Photo>, destination: Uri): List<Uri> =
+        withContext(NonCancellable + Dispatchers.IO) {
+            io.exclusive { PhotoMove(context.contentResolver, local, saf).run(photo, selected, destination) }
+        }.onEach { tiles.cache.drop(it.toString()) }
 
     companion object {
         // Journals and sidecar files are shared by every library instance (#4771).

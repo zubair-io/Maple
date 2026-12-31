@@ -1,5 +1,6 @@
 package app.justmaple.aperture.ui
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -27,9 +28,9 @@ import app.justmaple.aperture.*
 import app.justmaple.aperture.data.Photo
 import kotlinx.coroutines.flow.update
 
-/** Floats over the photos while selecting: how many are checked, rate, flag, export and Done. The rest is in More. */
+/** Floats over the photos while selecting; what it has no room for is in More. */
 @Composable
-internal fun SelectionBar(model: MapleViewModel, selected: List<Photo>, wide: Boolean, busy: Boolean) {
+internal fun SelectionBar(model: MapleViewModel, selected: List<Photo>, wide: Boolean, busy: Boolean, onMove: () -> Unit) {
     var options by rememberSaveable(stateSaver = ExportOptionsSaver) { mutableStateOf(ExportOptions()) }
     var choosing by remember { mutableStateOf(false) }
     val destination =
@@ -74,10 +75,9 @@ internal fun SelectionBar(model: MapleViewModel, selected: List<Photo>, wide: Bo
                     mark("papp:Flag", flag)
                 }
         }
+        if (wide) BarText("Move to", "selection-move", onMove, enabled)
         MuiIconButton("Export", Icons.Outlined.IosShare, enabled && export?.running != true) { choosing = true }
-        TextButton({ model.browseSelection.cancel() }, Modifier.testTag("browse-selection-cancel")) {
-            Text("Done", color = MapleColors.ink, fontFamily = Lato, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 0.sp)
-        }
+        BarText("Done", "browse-selection-cancel", { model.browseSelection.cancel() })
     }
     if (choosing)
         ExportOptionsDialog(
@@ -89,6 +89,29 @@ internal fun SelectionBar(model: MapleViewModel, selected: List<Photo>, wide: Bo
             },
             onDismiss = { choosing = false },
         )
+}
+
+@Composable
+private fun BarText(label: String, tag: String, onClick: () -> Unit, enabled: Boolean = true) =
+    TextButton(onClick, Modifier.testTag(tag), enabled) {
+        Text(
+            label,
+            color = if (enabled) MapleColors.ink else MapleColors.muted.copy(alpha = .35f),
+            fontFamily = Lato,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            letterSpacing = 0.sp,
+        )
+    }
+
+/** Asks for a folder with the system's picker, then moves the checked photos into it. */
+@Composable
+internal fun rememberMoveSelection(model: MapleViewModel, selected: List<Photo>, from: Uri?): () -> Unit {
+    val destination =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+            if (tree != null) model.moveSelection(selected, tree)
+        }
+    return { destination.launch(from) }
 }
 
 @Composable
@@ -106,8 +129,10 @@ internal fun SelectionMenuRows(
     model: MapleViewModel,
     visible: List<Photo>,
     anySelected: Boolean,
+    busy: Boolean,
     canPaste: Boolean,
     onPaste: () -> Unit,
+    onMove: () -> Unit,
     close: () -> Unit,
 ) {
     fun row(action: () -> Unit) = {
@@ -119,6 +144,7 @@ internal fun SelectionMenuRows(
         onClick = row { model.browseSelection.selectAll(visible) })
     BrowseMenuRow("Clear", "browse-select-none", enabled = anySelected, onClick = row { model.browseSelection.clear() })
     BrowseMenuRow("Paste settings…", "browse-paste-settings", enabled = canPaste, onClick = row(onPaste))
+    BrowseMenuRow("Move to…", "browse-move", enabled = anySelected && !busy, onClick = row(onMove))
     BrowseMenuDivider()
 }
 

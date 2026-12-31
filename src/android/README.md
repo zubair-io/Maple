@@ -84,10 +84,10 @@ fields raw-core rejects for rasters (`AdjustmentFields.rasterRestricted`) are sk
 After a paste the slider values come from the native model for the pasted XMP
 (`PreviewRenderer.modelValues`), so white balance reads on the target camera's scale.
 Browse selects with the head's Select button or a long press, then taps toggle. A bar floats
-over the photos with the count, a rating, a flag, Export and Done; More holds Select all of
+over the photos with the count, a rating, a flag, Move to (from 560 dp), Export and Done; More holds Select all of
 the filtered photos, Clear, and Paste settings when settings have been copied in the editor.
-Rating and flagging write only that attribute to each sidecar (`SelectionActions.kt`), and
-Export develops each photo into a folder the reader picks, never over an existing file. The same group picker reviews the
+Rating and flagging write only that attribute to each sidecar (`SelectionActions.kt`), and no
+photo opens until they are written. Export develops each photo into a folder the reader picks, never over an existing file. The same group picker reviews the
 selection's current → incoming values, marking mixed values explicitly. Selection
 survives layout changes, excludes photos hidden by filters, and resets on a folder
 change. Back cancels selection without opening a photo.
@@ -118,6 +118,14 @@ through `PhotoFactsReader`; photos not read yet wait in a last group. From 560 d
 stand in a gutter beside their photos. The path along the foot leads back up, and its camera
 opens the sources, which stay pinned from 760 dp. The Rust grid option draws its square tiles
 under the same head, without sections.
+
+**Move to** asks for a folder with the system picker and moves the checked photos there
+(`data/PhotoMove.kt`). Both folders must be on the same storage, because the move is the
+provider's own `moveDocument`. The hidden JPEG and the sidecar go along: the sidecar is copied
+and checked first and its old copy removed last. Nothing is replaced: a photo stays, with the
+reason, when the other folder has its name or would mix up two photos' edits, and a move that
+fails halfway is put back. Photos that share one sidecar move together or not at all. Cached
+previews under both folders' `.maple/` are dropped for the moved names.
 
 ## Hardware keyboard
 

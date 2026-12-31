@@ -62,7 +62,8 @@ private fun SourceFolderRow(
 ) {
     val selected = entry.folder.uri == state.folder?.uri
     val open = tree.expanded[entry.key] == true
-    val expandable = tree.children[entry.key]?.isNotEmpty() != false
+    val expandable = !tree.children[entry.key].isNullOrEmpty() || tree.errors[entry.key] != null
+    LaunchedEffect(entry.key) { tree.load(entry.folder) }
     val depth = entry.ancestors.size
     Row(
         Modifier.fillMaxWidth()
@@ -116,7 +117,7 @@ private fun SourceFolderRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (tree.loading[entry.key] == true)
+            if (open && tree.loading[entry.key] == true)
                 CircularProgressIndicator(
                     Modifier.size(12.dp),
                     strokeWidth = 1.dp,

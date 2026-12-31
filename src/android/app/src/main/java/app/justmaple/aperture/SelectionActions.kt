@@ -19,27 +19,63 @@ import kotlinx.coroutines.withContext
 /** Writes one rating or flag to every checked photo's sidecar, leaving everything else in it alone. */
 fun MapleViewModel.markSelection(photos: List<Photo>, attribute: String, value: String?) {
     viewModelScope.launch {
-        if (!flush()) return@launch
-        val failed =
-            photos.mapNotNull { photo ->
-                try {
-                    withContext(NonCancellable) {
-                        val loaded = library.loadSidecar(photo)
-                        if (loaded.document.attribute(attribute) != value)
-                            library.save(photo, loaded.document.withAttribute(attribute, value), loaded.baseline)
-                    }
-                    null
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    "${photo.name}: ${failure.message ?: "Could not save"}"
-                }
-            }
-        browseSelection.marked()
-        if (photos.any { it.uri == state.value.selected?.uri }) reloadSavedEdits()
-        if (failed.isNotEmpty())
-            report(IllegalStateException("${failed.size} of ${photos.size} photos were not changed.\n${failed.joinToString("\n")}"))
+        browseSelection.whileWriting { markAll(photos, attribute, value) }
     }
+}
+
+private suspend fun MapleViewModel.markAll(photos: List<Photo>, attribute: String, value: String?) {
+    if (!flush()) return
+    val failed =
+        photos.mapNotNull { photo ->
+            try {
+                withContext(NonCancellable) {
+                    val loaded = library.loadSidecar(photo)
+                    if (loaded.document.attribute(attribute) != value)
+                        library.save(photo, loaded.document.withAttribute(attribute, value), loaded.baseline)
+                }
+                null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                "${photo.name}: ${failure.message ?: "Could not save"}"
+            }
+        }
+    browseSelection.marked()
+    if (photos.any { it.uri == state.value.selected?.uri }) reloadSavedEdits()
+    if (failed.isNotEmpty())
+        report(IllegalStateException("${failed.size} of ${photos.size} photos were not changed.\n${failed.joinToString("\n")}"))
+}
+
+/** Moves the checked photos with their edits into [tree], a folder the reader picked, then reads the folder again. */
+fun MapleViewModel.moveSelection(photos: List<Photo>, tree: Uri) {
+    if (batchSettings.state.value.running)
+        return report(IllegalStateException("Wait for the batch paste to finish or cancel it before moving photos."))
+    viewModelScope.launch {
+        browseSelection.whileWriting { moveAll(photos, tree) }
+    }
+}
+
+private suspend fun MapleViewModel.moveAll(photos: List<Photo>, tree: Uri) {
+    if (!flush()) return
+    val folder = state.value.folder ?: return
+    val destination = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+    val moved = mutableSetOf<Uri>()
+    val failed =
+        photos.mapNotNull { photo ->
+            if (photo.uri in moved) return@mapNotNull null
+            try {
+                moved += library.move(photo, photos, destination)
+                null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                "${photo.name}: ${failure.message ?: "Could not move"}"
+            }
+        }
+    browseSelection.cancel()
+    if (state.value.folder?.uri == folder.uri) browse(folder).join()
+    if (failed.isNotEmpty())
+        report(IllegalStateException("${failed.size} of ${photos.size} photos were not moved.\n${failed.joinToString("\n")}"))
 }
 
 /** Develops each photo with its saved edits into [tree], a folder the reader picked; names never replace a file. */
@@ -53,15 +89,18 @@ internal fun MapleViewModel.exportSelection(
 ) {
     val progress = browseSelection.export
     if (progress.value?.running == true) return
-    progress.value = SelectionExport(photos.size)
+    val export = SelectionExport(photos.size)
+    fun update(next: (SelectionExport) -> SelectionExport) =
+        progress.update { if (it?.job === export.job) next(it) else it }
+    progress.value = export
     viewModelScope.launch {
         if (!flush()) {
-            progress.value = null
+            progress.update { if (it?.job === export.job) null else it }
             return@launch
         }
         val folder = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         for (photo in photos) {
-            if (progress.value?.running != true) break
+            if (progress.value?.takeIf { it.job === export.job }?.running != true) break
             val problem =
                 try {
                     exportInto(folder, photo, options, write)
@@ -71,9 +110,9 @@ internal fun MapleViewModel.exportSelection(
                 } catch (failure: Exception) {
                     "${photo.name}: ${failure.message ?: "Could not export"}"
                 }
-            progress.update { it?.next(problem) }
+            update { it.next(problem) }
         }
-        progress.update { it?.copy(running = false) }
+        update { it.copy(running = false) }
     }
 }
 

@@ -3,6 +3,7 @@ package app.justmaple.aperture.ui
 import android.media.ExifInterface
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -84,6 +85,21 @@ class PreviewBarTest {
     }
 
     @Test
+    fun aWideWindowKeepsMoreInTheBarAndAPhoneBesideClose() {
+        assertEquals(listOf(false, true, true, true),
+            listOf(PreviewBarLayout.Phone, PreviewBarLayout.Short, PreviewBarLayout.Tablet, PreviewBarLayout.Roomy).map { it.holdsMore })
+        val model = showSurface()
+        val more = compose.onNodeWithContentDescription("More photo actions").fetchSemanticsNode().boundsInRoot
+        val edit = compose.onNodeWithContentDescription("Edit").fetchSemanticsNode().boundsInRoot
+        val star = compose.onNodeWithContentDescription("Rate 5 stars").fetchSemanticsNode().boundsInRoot
+        assertTrue(star.right <= more.left && more.right <= edit.left)
+        assertTrue(more.top < edit.bottom && more.bottom > edit.top)
+        compose.onNodeWithTag("photo-header").onChildren().assertCountEquals(1)
+        compose.onNodeWithTag("canvas-zoom-indicator").assertDoesNotExist()
+        assertEquals(PhotoMode.Preview, model.state.value.mode)
+    }
+
+    @Test
     fun aPhoneStacksTheStripTheNameAndTheActions() {
         show(PreviewBarLayout.Phone, 400, 800)
         val name = bounds("preview-filename")
@@ -121,15 +137,21 @@ class PreviewBarTest {
 
     private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
-    private fun show(layout: PreviewBarLayout, width: Int, height: Int): MapleViewModel {
+    private fun showSurface() = show { model, state ->
+        PhotoSurface(model, state, tablet = true, showInspector = true, {}, {})
+    }
+
+    private fun show(layout: PreviewBarLayout, width: Int, height: Int) = show { model, state ->
+        Box(Modifier.size(width.dp, height.dp), Alignment.BottomStart) { PreviewBar(model, state, layout) }
+    }
+
+    private fun show(content: @Composable (MapleViewModel, MapleState) -> Unit): MapleViewModel {
         val app = RuntimeEnvironment.getApplication()
         val root = Folder(CountingTree.folder, "Photos")
         val model = MapleViewModel(app, PhotoLibrary(app), MaskTestRenderer(true), null) { listOf(root) }
         compose.setContent {
             val state by model.state.collectAsState()
-            MapleTheme {
-                Box(Modifier.size(width.dp, height.dp), Alignment.BottomStart) { PreviewBar(model, state, layout) }
-            }
+            MapleTheme { content(model, state) }
         }
         compose.waitUntil(5_000) { model.state.value.photos.size == 3 }
         val photos = model.state.value.photos.sortedBy { it.name }
