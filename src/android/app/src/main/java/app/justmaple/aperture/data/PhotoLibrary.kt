@@ -3,6 +3,7 @@ package app.justmaple.aperture.data
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.SystemClock
 import androidx.documentfile.provider.DocumentFile
@@ -235,6 +236,15 @@ class PhotoLibrary(
             output.write(chunk, 0, read)
         }
     }
+
+    /** Reads the photo's header in place, copying nothing; null when it can't be read that way. */
+    internal fun <T> header(photo: Photo, read: (ExifInterface) -> T): T? =
+        runCatching {
+                context.contentResolver.openAssetFileDescriptor(photo.uri, "r")?.use { opened ->
+                    opened.createInputStream().use { read(ExifInterface(it)) }
+                }
+            }
+            .getOrNull()
 
     /** Metadata reads retain the immutable original without creating a full OS-decoded raster. */
     suspend fun <T> withSourceMetadata(photo: Photo, action: suspend (File) -> T): T = originals.withLock {

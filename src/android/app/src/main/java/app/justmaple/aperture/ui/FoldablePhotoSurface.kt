@@ -2,11 +2,11 @@ package app.justmaple.aperture.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
@@ -14,7 +14,6 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun BookSplitPhotoSurface(scene: PhotoScene, posture: FoldablePosture) {
     val state = scene.state
-    val filmstrip = state.showFilmstrip && !scene.editing
     Row(
         Modifier.fillMaxSize()
             .background(MapleColors.canvas)
@@ -25,14 +24,23 @@ internal fun BookSplitPhotoSurface(scene: PhotoScene, posture: FoldablePosture) 
                 .fillMaxHeight()
                 .testTag("foldable-primary-pane"),
         ) {
-            SceneCanvas(scene, badgeBottomPadding = if (filmstrip) 76.dp else 12.dp)
-            if (filmstrip)
-                MapleGlass(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-                    RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                ) {
-                    HorizontalFilmstrip(scene.model, state)
-                }
+            val bar = PreviewBarLayout.of(posture.primaryPaneSpanDp, posture.windowHeightDp)
+            val density = LocalDensity.current
+            var barHeight by remember { mutableStateOf(0.dp) }
+            SceneCanvas(
+                scene,
+                badgeBottomPadding =
+                    if (scene.editing) 12.dp
+                    else (barHeight - bar.padding.calculateTopPadding() + 12.dp).coerceAtLeast(12.dp),
+            )
+            if (!scene.editing)
+                PreviewBar(
+                    scene.model,
+                    state,
+                    bar,
+                    Modifier.align(Alignment.BottomCenter)
+                        .onSizeChanged { barHeight = with(density) { it.height.toDp() } },
+                )
             SceneHeader(scene, RailLayout.Stacked, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
         }
         Spacer(
@@ -51,15 +59,7 @@ internal fun BookSplitPhotoSurface(scene: PhotoScene, posture: FoldablePosture) 
                 if (scene.editing && scene.showsPanel(RailLayout.Side))
                     ScenePanel(scene, RailLayout.Side, maxHeight, Modifier.fillMaxWidth())
                 else
-                    Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
-                            InfoPanel(state, scene.model.library, onExportSidecar = scene.onExportSidecar)
-                        }
-                        if (!scene.editing)
-                            MapleGlass(Modifier.fillMaxWidth().padding(top = 8.dp), CircleShape) {
-                                PreviewActions(scene.model, state)
-                            }
-                    }
+                    InfoPanel(state, scene.model.library, onExportSidecar = scene.onExportSidecar)
             }
             if (scene.editing) SceneRail(scene, row = false, Modifier.width(RAIL_WIDTH))
         }
@@ -95,16 +95,17 @@ internal fun TabletopSplitPhotoSurface(scene: PhotoScene, posture: FoldablePostu
                 .background(MapleColors.base)
                 .testTag("tabletop-bottom-pane"),
         ) {
-            if (state.showFilmstrip && !scene.editing)
-                MapleGlass(Modifier.fillMaxWidth()) { HorizontalFilmstrip(scene.model, state) }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
                 when {
                     !scene.showInspector ->
                         InfoPanel(state, scene.model.library, onExportSidecar = scene.onExportSidecar)
                     !scene.editing ->
-                        MapleGlass(Modifier.padding(16.dp).widthIn(max = 348.dp).fillMaxWidth(), CircleShape) {
-                            PreviewActions(scene.model, state)
-                        }
+                        PreviewBar(
+                            scene.model,
+                            state,
+                            PreviewBarLayout.of(posture.windowWidthDp, posture.windowHeightDp),
+                            fades = false,
+                        )
                     scene.showsPanel(layout) -> ScenePanel(scene, layout, maxHeight, Modifier.fillMaxWidth())
                 }
             }

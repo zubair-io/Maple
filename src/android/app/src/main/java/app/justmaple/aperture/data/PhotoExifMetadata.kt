@@ -1,6 +1,7 @@
 package app.justmaple.aperture.data
 
 import android.media.ExifInterface
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
@@ -30,6 +31,9 @@ data class PhotoExifMetadata(
                 captureDate,
             ).any { !it.isNullOrBlank() }
 
+    val captureDay: LocalDate?
+        get() = captureDate?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
     val cameraSummary: String?
         get() {
             val make = cameraMake?.trim().orEmpty()
@@ -45,31 +49,35 @@ private const val PHOTOGRAPHIC_SENSITIVITY_TAG = "PhotographicSensitivity"
 
 suspend fun readPhotoExif(library: PhotoLibrary, photo: Photo): PhotoExifMetadata = withContext(Dispatchers.IO) {
     try {
-      library.withSourceMetadata(photo) { file ->
-        val attrs = mutableMapOf<String, String?>()
-        file.inputStream().use { stream ->
-            val exif = ExifInterface(stream)
-            attrs["Make"] = exif.getAttribute(ExifInterface.TAG_MAKE)
-            attrs["Model"] = exif.getAttribute(ExifInterface.TAG_MODEL)
-            attrs["LensModel"] = exif.getAttribute(LENS_MODEL_TAG)
-            attrs["FocalLength"] = exif.getAttribute(ExifInterface.TAG_FOCAL_LENGTH)
-            attrs["FNumber"] = exif.getAttribute(ExifInterface.TAG_F_NUMBER)
-            attrs["ExposureTime"] = exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME)
-            attrs["Iso"] =
-                exif.getAttribute(ExifInterface.TAG_ISO_SPEED_RATINGS)
-                    ?: exif.getAttribute(PHOTOGRAPHIC_SENSITIVITY_TAG)
-            attrs["ImageWidth"] = exif.getAttribute(ExifInterface.TAG_IMAGE_WIDTH)
-            attrs["ImageLength"] = exif.getAttribute(ExifInterface.TAG_IMAGE_LENGTH)
-            attrs["DateTimeOriginal"] = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
-        }
-        parseExifAttributes(attrs)
-      }
+        library.withSourceMetadata(photo) { file -> file.inputStream().use { parseExif(ExifInterface(it)) } }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
         PhotoExifMetadata()
     }
 }
+
+/** What the photo's header says, read in place; empty where the provider can't seek in the file. */
+internal suspend fun readHeaderExif(library: PhotoLibrary, photo: Photo): PhotoExifMetadata =
+    withContext(Dispatchers.IO) { library.header(photo, ::parseExif) } ?: PhotoExifMetadata()
+
+private fun parseExif(exif: ExifInterface): PhotoExifMetadata =
+    parseExifAttributes(
+        mapOf(
+            "Make" to exif.getAttribute(ExifInterface.TAG_MAKE),
+            "Model" to exif.getAttribute(ExifInterface.TAG_MODEL),
+            "LensModel" to exif.getAttribute(LENS_MODEL_TAG),
+            "FocalLength" to exif.getAttribute(ExifInterface.TAG_FOCAL_LENGTH),
+            "FNumber" to exif.getAttribute(ExifInterface.TAG_F_NUMBER),
+            "ExposureTime" to exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME),
+            "Iso" to
+                (exif.getAttribute(ExifInterface.TAG_ISO_SPEED_RATINGS)
+                    ?: exif.getAttribute(PHOTOGRAPHIC_SENSITIVITY_TAG)),
+            "ImageWidth" to exif.getAttribute(ExifInterface.TAG_IMAGE_WIDTH),
+            "ImageLength" to exif.getAttribute(ExifInterface.TAG_IMAGE_LENGTH),
+            "DateTimeOriginal" to exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
+        )
+    )
 
 fun parseExifAttributes(attrs: Map<String, String?>): PhotoExifMetadata {
     val make = attrs["Make"]?.trim()?.takeIf { it.isNotEmpty() }
