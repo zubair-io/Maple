@@ -5,6 +5,9 @@
 // re-runs (debounced, in PanoMergeSession) when an option changes. A fresh
 // preview of a 21-frame set takes minutes, not milliseconds, so it always
 // shows staged progress and keeps the previous image visible underneath.
+//
+// A failed full stitch is reported here too, where its progress was: the end
+// of the options is usually scrolled out of view (#6914).
 
 import MapleLibrary
 import MapleTheme
@@ -17,6 +20,8 @@ struct PanoPreviewSection: View {
   var stitchProgress: PanoStitchProgress? = nil
   var maxImageHeight: CGFloat = PanoPreviewLayout.unmeasuredHeight
   let onRetry: () -> Void
+  /// Runs the full stitch again after it failed.
+  let onTryAgain: () -> Void
   var onOpenPanoSettings: (() -> Void)? = nil
 
   @State private var showsSeamEditor = false
@@ -41,6 +46,9 @@ struct PanoPreviewSection: View {
       }
       if let stitchProgress {
         stitchStatus(stitchProgress)
+      } else if case .error(let error) = session.state {
+        mergeFailure(error)
+        if session.isPreviewing { status }
       } else {
         status
       }
@@ -161,14 +169,34 @@ struct PanoPreviewSection: View {
   }
 
   @ViewBuilder
+  private func mergeFailure(_ error: PanoMergeSession.StitchError) -> some View {
+    failureMessage("Merge failed", error)
+      .accessibilityLabel("Panorama merge failed: \(error.message)")
+
+    Button("Try Again", action: onTryAgain)
+      .accessibilityLabel("Retry the panorama merge with the same settings")
+  }
+
+  @ViewBuilder
   private func failure(_ error: PanoMergeSession.StitchError) -> some View {
+    failureMessage("Preview failed", error)
+      .accessibilityLabel("Panorama preview failed: \(error.message)")
+
+    Button("Retry Preview", action: onRetry)
+      .disabled(session.isRunning)
+      .accessibilityLabel("Build the panorama preview again")
+  }
+
+  private func failureMessage(
+    _ title: String, _ error: PanoMergeSession.StitchError
+  ) -> some View {
     HStack(alignment: .top, spacing: 10) {
       MuiIcon(name: "warning", size: .sm, filled: true)
         .foregroundStyle(.red)
         .imageScale(.large)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 4) {
-        Text("Preview failed")
+        Text(title)
           .font(.subheadline.weight(.medium))
         Text(error.message)
           .font(.caption)
@@ -177,10 +205,5 @@ struct PanoPreviewSection: View {
     }
     .padding(.vertical, 4)
     .accessibilityElement(children: .combine)
-    .accessibilityLabel("Panorama preview failed: \(error.message)")
-
-    Button("Retry Preview", action: onRetry)
-      .disabled(session.isRunning)
-      .accessibilityLabel("Build the panorama preview again")
   }
 }
