@@ -19,6 +19,7 @@ struct RailEditorChrome: View {
   @State private var isFolded = false
   @State private var dragged: Tool?
   @Environment(\.editorShadesFoot) private var shadesFoot
+  @Environment(\.statusRegions) private var statusRegions
 
   var body: some View {
     GeometryReader { geometry in
@@ -28,7 +29,7 @@ struct RailEditorChrome: View {
         // A hidden panel shows no value, so the photo does.
         if isFolded { EditorValueHUD(state: state) }
         scopes(layout)
-        controls(layout, in: geometry.size)
+        controls(layout, in: geometry)
           .disabled(!state.session.hasLoadedSidecar)
         VStack(spacing: TransitTokens.space[1]) {
           RailEditorTopBar(
@@ -61,19 +62,27 @@ struct RailEditorChrome: View {
     .allowsHitTesting(false)
   }
 
-  @ViewBuilder private func controls(_ layout: RailEditorLayout, in size: CGSize) -> some View {
+  @ViewBuilder private func controls(_ layout: RailEditorLayout, in geometry: GeometryProxy)
+    -> some View
+  {
+    let size = geometry.size
     switch layout {
     case .side:
+      let columnTop = RailEditorLayout.statusColumnTop(
+        size: size, trailingInset: geometry.safeAreaInsets.trailing,
+        occlusions: geometry.statusRegions(window: statusRegions))
+      let top = columnTop ?? RailEditorLayout.sideTop(height: size.height)
       HStack(alignment: .top, spacing: TransitTokens.space[1] + 4) {
-        panel(layout, in: size)
+        panel(layout, in: size, sideTop: top)
         tools(layout)
           .frame(width: RailEditorLayout.railWidth)
           .background { railPlate }
       }
       .modifier(RailEditorFootprint())
-      .padding(.top, RailEditorLayout.sideTop(height: size.height))
+      .padding(.top, top)
       .padding(.trailing, 14)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+      .ignoresSafeArea(.container, edges: columnTop == nil ? [] : .trailing)
     case .stacked:
       VStack(spacing: TransitTokens.space[1] + 4) {
         panel(layout, in: size)
@@ -105,11 +114,13 @@ struct RailEditorChrome: View {
     }
   }
 
-  @ViewBuilder private func panel(_ layout: RailEditorLayout, in size: CGSize) -> some View {
+  @ViewBuilder private func panel(
+    _ layout: RailEditorLayout, in size: CGSize, sideTop: CGFloat = 0
+  ) -> some View {
     if !isFolded {
       RailEditorPanel(
         state: state, presets: presets, layout: layout,
-        maxHeight: layout.panelMaxHeight(in: size), dragged: $dragged,
+        maxHeight: layout.panelMaxHeight(in: size, sideTop: sideTop), dragged: $dragged,
         onFold: { isFolded = true }
       )
       .frame(width: layout.panelWidth(in: size))
