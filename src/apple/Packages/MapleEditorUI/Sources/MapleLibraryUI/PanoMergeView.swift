@@ -36,10 +36,6 @@ import MapleLibrary
 import MapleUI
 import SwiftUI
 
-#if os(macOS)
-  import AppKit
-#endif
-
 // MARK: - PanoMergeView
 
 public struct PanoMergeView: View {
@@ -86,13 +82,6 @@ public struct PanoMergeView: View {
         optionsSection
         PanoOutputSizeSection(session: session)
         if session.stitcher.supportsEdges { PanoEdgesSection(session: session) }
-
-        switch session.state {
-        case .idle, .finishingAlignment, .running, .error:
-          EmptyView()
-        case .done(let result):
-          resultSection(result: result)
-        }
       }
       .formStyle(.grouped)
       .safeAreaInset(edge: .top, spacing: 0) {
@@ -294,57 +283,6 @@ public struct PanoMergeView: View {
 
     } header: {
       Text("Options")
-    }
-  }
-
-  @ViewBuilder
-  private func resultSection(result: PanoResult) -> some View {
-    Section {
-      HStack {
-        MuiIcon(name: "check_circle", size: .sm, filled: true)
-          .foregroundStyle(.green)
-          .imageScale(.large)
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 2) {
-          Text("Panorama complete")
-            .font(.subheadline.weight(.medium))
-          Text(result.outputURL.lastPathComponent)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-      }
-      .padding(.vertical, 4)
-
-      Text(result.reportSummary)
-        .font(.caption)
-        .foregroundStyle(.secondary)
-
-      PanoMatcherNote(
-        matcher: result.matcher, onThisDevice: session.stitcher.runsInDeviceMemory,
-        onOpenPanoSettings: guardedOpenPanoSettings)
-
-      if let reason = result.edges?.boundaryWarpReason {
-        HStack(alignment: .firstTextBaseline, spacing: MuiTokens.spacingXs) {
-          MuiIcon(name: "info", size: .sm, color: MuiTokens.warn)
-            .accessibilityHidden(true)
-          MuiText(reason, variant: .body, color: .warning)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("pano-boundary-warp-result-reason")
-      }
-
-      // M5 (complete): tapping Done (toolbar) calls onComplete which
-      // hands outputURL to BrowseViewModel.injectPanoResult — the
-      // panorama appears in the library grid and is auto-selected.
-      // "Show in Finder" is macOS-only: there is no Finder on iOS.
-      #if os(macOS)
-        Button("Show in Finder") {
-          NSWorkspace.shared.activateFileViewerSelecting([result.outputURL])
-        }
-        .accessibilityLabel("Reveal panorama output in Finder")
-      #endif
-    } header: {
-      Text("Result")
     }
   }
 }
