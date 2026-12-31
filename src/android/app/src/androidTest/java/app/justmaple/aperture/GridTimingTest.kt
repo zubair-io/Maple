@@ -105,8 +105,8 @@ class GridTimingTest {
                 var start = System.nanoTime()
                 showGrid()
                 compose.waitForIdle()
+                millisUntil { tiles() > 0 }
                 visible = tiles()
-                check(visible > 0) { "The grid composed no tile" }
                 millisUntil { placeholders() == 0 }
                 firstTiles += sinceMillis(start)
                 millisUntil { badges() >= visible }

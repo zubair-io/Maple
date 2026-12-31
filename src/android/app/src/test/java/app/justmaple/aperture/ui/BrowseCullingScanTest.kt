@@ -124,7 +124,7 @@ class BrowseCullingScanTest {
         var selected by mutableStateOf<Photo?>(null)
         var marks = emptyMap<String, PhotoCulling>()
         compose.setContent {
-            marks = rememberBrowseCulling(scan, photos, selected, XmpDocument(), documentLoaded = false)
+            marks = rememberBrowseCulling(scan, photos, selected, XmpDocument(), documentLoaded = false, marksWritten = 0)
         }
         compose.waitUntil(20_000) { marks.size == 500 }
         val readsAfterFirstScan = opens.get()
@@ -144,7 +144,7 @@ class BrowseCullingScanTest {
         var document by mutableStateOf(XmpDocument())
         var marks = emptyMap<String, PhotoCulling>()
         compose.setContent {
-            marks = rememberBrowseCulling(scan, photos, photos[4], document, documentLoaded = true)
+            marks = rememberBrowseCulling(scan, photos, photos[4], document, documentLoaded = true, marksWritten = 0)
         }
         compose.waitUntil(20_000) { marks.size == 500 }
         val reads = opens.get()

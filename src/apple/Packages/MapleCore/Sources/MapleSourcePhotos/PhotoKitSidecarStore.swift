@@ -35,6 +35,8 @@ public actor PhotoKitSidecarStore: WorkflowSidecarStoreProtocol {
     return try await writer.loadIfPresent()
   }
 
+  public func discardLoaded() async { await writer.discardLoaded() }
+
   public func update(model: AdjustmentModel, culling: CullingState) async {
     await writer.update(model: model, culling: culling)
   }

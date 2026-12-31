@@ -5,17 +5,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.justmaple.aperture.*
@@ -28,8 +25,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun MapleShell(model: MapleViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf("Library") }
-    var query by rememberSaveable { mutableStateOf("") }
+    val screens = rememberSaveableStateHolder()
     var recovery by rememberSaveable { mutableStateOf<String?>(null) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var sourcesVisible by rememberSaveable { mutableStateOf(true) }
@@ -41,7 +37,7 @@ fun MapleShell(model: MapleViewModel) {
     val folderTree = remember(model.library, scope) { FolderTree(model.library, scope) }
     LaunchedEffect(state.sources, state.folder, state.folderTrail, state.folders, state.loading) {
         folderTree.syncSources(state.sources)
-        if (!state.loading) state.folder?.let { folderTree.seed(it, state.folders) }
+        if (!state.loading) state.folder?.let { folderTree.show(it, state.folders) }
         folderTree.reveal(state.folderTrail)
     }
     val folderPicker =
@@ -82,7 +78,6 @@ fun MapleShell(model: MapleViewModel) {
             state,
             folderTree,
             onSelect = {
-                tab = "Library"
                 model.browse(it.folder, it.ancestors)
                 scope.launch { drawer.close() }
             },
@@ -98,24 +93,15 @@ fun MapleShell(model: MapleViewModel) {
                     photoPicker.launch(arrayOf("image/*", "application/octet-stream"))
                 }
             },
-            onClose = {
-                if (pinnedSources) sourcesVisible = false else scope.launch { drawer.close() }
-            },
+            onClose = { scope.launch { drawer.close() }; Unit }.takeUnless { pinnedSources },
         )
     }
-    val density = LocalDensity.current
-    var tabBarHeight by remember { mutableStateOf(0.dp) }
     val content: @Composable () -> Unit = {
-        val floatingTabs = !tablet && browsing
         Column(
-            Modifier.fillMaxSize().background(MapleColors.background).windowInsetsPadding(
-                when {
-                    // Text over a photo is typed in dialogs; the keyboard must not relayout the editor behind them.
-                    !browsing -> WindowInsets.systemBars.union(WindowInsets.displayCutout)
-                    floatingTabs -> WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-                    else -> WindowInsets.safeDrawing
-                }
-            )
+            Modifier.fillMaxSize()
+                .background(if (state.mode == PhotoMode.Preview) MapleColors.canvas else MapleColors.background)
+                // The keyboard never relays out what is behind it; the grid makes its own room for it.
+                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
         ) {
             state.error?.let { message ->
                 // Message first, actions on their own wrapping row: up to four
@@ -145,7 +131,11 @@ fun MapleShell(model: MapleViewModel) {
                         Box(
                             Modifier.width(sidebarWidth)
                                 .fillMaxHeight()
-                                .background(MapleColors.sidebar),
+                                .drawBehind {
+                                    val line = 1.dp.toPx()
+                                    drawRect(MapleColors.border, Offset(size.width - line, 0f), Size(line, size.height))
+                                }
+                                .padding(end = 1.dp),
                         ) {
                             sidebar()
                         }
@@ -155,36 +145,15 @@ fun MapleShell(model: MapleViewModel) {
                     }
                     Column(Modifier.weight(1f)) {
                         if (browsing) {
-                            LibraryHeader(
-                                if (tab == "Library")
-                                    state.folder?.let { "Library — ${it.name}" } ?: "Library"
-                                else tab,
-                                tablet,
-                                onSources = {
-                                    if (posture.canPinSourcesSidebar || posture.isBookSplit)
-                                        sourcesVisible = !sourcesVisible
-                                    else scope.launch { drawer.open() }
-                                },
-                                onSearch = { tab = "Search" },
-                                onSettings = { settingsOpen = true },
-                                onFolder = { folderPicker.launch(null) },
-                            )
-                            when (tab) {
-                                "Search" ->
-                                    Column(Modifier.padding(bottom = tabBarHeight)) {
-                                        LocalFolderSearch(query, { query = it }, model, state) {
-                                            folderPicker.launch(null)
-                                        }
-                                    }
-                                else ->
-                                    BrowseGrid(
-                                        model,
-                                        state,
-                                        state.photos,
-                                        state.folders,
-                                        folderPicker = { folderPicker.launch(null) },
-                                        bottomInset = if (floatingTabs) tabBarHeight else 0.dp,
-                                    )
+                            screens.SaveableStateProvider("browse") {
+                                BrowseGrid(
+                                    model,
+                                    state,
+                                    state.photos,
+                                    state.folders,
+                                    folderPicker = { folderPicker.launch(null) },
+                                    onSettings = { settingsOpen = true },
+                                )
                             }
                         } else {
                             PhotoSurface(
@@ -211,50 +180,16 @@ fun MapleShell(model: MapleViewModel) {
                             )
                         }
                 }
-                if (floatingTabs) {
-                    Row(
-                        Modifier.align(Alignment.BottomCenter)
-                            .onSizeChanged { tabBarHeight = with(density) { it.height.toDp() } }
-                            .navigationBarsPadding()
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 8.dp)
-                            .background(
-                                MapleColors.surface,
-                                androidx.compose.foundation.shape.CircleShape,
-                            ),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        for ((label, icon) in
-                            listOf(
-                                "Library" to Icons.Outlined.PhotoLibrary,
-                                "Search" to Icons.Outlined.Search,
-                                "Settings" to Icons.Outlined.Settings,
-                            )) {
-                            Column(
-                                Modifier.weight(1f)
-                                    .clickable {
-                                        if (label == "Settings") settingsOpen = true else tab = label
-                                    }
-                                    .padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Icon(
-                                    icon,
-                                    label,
-                                    tint = if (tab == label) MapleColors.primary else MapleColors.muted,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                Text(
-                                    label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color =
-                                        if (tab == label) MapleColors.primary else MapleColors.muted,
-                                )
-                            }
-                        }
-                    }
-                }
             }
+            if (browsing)
+                BrowsePathLine(
+                    state.folderTrail,
+                    onSources = {
+                        if (posture.canPinSourcesSidebar || posture.isBookSplit) sourcesVisible = !sourcesVisible
+                        else scope.launch { drawer.open() }
+                    },
+                    onFolder = { model.browse(it) },
+                )
         }
     }
     if (recovery != null)
@@ -304,7 +239,7 @@ fun MapleShell(model: MapleViewModel) {
         drawerState = drawer,
         drawerContent = {
             ModalDrawerSheet(
-                drawerContainerColor = MapleColors.sidebar,
+                drawerContainerColor = MapleColors.background,
                 modifier = Modifier.width(300.dp),
             ) {
                 if (!pinnedSources) sidebar()

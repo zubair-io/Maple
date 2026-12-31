@@ -63,6 +63,12 @@ internal class FolderTree(private val library: PhotoLibrary, private val scope: 
         errors.remove(key)
     }
 
+    /** The open folder's row opens with it, so the tree shows where one can go next. */
+    fun show(folder: Folder, folders: List<Folder>) {
+        seed(folder, folders)
+        if (folders.isNotEmpty()) expanded[folder.uri.toString()] = true
+    }
+
     fun reveal(trail: List<Folder>) {
         trail.dropLast(1).forEach { folder ->
             expanded[folder.uri.toString()] = true

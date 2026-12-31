@@ -280,10 +280,9 @@ internal fun PhotoCanvas(
                 )
             }
         }
-        if (state.selected != null) {
+        if (state.selected != null && (nativeReady || zoomState.isZoomed)) {
             CanvasZoomBadge(
                 label = when {
-                    !zoomState.isZoomed && !nativeReady -> null
                     zoomState.isZoomed && !nativeReady -> if (state.nativeDimensionsLoading) "Reading original…" else "Preview only"
                     state.nativeDetailError != null && zoomState.isZoomed -> "${zoomState.badgeLabel(imageDims.first, imageDims.second, viewportPxW, viewportPxH)} · Preview only"
                     state.nativeDetailBusy && zoomState.isZoomed -> "${zoomState.badgeLabel(imageDims.first, imageDims.second, viewportPxW, viewportPxH)} · Refining"

@@ -2,21 +2,13 @@ package app.justmaple.aperture.ui
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,7 +41,7 @@ fun PhotoSurface(
     when (posture.kind) {
         PostureKind.BookVerticalSplit -> BookSplitPhotoSurface(scene, posture)
         PostureKind.TabletopHorizontalSplit -> TabletopSplitPhotoSurface(scene, posture)
-        PostureKind.Normal -> FullPhotoSurface(scene, wide = tablet || posture.isWideLayout)
+        PostureKind.Normal -> FullPhotoSurface(scene)
     }
 }
 
@@ -101,12 +93,12 @@ internal fun SceneCanvas(
     )
 
 @Composable
-internal fun SceneHeader(scene: PhotoScene, layout: RailLayout, modifier: Modifier) =
+internal fun SceneHeader(scene: PhotoScene, layout: RailLayout, modifier: Modifier, more: Boolean = true) =
     if (scene.editing)
         EditorTopBar(
             scene.model, scene.state, scene.rail, layout, scene.histogram, scene.onInfo, scene.onExport, modifier, scene.zoomState,
         )
-    else FloatingPhotoHeader(scene.model, scene.state, scene.onInfo, scene.onExport, modifier, scene.zoomState)
+    else PreviewTopControls(scene.model, scene.state, scene.onInfo, scene.onExport, modifier, scene.zoomState, more)
 
 @Composable
 internal fun SceneRail(scene: PhotoScene, row: Boolean, modifier: Modifier = Modifier) =
@@ -117,16 +109,16 @@ internal fun ScenePanel(scene: PhotoScene, layout: RailLayout, maxHeight: Dp, mo
     EditorPanel(scene.model, scene.state, scene.rail, layout, maxHeight, modifier)
 
 @Composable
-private fun FullPhotoSurface(scene: PhotoScene, wide: Boolean) {
+private fun FullPhotoSurface(scene: PhotoScene) {
     val state = scene.state
+    val density = LocalDensity.current
     val editing = scene.editing
     BoxWithConstraints(Modifier.fillMaxSize().background(MapleColors.canvas)) {
         val width = maxWidth
         val height = maxHeight
         val layout = RailLayout.of(width, height)
-        // Preview only: a phone turned sideways takes the tablet's floating chrome.
-        val regular = (wide && width >= 600.dp) || (width > height && width >= SIDEWAYS_MIN_WIDTH)
-        val floatingFilmstrip = !editing && regular && state.showFilmstrip
+        val bar = PreviewBarLayout.of(width, height)
+        var barHeight by remember { mutableStateOf(0.dp) }
         val canvasAboveControls = editing && (layout == RailLayout.Ruler || (layout == RailLayout.Stacked && scene.authoring))
         val sideReach = RAIL_WIDTH + 38.dp + if (scene.showsPanel(layout)) layout.panelWidth(width) + 12.dp else 0.dp
         val clearance =
@@ -141,13 +133,10 @@ private fun FullPhotoSurface(scene: PhotoScene, wide: Boolean) {
             SceneCanvas(
                 scene,
                 Modifier.fillMaxSize().padding(clearance),
-                badgeStartPadding = if (floatingFilmstrip) 136.dp else 12.dp,
+                badgeStartPadding = if (editing) 12.dp else bar.padding.calculateStartPadding(LocalLayoutDirection.current),
                 badgeBottomPadding =
-                    when {
-                        editing || regular -> 12.dp
-                        state.showFilmstrip -> 132.dp
-                        else -> 72.dp
-                    },
+                    if (editing) 12.dp
+                    else (barHeight - bar.padding.calculateTopPadding() + 12.dp).coerceAtLeast(12.dp),
             )
             when {
                 editing && layout == RailLayout.Ruler ->
@@ -159,10 +148,18 @@ private fun FullPhotoSurface(scene: PhotoScene, wide: Boolean) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), Alignment.Center) {
                         FloatingControls(scene, layout, width, height)
                     }
-                !editing && !regular && state.showFilmstrip ->
-                    MapleGlass(Modifier.fillMaxWidth(), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)) {
-                        HorizontalFilmstrip(scene.model, state)
-                    }
+                !editing ->
+                    PreviewBar(
+                        scene.model,
+                        state,
+                        bar,
+                        Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } },
+                        bleeds = true,
+                        more =
+                            if (bar.holdsMore) {
+                                { PhotoActionsMenu(scene.model, state, scene.onInfo, scene.onExport, scene.zoomState) }
+                            } else null,
+                    )
             }
         }
         if (editing && layout == RailLayout.Side)
@@ -177,25 +174,7 @@ private fun FullPhotoSurface(scene: PhotoScene, wide: Boolean) {
                 if (scene.showsPanel(layout)) ScenePanel(scene, layout, layout.panelMaxHeight(height))
                 SceneRail(scene, row = true)
             }
-        if (floatingFilmstrip)
-            FloatingFilmstrip(
-                scene.model,
-                state,
-                Modifier.align(Alignment.CenterStart)
-                    .padding(start = 12.dp)
-                    .heightIn(max = (height - 96.dp).coerceAtLeast(1.dp)),
-            )
-        if (!editing)
-            MapleGlass(
-                Modifier.align(Alignment.BottomCenter)
-                    .padding(bottom = if (!regular && state.showFilmstrip) 76.dp else 16.dp)
-                    .widthIn(max = 348.dp)
-                    .fillMaxWidth(),
-                CircleShape,
-            ) {
-                PreviewActions(scene.model, state)
-            }
-        SceneHeader(scene, layout, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+        SceneHeader(scene, layout, Modifier.align(Alignment.TopCenter).padding(top = 8.dp), more = !bar.holdsMore)
     }
 }
 
@@ -218,71 +197,6 @@ private fun FloatingControls(scene: PhotoScene, layout: RailLayout, width: Dp, h
             panel()
             SceneRail(scene, row = true, Modifier.width(panelWidth).editorPlate(fade))
         }
-}
-
-private val SIDEWAYS_MIN_WIDTH = 732.dp
-
-@Composable
-private fun FloatingFilmstrip(model: MapleViewModel, state: MapleState, modifier: Modifier) {
-    var collapsed by rememberSaveable { mutableStateOf(false) }
-    Row(modifier.testTag("photo-filmstrip"), verticalAlignment = Alignment.CenterVertically) {
-        if (!collapsed)
-            MapleGlass(Modifier.width(110.dp), RoundedCornerShape(14.dp)) {
-                LazyColumn(
-                    Modifier.padding(8.dp).heightIn(max = 460.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(state.navigationPhotos, key = { it.uri.toString() }) { photo ->
-                        PhotoThumbnail(
-                            photo,
-                            model.library,
-                            Modifier.width(94.dp)
-                                .height(63.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .border(
-                                    if (photo.uri == state.selected?.uri) 2.dp else 0.dp,
-                                    MapleColors.primary,
-                                    RoundedCornerShape(6.dp),
-                                )
-                                .clickable { model.open(photo) },
-                            revision = state.document.original.takeIf { photo == state.selected },
-                        )
-                    }
-                }
-            }
-        MapleGlass(shape = RoundedCornerShape(8.dp)) {
-            MuiIconButton(
-                if (collapsed) "Expand filmstrip" else "Collapse filmstrip",
-                if (collapsed) Icons.Outlined.ChevronRight else Icons.Outlined.ChevronLeft,
-            ) {
-                collapsed = !collapsed
-            }
-        }
-    }
-}
-
-@Composable
-internal fun HorizontalFilmstrip(model: MapleViewModel, state: MapleState) {
-    LazyRow(
-        Modifier.fillMaxWidth().height(64.dp).padding(5.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        items(state.navigationPhotos, key = { it.uri.toString() }) { photo ->
-            PhotoThumbnail(
-                photo,
-                model.library,
-                Modifier.size(54.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .border(
-                        if (photo.uri == state.selected?.uri) 2.dp else 0.dp,
-                        MapleColors.primary,
-                        RoundedCornerShape(4.dp),
-                    )
-                    .clickable { model.open(photo) },
-                revision = state.document.original.takeIf { photo == state.selected },
-            )
-        }
-    }
 }
 
 /**

@@ -35,7 +35,8 @@ object MapleColors {
     val error = color(UiTokens.error_text)
 
     val base = color(TransitTokens.base)
-    val plate = color(TransitTokens.raised).copy(alpha = .92f)
+    val tile = color(TransitTokens.raised)
+    val plate = tile.copy(alpha = .92f)
     val ink = color(TransitTokens.ink)
     val active = color(TransitTokens.active)
     val changed = color(TransitTokens.changed)
@@ -47,7 +48,13 @@ object MapleColors {
 }
 
 internal val Lato =
-    FontFamily(Font(R.font.lato_regular), Font(R.font.lato_bold, FontWeight.Bold))
+    FontFamily(
+        Font(R.font.lato_light, FontWeight.Light),
+        Font(R.font.lato_regular), 
+        Font(R.font.lato_bold, FontWeight.Bold),
+    )
+
+internal val Mono = FontFamily(Font(R.font.jetbrains_mono))
 
 @Composable
 fun MapleTheme(content: @Composable () -> Unit) {

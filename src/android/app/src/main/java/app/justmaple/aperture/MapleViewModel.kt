@@ -129,14 +129,13 @@ internal constructor(
             .onFailure(::fail)
     }
 
-    fun browse(folder: Folder, ancestors: List<Folder>? = null) {
+    fun browse(folder: Folder, ancestors: List<Folder>? = null) =
         viewModelScope.launch {
             sourcesKnown.await()
-            startBrowse(folder, ancestors)
+            startBrowse(folder, ancestors).join()
         }
-    }
 
-    private fun startBrowse(folder: Folder, ancestors: List<Folder>? = null) {
+    private fun startBrowse(folder: Folder, ancestors: List<Folder>? = null) =
         viewModelScope.launch {
             if (!flush()) return@launch
             val token = ++generation
@@ -164,7 +163,6 @@ internal constructor(
                 if (token == generation) fail(failure)
             }
         }
-    }
 
     fun openSingle(uri: Uri) = viewModelScope.launch {
         sourcesKnown.await()
@@ -202,6 +200,7 @@ internal constructor(
 
     private suspend fun open(photo: Photo, single: Boolean, visibleOrder: List<Photo>? = null) {
         if (!flush()) return
+        if (browseSelection.writing.value) return report(IllegalStateException("Wait until the selected photos are saved before opening a photo."))
         if (batchSettings.state.value.running) return report(IllegalStateException("Wait for the batch paste to finish or cancel it before opening a photo."))
         cancelNativeDetail()
         nativeDimensionsJob?.cancel()

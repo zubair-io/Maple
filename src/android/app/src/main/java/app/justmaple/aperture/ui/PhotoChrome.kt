@@ -5,12 +5,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Redo
-import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,7 +17,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.justmaple.aperture.*
@@ -42,55 +38,6 @@ internal fun MapleGlass(
         border = BorderStroke(.5.dp, MapleColors.borderHi.copy(alpha = .5f)),
         content = content,
     )
-}
-
-/** Preview's bar: back, the photo's name, Edit and the photo actions. */
-@Composable
-internal fun FloatingPhotoHeader(
-    model: MapleViewModel,
-    state: MapleState,
-    onInfo: () -> Unit,
-    onExport: () -> Unit,
-    modifier: Modifier = Modifier,
-    zoomState: CanvasZoomState? = null,
-) {
-    Row(
-        modifier
-            .widthIn(max = 600.dp)
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .testTag("photo-header"),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MapleGlass(shape = CircleShape) {
-            MuiIconButton("Back", Icons.AutoMirrored.Outlined.ArrowBack, onClick = model::back)
-        }
-        MapleGlass(Modifier.weight(1f).height(44.dp), CircleShape) {
-            Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    state.selected?.name.orEmpty(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontSize = 14.sp,
-                )
-            }
-        }
-        MapleGlass(shape = CircleShape) {
-            Row(
-                Modifier.padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MuiIconButton(
-                    "Edit",
-                    Icons.Outlined.Edit,
-                    enabled = state.documentLoaded && !state.loading,
-                    onClick = model::edit,
-                )
-                PhotoActionsMenu(model, state, onInfo, onExport, zoomState)
-            }
-        }
-    }
 }
 
 /** The ⋯ menu. [histogramShown] is null where the histogram is always on screen. */
@@ -146,6 +93,7 @@ internal fun PhotoActionsMenu(
                         zoomState.reset()
                     },
                 )
+            if (!editing) FlagMenuItems(model, state) { menu = false }
             DropdownMenuItem(
                 text = { Text("Copy settings") },
                 leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
@@ -217,6 +165,32 @@ internal fun PhotoActionsMenu(
             },
             onDismiss = { pasting = false },
         )
+}
+
+/** Preview's bar carries only the stars, so the flags live here. */
+@Composable
+private fun FlagMenuItems(model: MapleViewModel, state: MapleState, close: () -> Unit) {
+    val flag = state.document.attribute("papp:Flag")
+    DropdownMenuItem(
+        text = { Text(if (flag == "pick") "Remove pick" else "Pick photo") },
+        leadingIcon = { Icon(Icons.Outlined.Flag, null) },
+        enabled = state.canChangeMetadata,
+        modifier = Modifier.testTag("pick-button").semantics { selected = flag == "pick" },
+        onClick = {
+            close()
+            model.togglePick()
+        },
+    )
+    DropdownMenuItem(
+        text = { Text(if (flag == "reject") "Remove reject" else "Reject photo") },
+        leadingIcon = { Icon(Icons.Outlined.Block, null) },
+        enabled = state.canChangeMetadata,
+        modifier = Modifier.testTag("reject-button").semantics { selected = flag == "reject" },
+        onClick = {
+            close()
+            model.toggleReject()
+        },
+    )
 }
 
 @Composable

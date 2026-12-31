@@ -40,6 +40,9 @@ public struct BrowseHeaderModel {
   /// Draws the path line along the foot; false for a host that shows where
   /// you are itself.
   let showsPathLine: Bool
+  /// Names the folder in the head over its grid; false leaves one short row
+  /// of tools, for a host that names the folder itself.
+  let showsTitle: Bool
 
   public init(
     title: String,
@@ -54,7 +57,8 @@ public struct BrowseHeaderModel {
     onNewFolder: ((URL, String) -> Void)? = nil,
     onImport: ((URL) -> Void)? = nil,
     onOpenAncestor: ((URL) -> Void)? = nil,
-    showsPathLine: Bool = true
+    showsPathLine: Bool = true,
+    showsTitle: Bool = true
   ) {
     self.title = title
     self.style = style
@@ -69,6 +73,7 @@ public struct BrowseHeaderModel {
     self.onImport = onImport
     self.onOpenAncestor = onOpenAncestor
     self.showsPathLine = showsPathLine
+    self.showsTitle = showsTitle
   }
 
   /// Whether the trailing group has any button to show, so an empty glass

@@ -29,6 +29,8 @@ package struct BrowseHead: View {
   package static let margin = TransitTokens.space[5]
   /// Under this the title sits above the controls, and days get a header bar.
   package static let narrow: CGFloat = 600
+  /// From here the summary and the tools share a line with no name on it.
+  static let oneRow: CGFloat = 440
   /// From here the filter field has room for its shortcut.
   static let roomy: CGFloat = 1000
 
@@ -43,6 +45,11 @@ package struct BrowseHead: View {
   private var isNarrow: Bool { width > 0 && width < Self.narrow }
   /// A phone on its side, or a folding one opened, has the pane's width.
   private var stacks: Bool { model.style == .phone && (width == 0 || isNarrow) }
+  private var isOneRow: Bool {
+    !model.showsTitle && !stacks && (width == 0 || width >= Self.oneRow)
+  }
+  /// Little space above and below: a phone's head, or one with no name in it.
+  private var isLow: Bool { stacks || isShort || !model.showsTitle }
   private var isRoomy: Bool { width >= Self.roomy }
   private var filters: Bool {
     readMetadata != nil && (!vm.assets.isEmpty || vm.offersSearchScope)
@@ -53,6 +60,8 @@ package struct BrowseHead: View {
     VStack(alignment: .leading, spacing: TransitTokens.space[1]) {
       if stacks {
         phoneHead
+      } else if isOneRow {
+        toolRow
       } else {
         paneHead.dynamicTypeSize(...(isShort ? .accessibility1 : .accessibility5))
       }
@@ -63,8 +72,8 @@ package struct BrowseHead: View {
       }
     }
     .padding(.horizontal, style.margin)
-    .padding(.top, stacks || isShort ? TransitTokens.space[2] : Self.topInset)
-    .padding(.bottom, TransitTokens.space[stacks || isShort ? 1 : 3])
+    .padding(.top, isLow ? TransitTokens.space[2] : Self.topInset)
+    .padding(.bottom, TransitTokens.space[isLow ? 1 : 3])
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(MuiTokens.bg)
     .modifier(
@@ -80,7 +89,7 @@ package struct BrowseHead: View {
   /// scroll, so large type is held to what leaves them room.
   private var phoneHead: some View {
     VStack(alignment: .leading, spacing: TransitTokens.space[1]) {
-      title
+      if model.showsTitle { title }
       HStack(spacing: 0) {
         if !filters { Spacer(minLength: 0) }
         controls
@@ -110,13 +119,25 @@ package struct BrowseHead: View {
       .accessibilityIdentifier("browse-summary")
   }
 
+  /// Without the name, what the folder holds and the tools share one line.
+  private var toolRow: some View {
+    HStack(spacing: TransitTokens.space[3]) {
+      summary(vm.summaryLine(shown: shown))
+      Spacer(minLength: 0)
+      controls
+        .fixedSize(horizontal: true, vertical: false)
+        .padding(.trailing, -TransitTokens.space[1])
+    }
+    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+  }
+
   private var paneHead: some View {
     let layout =
       isNarrow
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: TransitTokens.space[1]))
       : AnyLayout(HStackLayout(alignment: .top, spacing: TransitTokens.space[3]))
     return layout {
-      title
+      if model.showsTitle { title }
       if !isNarrow { Spacer(minLength: 0) }
       VStack(alignment: .trailing, spacing: 0) {
         controls
@@ -159,7 +180,7 @@ package struct BrowseHead: View {
     HStack(spacing: TransitTokens.space[0]) {
       if filters {
         BrowseFilterField(vm: vm, state: filter, isFocused: $isFieldFocused, showsKeys: isRoomy)
-          .frame(width: isNarrow || stacks ? nil : isRoomy ? 200 : 116)
+          .frame(width: (isNarrow && !isOneRow) || stacks ? nil : isRoomy ? 200 : 116)
       }
       if let onSearch = model.onSearch {
         iconButton("search", label: "Search", id: "search-toggle", action: onSearch)

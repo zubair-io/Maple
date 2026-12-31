@@ -83,9 +83,11 @@ fun PhotoThumbnail(
     revision: String? = null,
     pick: Int? = null,
     rating: Int? = null,
+    marksPair: Boolean = true,
+    over: Modifier = Modifier,
 ) {
     val tile = rememberTileImage(photo, library.tiles, fit, revision)
-    Box(modifier.background(MapleColors.raised), contentAlignment = Alignment.Center) {
+    Box(modifier.background(if (fit) MapleColors.canvas else MapleColors.raised), contentAlignment = Alignment.Center) {
         val loaded = tile.image
         if (loaded != null)
             Image(
@@ -102,7 +104,7 @@ fun PhotoThumbnail(
                 strokeWidth = 1.dp,
                 color = MapleColors.muted,
             )
-        if (!fit && photo.companion != null)
+        if (!fit && marksPair && photo.companion != null)
             Text(
                 "RAW+JPEG",
                 Modifier.align(Alignment.TopEnd).padding(4.dp)
@@ -120,6 +122,7 @@ fun PhotoThumbnail(
                 marksRating ?: 0,
                 Modifier.align(Alignment.BottomStart),
             )
+        if (over != Modifier) Box(Modifier.matchParentSize().then(over))
     }
 }
 

@@ -177,6 +177,16 @@
       XCTAssertTrue(enabled(actions(vm, dims: false)).contains("merge-panorama"))
     }
 
+    func testEditMetadataNeedsAHostForPhotosThatAreNotOnTheDevice() {
+      let vm = selection([sourceless("a.dng", id: "host:a", provenance: nil), local("b.dng")])
+      vm.selectedIDs = Set(vm.assets.map(\.id))
+      var both = actions(vm)
+      XCTAssertFalse(enabled(both).contains("edit-metadata"))
+      both.metadataHost = BatchMetadataHost(
+        handles: { $0.stableID == "host:a" }, readSidecar: { _ in nil }, write: { _, _ in [:] })
+      XCTAssertTrue(enabled(both).contains("edit-metadata"))
+    }
+
     func testClipboardScopeMustMatchConnectedLibraryForPaste() {
       let clipboard = AdjustmentClipboard()
       let asset = local("target.dng")

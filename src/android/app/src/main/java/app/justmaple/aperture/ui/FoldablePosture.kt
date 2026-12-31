@@ -65,7 +65,7 @@ data class FoldablePosture(
                 (windowWidthDp >= 600.dp && windowHeightDp >= 500.dp)
 
     val canPinSourcesSidebar: Boolean
-        get() = isWideLayout && !isBookSplit && windowWidthDp >= 1000.dp
+        get() = isWideLayout && !isBookSplit && windowWidthDp >= 760.dp
 
     val canInlineInfoPanel: Boolean
         get() = isWideLayout && !isBookSplit && windowWidthDp >= 900.dp

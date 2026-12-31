@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github/workflows"
 
 SENSITIVE_ENVIRONMENTS = (
+    (re.compile(r"^MSSTORE_"), "microsoft-store"),
     (re.compile(r"^(VERSION_SYNC_TOKEN|AZURE_(CLIENT|TENANT|TS)_)"), "release"),
     (re.compile(r"^(MACOS_CERT_P12|APPSTORE_)"), "apple-signing"),
     (re.compile(r"^ANDROID_UPLOAD_"), "android-signing"),

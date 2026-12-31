@@ -11,8 +11,8 @@ selects Auto/Neutral, supports undo/redo, persists XMP, and exports JPEG/XMP.
 The editor follows the Transit 5.4 design: a rail with Light, Color, Effects, Detail,
 Crop and More, and one panel for the open tool (see [Editor](#editor)). Its sliders are
 listed explicitly, so schema growth never adds one (#4662).
-Phone navigation is Library / Search / Settings with a sources drawer.
-Tablets use a sources column while browsing and a vertical filmstrip in Preview. Search filters names in the open folder. The app has no server connection.
+The folder screen, selecting and Preview follow it too (see [Folder screen](#folder-screen)).
+The app has no server connection.
 Device-library backup, brush and person masks, and remaining
 specialized editor surfaces are not implemented; the per-surface status is
 the audit on #4623, which remains open. Android delegates
@@ -83,9 +83,11 @@ element, foreign bytes included, is kept. On a JPEG/PNG/TIFF/WebP target the RAW
 fields raw-core rejects for rasters (`AdjustmentFields.rasterRestricted`) are skipped.
 After a paste the slider values come from the native model for the pasted XMP
 (`PreviewRenderer.modelValues`), so white balance reads on the target camera's scale.
-Browse supports long-press selection on phones and tablets, tap-to-toggle, Select all
-of the filtered photos, Clear, and Cancel. Its selection bar offers Paste settings
-when settings have been copied in the editor. The same group picker reviews the
+Browse selects with the head's Select button or a long press, then taps toggle. A bar floats
+over the photos with the count, a rating, a flag, Move to (from 560 dp), Export and Done; More holds Select all of
+the filtered photos, Clear, and Paste settings when settings have been copied in the editor.
+Rating and flagging write only that attribute to each sidecar (`SelectionActions.kt`), and no
+photo opens until they are written. Export develops each photo into a folder the reader picks, never over an existing file. The same group picker reviews the
 selection's current → incoming values, marking mixed values explicitly. Selection
 survives layout changes, excludes photos hidden by filters, and resets on a folder
 change. Back cancels selection without opening a photo.
@@ -103,6 +105,27 @@ Photos cannot be opened until a running batch finishes or is cancelled, so an ed
 cannot retain the pre-paste document and an obsolete conditional-save baseline.
 Each confirmed photo write also changes that photo's Browse thumbnail revision,
 so visible previews reload the saved sidecar without leaving the folder.
+
+## Folder screen
+
+`BrowseGrid` (`ui/FolderBrowser.kt`) is one fixed head over one lazy grid. The head
+(`ui/BrowseHead.kt`) holds the folder's name, a filter by name whose chips narrow by flag
+and rating, Select and More; More holds the grouping (day, camera, nothing), the sort and
+the thumbnail size. Each folder keeps its own grouping and sort on the device. The grid's
+cells come from `browseCells`: folder tiles, then each section's heading and its photos on
+justified lines at their own shapes. Dates, cameras and shapes come from the files' headers
+through `PhotoFactsReader`; photos not read yet wait in a last group. From 560 dp the days
+stand in a gutter beside their photos. The path along the foot leads back up, and its camera
+opens the sources, which stay pinned from 760 dp. The Rust grid option draws its square tiles
+under the same head, without sections.
+
+**Move to** asks for a folder with the system picker and moves the checked photos there
+(`data/PhotoMove.kt`). Both folders must be on the same storage, because the move is the
+provider's own `moveDocument`. The hidden JPEG and the sidecar go along: the sidecar is copied
+and checked first and its old copy removed last. Nothing is replaced: a photo stays, with the
+reason, when the other folder has its name or would mix up two photos' edits, and a move that
+fails halfway is put back. Photos that share one sidecar move together or not at all. Cached
+previews under both folders' `.maple/` are dropped for the moved names.
 
 ## Hardware keyboard
 

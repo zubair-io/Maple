@@ -94,19 +94,23 @@ class BrowseSelectionTest {
             compose.onNodeWithText("2 selected").assertExists()
             tile(targets.first()).performClick()
             compose.onNodeWithText("1 selected").assertExists()
+            compose.onNodeWithTag("browse-more").performClick()
             compose.onNodeWithTag("browse-select-none").performClick()
             compose.onNodeWithText("0 selected").assertExists()
             compose.onNodeWithTag("browse-selection-cancel").performClick()
             compose.onNodeWithTag("browse-selection-bar").assertDoesNotExist()
 
+            compose.onNodeWithTag("browse-filter-field").performClick()
             compose.onNodeWithTag("grid-filter-picks").performClick()
             compose.waitUntil(30_000) {
                 compose.onAllNodesWithTag("browse-photo-${excluded.name}").fetchSemanticsNodes().isEmpty() &&
                     compose.onAllNodesWithTag("browse-photo-${targets.first().name}").fetchSemanticsNodes().size == 1
             }
             select(targets.first())
+            compose.onNodeWithTag("browse-more").performClick()
             compose.onNodeWithTag("browse-select-all").performClick()
             compose.onNodeWithText("2 selected").assertExists()
+            compose.onNodeWithTag("browse-more").performClick()
             compose.onNodeWithTag("browse-paste-settings").performClick()
             compose.waitUntil(30_000) {
                 compose.onAllNodesWithTag("paste-settings-dialog").fetchSemanticsNodes().size == 1

@@ -15,6 +15,7 @@ import java.io.StringReader
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -62,6 +63,7 @@ class PhotoLibrary(
                 BitmapFactory.decodeFileDescriptor(input.fd)
             }
         }
+    internal val facts = PhotoFactsReader(this)
     val sources: List<Folder>
         get() =
             preferences
@@ -101,18 +103,20 @@ class PhotoLibrary(
                     .filter { it.directory && !it.name.startsWith(".") }
                     .map { Folder(it.uri, it.name) }
                     .sortedBy { it.name.lowercase() },
-                entries
-                    .filter {
-                        !it.directory &&
-                            it.name.substringAfterLast('.', "").lowercase() in EXTENSIONS
-                    }
-                    .map {
-                        Photo(it.uri, it.name, it.size, it.modified, folder)
-                    }
-                    .sortedBy { it.name.lowercase() }
-                    .let { if (stackRawJpeg) RawJpegPairing.fold(it) else it },
+                photosIn(folder, entries),
             )
         }
+
+    private fun photosIn(folder: Uri, entries: List<LocalDocument>): List<Photo> =
+        entries
+            .filter { !it.directory && it.name.substringAfterLast('.', "").lowercase() in EXTENSIONS }
+            .map { Photo(it.uri, it.name, it.size, it.modified, folder) }
+            .sortedBy { it.name.lowercase() }
+            .let { if (stackRawJpeg) RawJpegPairing.fold(it) else it }
+
+    /** How many photos the folder itself shows, without touching the open folder's listing. */
+    suspend fun photoCount(folder: Uri): Int =
+        withContext(Dispatchers.IO) { photosIn(folder, local.recent(folder)).size }
 
     suspend fun folders(folder: Uri): List<Folder> = withContext(Dispatchers.IO) { local.folders(folder) }
 
@@ -235,6 +239,15 @@ class PhotoLibrary(
             output.write(chunk, 0, read)
         }
     }
+
+    /** Reads the start of the photo in place, copying nothing; null when it can't be read that way. */
+    internal fun <T> peek(photo: Photo, read: (InputStream) -> T?): T? =
+        runCatching {
+                context.contentResolver.openAssetFileDescriptor(photo.uri, "r")?.use { opened ->
+                    opened.createInputStream().use(read)
+                }
+            }
+            .getOrNull()
 
     /** Metadata reads retain the immutable original without creating a full OS-decoded raster. */
     suspend fun <T> withSourceMetadata(photo: Photo, action: suspend (File) -> T): T = originals.withLock {
@@ -431,6 +444,12 @@ class PhotoLibrary(
                 LoadedSidecar(XmpDocument(xml), xml)
             }
         }.also { tiles.cache.drop(photo.uri.toString()) }
+
+    /** Moves the original, so it can't be cancelled halfway. Returns the photos that left their folder. */
+    suspend fun move(photo: Photo, selected: List<Photo>, destination: Uri): List<Uri> =
+        withContext(NonCancellable + Dispatchers.IO) {
+            io.exclusive { PhotoMove(context.contentResolver, local, saf).run(photo, selected, destination) }
+        }.onEach { tiles.cache.drop(it.toString()) }
 
     companion object {
         // Journals and sidecar files are shared by every library instance (#4771).
