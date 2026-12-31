@@ -1,8 +1,8 @@
 // ColumnPinch.swift — the Photos-style column pinch both phone grids share.
 //
 // A `LazyVGrid` cannot be re-laid out continuously, so for the length of a
-// pinch the lazy grid is hidden and the visible cells are drawn by
-// `InterpolatedGridLayout`. When the spring settles, the lazy grid takes the
+// pinch the lazy grid is hidden and the visible cells of the two tiers are
+// drawn over it, fading from one to the other around the pinched photo. When the spring settles, the lazy grid takes the
 // new tier and the scroll offset shifts by what the focal photo moved, so the
 // swap is invisible.
 
@@ -19,6 +19,8 @@
     var scrollPosition = ScrollPosition()
     /// Written every scroll frame, so kept out of observation.
     @ObservationIgnored let scroll = ScrollGeometryBox()
+    /// How far the pinch has moved the photos; what is above them moves along.
+    var shift: CGFloat { live.map { $0.overlayShift(at: $0.interpolation) } ?? 0 }
 
     static let storageKey = "cm.library.gridColumns"
     static let scrollSpace = "library-grid-scroll"
@@ -35,12 +37,6 @@
       // The finger's point in grid coordinates, and the photo under it.
       let focal = CGPoint(x: startLocation.x - frame.minX, y: startLocation.y - frame.minY)
       guard let cell = geometry.focalCell(at: focal, columns: columns) else { return }
-      // Draw cells within two viewports of the focal photo at each tier.
-      guard
-        let slice = geometry.overlaySlice(
-          focalIndex: cell.index, focalFraction: cell.fraction,
-          reach: 2 * scroll.geometry.containerSize.height)
-      else { return }
       let interpolation = LibraryGridZoom.interpolation(
         baseColumns: columns, magnification: 1, width: frame.width)
       live = PinchSession(
@@ -49,7 +45,8 @@
         focalIndex: cell.index,
         focalFraction: cell.fraction,
         focalPoint: focal,
-        slice: slice,
+        // Two viewports, for a tier drawn at half its size.
+        reach: 2 * scroll.geometry.containerSize.height,
         interpolation: interpolation,
         nearestColumns: columns,
         lastMagnification: 1,
@@ -92,8 +89,8 @@
       session.isSettling = true
       // Spring the blend to the chosen tier (and any rubber-band back to
       // rest). `Interpolation` keeps `from`/`to` fixed for the spring;
-      // only `progress`/`overscale` move — `InterpolatedGridLayout` and the
-      // overlay's offset both animate from those.
+      // only `progress`/`overscale` move, and the overlay's scale, offset
+      // and opacity all animate from those.
       let rest = LibraryGridZoom.Interpolation(
         from: current.from, to: current.to,
         progress: target == current.to && current.to != current.from ? 1 : 0,
@@ -235,26 +232,9 @@
       let interpolation = session.interpolation
       let focalNow = session.focalPoint(at: interpolation)
       let baseHeight = session.geometry.gridHeight(columns: session.baseColumns)
-      // Clamped: a PhotoKit page can land (or a folder reload shrink the
-      // list) while the pinch is live. The layout's first index is the
-      // clamped one so the cells it lays out are the ones iterated.
-      let slice = session.slice.clamped(to: cells.data.indices)
-      InterpolatedGridLayout(
-        geometry: session.geometry,
-        from: interpolation.from,
-        to: interpolation.to,
-        progress: interpolation.progress,
-        firstIndex: slice.lowerBound
-      ) {
-        ForEach(Array(cells.data[slice])) { asset in
-          PhotoThumbnailCell(
-            item: cells.makeItem(asset),
-            provider: cells.provider,
-            displayMode: cells.displayMode,
-            isSelected: cells.selection.contains(asset.id),
-            multiSelectChecked: cells.multiSelectChecked?(asset),
-            onTap: { _ in }
-          )
+      ZStack(alignment: .topLeading) {
+        ForEach(interpolation.tiers, id: \.self) { tier in
+          tierLayer(tier, of: session)
         }
       }
       .frame(width: session.width, height: baseHeight, alignment: .topLeading)
@@ -272,5 +252,42 @@
       .allowsHitTesting(false)
       .accessibilityHidden(true)
     }
+
+    private func tierLayer(_ tier: Int, of session: PinchSession) -> some View {
+      // Clamped: a PhotoKit page can land (or a folder reload shrink the
+      // list) while the pinch is live. The layout's first index is the
+      // clamped one so the cells it lays out are the ones iterated.
+      let slice = session.geometry.overlaySlice(
+        columns: tier, focalIndex: session.focalIndex, focalFraction: session.focalFraction,
+        reach: session.reach
+      ).clamped(to: cells.data.indices)
+      let layer = session.geometry.layer(
+        columns: tier, focalIndex: session.focalIndex, at: session.interpolation)
+      return TierGridLayout(
+        geometry: session.geometry, columns: tier, firstIndex: slice.lowerBound
+      ) {
+        ForEach(Array(cells.data[slice])) { asset in
+          PhotoThumbnailCell(
+            item: cells.makeItem(asset),
+            provider: cells.provider,
+            displayMode: cells.displayMode,
+            isSelected: cells.selection.contains(asset.id),
+            multiSelectChecked: cells.multiSelectChecked?(asset),
+            onTap: { _ in }
+          )
+        }
+      }
+      .scaleEffect(layer.scale, anchor: .topLeading)
+      .offset(x: layer.offset.x, y: layer.offset.y)
+      .opacity(layer.opacity)
+    }
+  }
+
+  /// What a grid shows above its photos: a pinch scrolls it with them, so the
+  /// photos never slide over it.
+  struct ColumnPinchHeader: ViewModifier {
+    let pinch: ColumnPinch
+
+    func body(content: Content) -> some View { content.offset(y: pinch.shift) }
   }
 #endif

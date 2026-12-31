@@ -255,6 +255,7 @@
         ScrollView {
           VStack(alignment: .leading, spacing: 0) {
             rowsAbovePhotos(matchingCount: visibleAssets.count)
+              .modifier(ColumnPinchHeader(pinch: pinch))
             // Sub-folders first (Finder-style) in their own tile section
             // above the images (#3099) — the same `FolderTile` the desktop
             // BrowseGrid renders. Order stays reversed per #782 so the
@@ -271,6 +272,7 @@
               .padding(.bottom, FolderTile.sectionGap)
               .allowsHitTesting(!vm.isSelecting)
               .accessibilityHidden(vm.isSelecting)
+              .modifier(ColumnPinchHeader(pinch: pinch))
             }
             ColumnPinchCells(
               pinch: pinch, storedColumns: $storedColumns,
