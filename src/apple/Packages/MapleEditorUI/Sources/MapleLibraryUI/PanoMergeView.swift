@@ -87,6 +87,7 @@ public struct PanoMergeView: View {
       .safeAreaInset(edge: .top, spacing: 0) {
         PanoPreviewSection(
           session: session,
+          needsRawFrames: session.framesNotRaw(assets),
           stitchProgress: session.stitchProgress(),
           maxImageHeight: PanoPreviewLayout.maxImageHeight(sheetHeight: sheetHeight),
           onRetry: { session.preview(assets: assets) },
@@ -146,7 +147,7 @@ public struct PanoMergeView: View {
             Button("Create Panorama") {
               session.start(assets: assets)
             }
-            .disabled(assets.count < 2 || blockedByPhotosFrames)
+            .disabled(assets.count < 2 || blockedByPhotosFrames || session.framesNotRaw(assets))
             .accessibilityLabel(
               session.alignment == nil
                 ? "Create the full panorama from \(assets.count) selected frames"

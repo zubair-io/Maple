@@ -20,6 +20,8 @@ import SwiftUI
 
 struct PanoPreviewSection: View {
   let session: PanoMergeSession
+  /// Some frames are not RAW, so no preview runs and none can be merged.
+  var needsRawFrames = false
   /// The full stitch's progress; shown here, under the image, while it runs.
   var stitchProgress: PanoStitchProgress? = nil
   var maxImageHeight: CGFloat = PanoPreviewLayout.unmeasuredHeight
@@ -32,6 +34,7 @@ struct PanoPreviewSection: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
+      if needsRawFrames { rawFramesNote }
       if let preview = session.lastPreview {
         previewImage(preview)
         if finished == nil { matcherNote(preview.matcher) }
@@ -158,6 +161,23 @@ struct PanoPreviewSection: View {
         .accessibilityLabel("\(progress.title), overall panorama merge progress")
         .accessibilityValue("\(percent) percent")
     }
+  }
+
+  private var rawFramesNote: some View {
+    HStack(alignment: .top, spacing: 10) {
+      MuiIcon(name: "info", size: .sm)
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 4) {
+        Text("Panoramas need RAW photos")
+          .font(.subheadline.weight(.medium))
+        Text("JPEG, HEIC and other finished images can’t be merged. Select only RAW photos.")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
+    }
+    .padding(.vertical, 4)
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("pano-needs-raw")
   }
 
   @ViewBuilder
