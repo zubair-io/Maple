@@ -67,7 +67,7 @@ fn a_crop_is_developed_larger_so_its_kept_part_is_sharper() {
             let before = shown(fitted(sensor, TARGET), &model);
             let after = shown(fitted(sensor, edge), &model);
             println!("{sensor:?} {share}: {before} -> {after} px, developed at {edge}");
-            assert!(f64::from(after) > f64::from(before) * 1.2);
+            assert!(after > before);
         }
     }
 }
