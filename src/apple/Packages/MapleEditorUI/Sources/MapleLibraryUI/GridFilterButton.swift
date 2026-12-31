@@ -55,7 +55,8 @@ struct GridFilterButton: View {
         isOpen = true
       }
       .keyboardShortcut("f", modifiers: .command)
-      .hidden()
+      .opacity(0)
+      .accessibilityHidden(true)
     }
   }
 
