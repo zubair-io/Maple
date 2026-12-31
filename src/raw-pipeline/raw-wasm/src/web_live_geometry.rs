@@ -42,6 +42,7 @@ pub(crate) fn source_bounds(
 }
 
 /// [`presentation`] of a buffer that holds only `window` of the frame.
+#[cfg(target_arch = "wasm32")]
 pub(crate) fn windowed_presentation(
     orientation: ExifOrientation,
     window: raw_gpu::FrameWindow,
