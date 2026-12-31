@@ -195,7 +195,7 @@ internal class SafSidecars(private val context: Context, private val documents: 
         resolver.openInputStream(uri)?.use { XmpEncoding.decode(it.readBytes()) }
             ?: error("Cannot read sidecar")
 
-    private fun find(entries: List<LocalDocument>, name: String): LocalDocument? {
+    fun find(entries: List<LocalDocument>, name: String): LocalDocument? {
         val key = RawJpegPairing.sidecarKey(name)
         val matches =
             entries.filter { !it.directory && RawJpegPairing.sidecarKey(it.name) == key }

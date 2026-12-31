@@ -93,12 +93,12 @@ internal fun SceneCanvas(
     )
 
 @Composable
-internal fun SceneHeader(scene: PhotoScene, layout: RailLayout, modifier: Modifier) =
+internal fun SceneHeader(scene: PhotoScene, layout: RailLayout, modifier: Modifier, more: Boolean = true) =
     if (scene.editing)
         EditorTopBar(
             scene.model, scene.state, scene.rail, layout, scene.histogram, scene.onInfo, scene.onExport, modifier, scene.zoomState,
         )
-    else PreviewTopControls(scene.model, scene.state, scene.onInfo, scene.onExport, modifier, scene.zoomState)
+    else PreviewTopControls(scene.model, scene.state, scene.onInfo, scene.onExport, modifier, scene.zoomState, more)
 
 @Composable
 internal fun SceneRail(scene: PhotoScene, row: Boolean, modifier: Modifier = Modifier) =
@@ -155,6 +155,10 @@ private fun FullPhotoSurface(scene: PhotoScene) {
                         bar,
                         Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } },
                         bleeds = true,
+                        more =
+                            if (bar.holdsMore) {
+                                { PhotoActionsMenu(scene.model, state, scene.onInfo, scene.onExport, scene.zoomState) }
+                            } else null,
                     )
             }
         }
@@ -170,7 +174,7 @@ private fun FullPhotoSurface(scene: PhotoScene) {
                 if (scene.showsPanel(layout)) ScenePanel(scene, layout, layout.panelMaxHeight(height))
                 SceneRail(scene, row = true)
             }
-        SceneHeader(scene, layout, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+        SceneHeader(scene, layout, Modifier.align(Alignment.TopCenter).padding(top = 8.dp), more = !bar.holdsMore)
     }
 }
 

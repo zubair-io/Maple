@@ -73,17 +73,20 @@ internal fun BrowseHead(
     Column(
         Modifier.fillMaxWidth()
             .padding(horizontal = layout.margin)
-            .padding(top = if (layout.wide && !layout.short) 24.dp else 12.dp, bottom = 20.dp)
+            .padding(top = if (layout.wide && !layout.short) 36.dp else 12.dp, bottom = if (layout.wide) 28.dp else 20.dp)
             .testTag("browse-header"),
     ) {
         if (layout.wide)
             Row(verticalAlignment = Alignment.Top) {
                 Title(title, layout, Modifier.weight(1f).padding(end = 16.dp))
-                Column(horizontalAlignment = Alignment.End) {
+                Column(
+                    Modifier.padding(top = if (layout.roomy && !layout.short) 10.dp else 0.dp),
+                    horizontalAlignment = Alignment.End,
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         controls(Modifier.width(if (layout.roomy) 208.dp else 124.dp))
                     }
-                    Summary(summary, Modifier.padding(end = 12.dp), TextAlign.End)
+                    Summary(summary, Modifier.padding(top = 10.dp, end = 12.dp), TextAlign.End)
                 }
             }
         else {

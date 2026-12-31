@@ -62,6 +62,10 @@ internal enum class PreviewBarLayout(
     Phone(PaddingValues(16.dp, 64.dp, 16.dp, 14.dp), 10.dp, 28.sp, 32.sp, DpSize(60.dp, 44.dp), DpSize(64.dp, 58.dp),
         44.dp, 4.dp, DpSize(72.dp, 44.dp));
 
+    /** Away from the bar, a wide window's ⋯ would lie across the photo's edge. */
+    val holdsMore
+        get() = this != Phone
+
     companion object {
         fun of(width: Dp, height: Dp) =
             when {
@@ -85,6 +89,7 @@ internal fun PreviewBar(
     modifier: Modifier = Modifier,
     fades: Boolean = true,
     bleeds: Boolean = false,
+    more: (@Composable () -> Unit)? = null,
 ) {
     val photo = state.selected ?: return
     val fade = if (fades) Modifier.footFade(bleeds) else Modifier
@@ -98,7 +103,7 @@ internal fun PreviewBar(
                     Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Bottom) {
                         meta(Modifier.widthIn(max = metaWidth).padding(bottom = 6.dp))
                         Box(Modifier.weight(1f)) { strip(Modifier) }
-                        Actions(model, state, layout, Modifier.padding(bottom = 16.dp))
+                        Actions(model, state, layout, more, Modifier.padding(bottom = 16.dp))
                     }
                 }
             PreviewBarLayout.Tablet, PreviewBarLayout.Short ->
@@ -106,14 +111,14 @@ internal fun PreviewBar(
                     strip(Modifier)
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
                         meta(Modifier.weight(1f))
-                        Actions(model, state, layout)
+                        Actions(model, state, layout, more)
                     }
                 }
             PreviewBarLayout.Phone ->
                 Column(verticalArrangement = Arrangement.spacedBy(layout.rowGap)) {
                     strip(Modifier)
                     meta(Modifier.fillMaxWidth())
-                    Actions(model, state, layout, Modifier.fillMaxWidth())
+                    Actions(model, state, layout, more, Modifier.fillMaxWidth())
                 }
         }
     }
@@ -169,7 +174,7 @@ private fun PreviewMeta(model: MapleViewModel, photo: Photo, layout: PreviewBarL
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
                 letterSpacing = .02.em,
-                maxLines = if (layout == PreviewBarLayout.Phone) 2 else 1,
+                maxLines = if (layout == PreviewBarLayout.Phone || layout == PreviewBarLayout.Tablet) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
     }
@@ -218,7 +223,13 @@ private fun PreviewStrip(
 }
 
 @Composable
-private fun Actions(model: MapleViewModel, state: MapleState, layout: PreviewBarLayout, modifier: Modifier = Modifier) {
+private fun Actions(
+    model: MapleViewModel,
+    state: MapleState,
+    layout: PreviewBarLayout,
+    more: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(layout.actionGap),
@@ -226,6 +237,7 @@ private fun Actions(model: MapleViewModel, state: MapleState, layout: PreviewBar
     ) {
         PreviewStars(model, state, layout.starWidth)
         if (layout == PreviewBarLayout.Phone) Spacer(Modifier.weight(1f))
+        more?.invoke()
         val enabled = state.documentLoaded && !state.loading
         Box(
             Modifier.defaultMinSize(layout.edit.width, layout.edit.height)

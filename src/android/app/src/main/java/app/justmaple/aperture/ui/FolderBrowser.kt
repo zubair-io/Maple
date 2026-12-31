@@ -61,6 +61,7 @@ internal fun BrowseGrid(
     }
     val counts = rememberFolderCounts(model.library, folders)
     val selection by model.browseSelection.state.collectAsState()
+    val writing by model.browseSelection.writing.collectAsState()
     val batch by model.batchSettings.state.collectAsState()
     val cullingReady = photos.all { it.uri.toString() in culling }
     LaunchedEffect(state.folder?.uri, visible, cullingReady) {
@@ -69,6 +70,7 @@ internal fun BrowseGrid(
     val selected = visible.filter { it.uri.toString() in selection.ids }
     val review = remember(model) { PasteReview(model) }
     val scope = rememberCoroutineScope()
+    val move = rememberMoveSelection(model, selected, state.folder?.uri)
     BackHandler(selection.active) { model.browseSelection.cancel() }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -90,9 +92,11 @@ internal fun BrowseGrid(
                 if (selection.active)
                     SelectionMenuRows(
                         model, visible, selected.isNotEmpty(),
-                        canPaste = selected.isNotEmpty() && state.copiedSettings != null && !review.preparing &&
+                        busy = writing,
+                        canPaste = selected.isNotEmpty() && !writing && state.copiedSettings != null && !review.preparing &&
                             !batch.running && batch.pending == 0 && batch.failed == 0,
                         onPaste = { scope.launch { review.prepare(selected) } },
+                        onMove = move,
                         close,
                     )
                 BrowseMenuRow("Add a folder…", "browse-add-folder") { close(); folderPicker() }
@@ -121,7 +125,7 @@ internal fun BrowseGrid(
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     BatchPasteProgress(model)
                     SelectionExportProgress(model)
-                    if (selection.active) SelectionBar(model, selected, layout.wide, busy = batch.running)
+                    if (selection.active) SelectionBar(model, selected, layout.wide, busy = batch.running || writing, onMove = move)
                 }
             }
         }

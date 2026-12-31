@@ -70,7 +70,8 @@ class CountingTree : ContentProvider() {
                             Document.COLUMN_SIZE -> entry.length()
                             Document.COLUMN_LAST_MODIFIED -> if (reportsModified) entry.lastModified() else 0
                             Document.COLUMN_FLAGS ->
-                                if (supportsRename && entry.isFile) Document.FLAG_SUPPORTS_RENAME else 0
+                                (if (supportsRename && entry.isFile) Document.FLAG_SUPPORTS_RENAME else 0) or
+                                    if (supportsMove && entry.isFile) Document.FLAG_SUPPORTS_MOVE else 0
                             else -> 0
                         }
                     }
@@ -105,6 +106,13 @@ class CountingTree : ContentProvider() {
                 Bundle().apply {
                     putParcelable("uri", documentUri("${id.substringBeforeLast('/')}/$renamed"))
                 }
+            }
+            "android:moveDocument" -> {
+                val to = checkNotNull(extras.getParcelable<Uri>("android.content.extra.TARGET_URI"))
+                check(file(target).name != failMovesOf) { "moving is refused" }
+                val moved = File(folderOf(to), file(target).name)
+                check(!moved.exists() && file(target).renameTo(moved))
+                Bundle().apply { putParcelable("uri", documentUri("${DocumentsContract.getDocumentId(to)}/${moved.name}")) }
             }
             "android:deleteDocument" -> {
                 check(!failDeletes) { "deleting is refused" }
@@ -156,6 +164,8 @@ class CountingTree : ContentProvider() {
         @Volatile var reportsModified = true
         @Volatile var failDeletes = false
         @Volatile var supportsRename = false
+        @Volatile var supportsMove = false
+        @Volatile var failMovesOf: String? = null
         @Volatile var failListings = false
         val failNextListing = AtomicBoolean()
         @Volatile var phantomNames: List<String> = emptyList()
@@ -166,6 +176,8 @@ class CountingTree : ContentProvider() {
             reportsModified = true
             failDeletes = false
             supportsRename = false
+            supportsMove = false
+            failMovesOf = null
             failListings = false
             failNextListing.set(false)
             phantomNames = emptyList()
