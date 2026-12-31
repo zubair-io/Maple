@@ -344,6 +344,7 @@ pub struct SceneToneControlsPass {
     pub highlights: f32,
     pub shadows: f32,
     pub blacks: f32,
+    pub window: Option<crate::FrameWindow>,
 }
 
 /// The sub-stages of the scene-tone DAG, in chain order.
@@ -416,7 +417,8 @@ impl SceneToneControlsPass {
         // simply unused here.
         spatial::luma_extract_encode(ctx, encoder, src, &luma, &luma2, count);
 
-        let r_box = (sh_mask_blur_radius(width.max(height)) / 3).max(1);
+        let frame = crate::FrameWindow::resolve(self.window, (width, height)).frame;
+        let r_box = (sh_mask_blur_radius(frame.0.max(frame.1)) / 3).max(1);
         let tmp = alloc_plane(ctx, width, height, "scene-tone-sh-blur");
         // 3 box passes: luma → tmp → luma → tmp (Yb ends in `tmp`), matching
         // raw-core's gaussian_blur_plane pass order exactly.

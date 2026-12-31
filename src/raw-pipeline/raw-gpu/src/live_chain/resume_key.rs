@@ -125,6 +125,7 @@ macro_rules! view_tail_fields {
                 mask_orientation,
                 color_curves,
                 creative,
+                window,
             } = inputs;
             wb_matrix.iter().flatten().for_each(|&v| w.f(v));
             [*wb_temperature, *wb_tint].into_iter().for_each(|v| w.f(v));
@@ -174,6 +175,8 @@ macro_rules! view_tail_fields {
             w.u(*mask_orientation);
             write_color_curves(color_curves, w);
             write_creative(creative.as_ref(), w);
+            let window = window.map_or([0; 4], |v| [v.origin.0, v.origin.1, v.frame.0, v.frame.1]);
+            w.slice(&window);
         }
     };
 }

@@ -111,6 +111,15 @@ impl ResumeCut {
         true
     }
 
+    pub(super) fn release(&self) {
+        let mut state = self.lock();
+        state.key.clear();
+        state.stored = None;
+        if let Some(plane) = state.resident.take() {
+            plane.destroy();
+        }
+    }
+
     pub(super) fn reserved(&self) -> bool {
         self.lock().resident.is_some()
     }

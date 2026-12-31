@@ -326,7 +326,8 @@ pub use dither::{alloc_packed_rgb, dither_and_quantize, encode_dither, unpack_rg
 pub use exposure::{apply_exposure_gain, run_exposure_gpu_async, ExposurePass};
 pub use film_lut::{apply_film_lut, film_lut_flat_len, FilmLutPass};
 pub use full_chain::{
-    build_full_chain_passes, build_split, BoxedPasses, FullChainInputs, InputShape, ScopeRequest,
+    build_full_chain_passes, build_split, BoxedPasses, FrameWindow, FullChainInputs, InputShape,
+    ScopeRequest,
 };
 pub use grain::{apply_grain, GrainOptions, GrainPass};
 pub use highlight_recovery::PostDcpHighlightPass;

@@ -21,6 +21,47 @@ pub(crate) struct Presentation {
     pub geometry: raw_gpu::PresentGeometry,
 }
 
+/// Bounding box of what the canvas shows, in pixels of the buffer frame.
+/// `None` where a corner falls beyond the projective horizon.
+pub(crate) fn source_bounds(
+    orientation: ExifOrientation,
+    frame: (u32, u32),
+    model: &AdjustmentModel,
+) -> Option<(f32, f32, f32, f32)> {
+    let (_, map) = inverse(orientation, frame, model);
+    let mut b = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+        let (u, v) = map.project(x, y)?;
+        let (u, v) = (
+            (u + 1.0) * frame.0 as f32 * 0.5,
+            (v + 1.0) * frame.1 as f32 * 0.5,
+        );
+        b = (b.0.min(u), b.1.min(v), b.2.max(u), b.3.max(v));
+    }
+    Some(b)
+}
+
+/// [`presentation`] of a buffer that holds only `window` of the frame.
+pub(crate) fn windowed_presentation(
+    orientation: ExifOrientation,
+    window: raw_gpu::FrameWindow,
+    size: (u32, u32),
+    model: &AdjustmentModel,
+) -> Presentation {
+    let (dims, map) = inverse(orientation, window.frame, model);
+    let axis = |full: u32, origin: u32, len: u32| {
+        let (full, origin, len) = (full as f32, origin as f32, len as f32);
+        (full / len, (full - 2.0 * origin) / len - 1.0)
+    };
+    let (sx, tx) = axis(window.frame.0, window.origin.0, size.0);
+    let (sy, ty) = axis(window.frame.1, window.origin.1, size.1);
+    let to_window = Homography([sx, 0.0, tx, 0.0, sy, ty, 0.0, 0.0, 1.0]);
+    Presentation {
+        dims,
+        geometry: raw_gpu::PresentGeometry::from_inverse(to_window.mul(&map).0),
+    }
+}
+
 pub(crate) fn presentation(
     orientation: ExifOrientation,
     sensor_dims: (u32, u32),

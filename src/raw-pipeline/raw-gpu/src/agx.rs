@@ -448,7 +448,7 @@ impl Pass for AgxPass {
         dst: &wgpu::Buffer,
         dims: (u32, u32),
     ) {
-        self.encode_view(ctx, encoder, src, dst, dims, None);
+        self.encode_view(ctx, encoder, src, dst, dims, None, None);
     }
 }
 
@@ -465,6 +465,7 @@ mod film_frame;
 pub(crate) struct PortraPass {
     pub agx: AgxPass,
     pub stock: PortraView,
+    pub window: Option<crate::FrameWindow>,
 }
 
 impl Pass for PortraPass {
@@ -476,12 +477,14 @@ impl Pass for PortraPass {
         dst: &wgpu::Buffer,
         dims: (u32, u32),
     ) {
+        let stock = Some(self.stock);
         self.agx
-            .encode_view(ctx, encoder, src, dst, dims, Some(self.stock));
+            .encode_view(ctx, encoder, src, dst, dims, stock, self.window);
     }
 }
 
 impl AgxPass {
+    #[allow(clippy::too_many_arguments)]
     fn encode_view(
         &self,
         ctx: &GpuContext,
@@ -490,11 +493,13 @@ impl AgxPass {
         dst: &wgpu::Buffer,
         dims: (u32, u32),
         stock: Option<PortraView>,
+        window: Option<crate::FrameWindow>,
     ) {
         let (width, height) = dims;
         let pixel_count = width * height;
 
-        let (edge, frame_x, frame_y) = film_frame::transform(dims, stock.map_or([0.; 6], |s| s.crop));
+        let (edge, frame_x, frame_y) =
+            film_frame::transform(dims, stock.map_or([0.; 6], |s| s.crop), window);
         let params = Params {
             count: pixel_count,
             contrast: self.contrast,

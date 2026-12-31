@@ -155,6 +155,7 @@ pub struct GrainPass {
     pub amount: f32,
     pub size: f32,
     pub roughness: f32,
+    pub window: Option<crate::FrameWindow>,
 }
 
 impl Pass for GrainPass {
@@ -168,8 +169,9 @@ impl Pass for GrainPass {
     ) {
         let (width, height) = dims;
         let pixel_count = width * height;
-        let (k, inv_pitch, rho) =
-            grain_params(self.amount, self.size, self.roughness, width.max(height));
+        let window = crate::FrameWindow::resolve(self.window, dims);
+        let long_edge = window.frame.0.max(window.frame.1);
+        let (k, inv_pitch, rho) = grain_params(self.amount, self.size, self.roughness, long_edge);
 
         let params = Params {
             k,
@@ -177,8 +179,8 @@ impl Pass for GrainPass {
             rho,
             count: pixel_count,
             buf_width: width,
-            origin_x: 0,
-            origin_y: 0,
+            origin_x: window.origin.0,
+            origin_y: window.origin.1,
             _pad0: 0,
         };
         // Pooled per-pixel dispatch: params @0, src @1, dst @2 — 2 storage

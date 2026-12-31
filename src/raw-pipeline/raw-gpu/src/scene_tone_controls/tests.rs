@@ -134,6 +134,7 @@ fn assert_parity(input: &[f32], width: u32, height: u32, ctx: &GpuContext) {
         let img = GpuImage::upload(ctx, input, width, height);
         let runner = ChainRunner::new(ctx, &img);
         let gpu = runner.run_blocking(&[&SceneToneControlsPass {
+            window: None,
             exposure: e,
             brightness: br,
             highlights: h,
@@ -240,6 +241,7 @@ fn subthreshold_sliders_are_passthrough_on_gpu() {
     let img = GpuImage::upload(&ctx, &input, count, 1);
     let runner = ChainRunner::new(&ctx, &img);
     let gpu = runner.run_blocking(&[&SceneToneControlsPass {
+        window: None,
         exposure: 1e-7,
         brightness: 1e-4,
         highlights: 1e-4,
