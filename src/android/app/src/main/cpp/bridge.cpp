@@ -15,7 +15,7 @@ void maple_android_close_renderer(void *);
 void *maple_android_open(void *, const char *, const char *, uint32_t);
 void maple_android_close(void *);
 char *maple_android_values(void *);
-struct DetailPatch { uint32_t width, height, target; const uint8_t *pixels; };
+struct DetailPatch { uint32_t width, height, target, channels; const uint8_t *pixels; };
 void *maple_android_open_at(void *, int, const char *, const char *, uint32_t);
 DetailPatch *maple_android_embedded_preview(int, const char *, const char *, uint32_t);
 int maple_android_encode_derivative(const uint8_t *, uint32_t, uint32_t, size_t, const char *, bool);
@@ -62,7 +62,7 @@ void maple_android_cancel_free(void *);
 int maple_android_thumbnail(const char *, const char *, const char *, uint32_t);
 int maple_android_shared_derivative(const char *, const char *, const char *, bool);
 bool maple_android_cache_valid(int, uint32_t, const char *);
-int maple_android_cache_png(int, const char *);
+DetailPatch *maple_android_decode_avif(int, uint32_t);
 int maple_android_export_configured(const char *, const char *, const char *, const char *, uint32_t, uint32_t, bool);
 int maple_android_export(const char *, const char *, const char *);
 int maple_android_stage_bitmap(const uint8_t *, uint32_t, uint32_t, size_t, uint32_t, const float *, const char *);
@@ -274,7 +274,7 @@ static jobject patchBitmap(JNIEnv *env, const DetailPatch *patch) {
     if (env->ExceptionCheck()) return nullptr;
     jobject bitmap = env->CallStaticObjectMethod(bitmapClass,
         env->GetStaticMethodID(bitmapClass, "createBitmap", "(IILandroid/graphics/Bitmap$Config;ZLandroid/graphics/ColorSpace;)Landroid/graphics/Bitmap;"),
-        static_cast<jint>(patch->width), static_cast<jint>(patch->height), config, false, color);
+        static_cast<jint>(patch->width), static_cast<jint>(patch->height), config, patch->channels == 4, color);
     if (!bitmap || env->ExceptionCheck()) return nullptr;
     AndroidBitmapInfo info{};
     void *storage = nullptr;
@@ -287,12 +287,13 @@ static jobject patchBitmap(JNIEnv *env, const DetailPatch *patch) {
     // samples as sRGB integers and convert them a second time.
     for (uint32_t row = 0; row < patch->height; ++row) {
         auto *out = static_cast<uint8_t *>(storage) + row * info.stride;
-        const auto *in = patch->pixels + row * patch->width * 3;
+        const auto *in = patch->pixels + static_cast<size_t>(row) * patch->width * patch->channels;
         for (uint32_t column = 0; column < patch->width; ++column) {
-            out[column * 4] = in[column * 3];
-            out[column * 4 + 1] = in[column * 3 + 1];
-            out[column * 4 + 2] = in[column * 3 + 2];
-            out[column * 4 + 3] = 255;
+            const auto *sample = in + column * patch->channels;
+            const uint32_t alpha = patch->channels == 4 ? sample[3] : 255;
+            // Bitmaps hold premultiplied samples.
+            for (uint32_t c = 0; c < 3; ++c) out[column * 4 + c] = static_cast<uint8_t>((sample[c] * alpha + 127) / 255);
+            out[column * 4 + 3] = static_cast<uint8_t>(alpha);
         }
     }
     AndroidBitmap_unlockPixels(env, bitmap);
@@ -581,10 +582,11 @@ extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBri
     if (env->ExceptionCheck()) return JNI_FALSE;
     return maple_android_cache_valid(fd, edge, f.get()) ? JNI_TRUE : JNI_FALSE;
 }
-extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_cachePng(JNIEnv *env, jobject, jint fd, jstring destination) {
-    Utf8 d(env, destination);
-    if (env->ExceptionCheck()) return;
-    check(env, maple_android_cache_png(fd, d.get()));
+extern "C" JNIEXPORT jobject JNICALL Java_app_justmaple_aperture_data_NativeBridge_decodeAvif(JNIEnv *env, jobject, jint fd, jint edge) {
+    std::unique_ptr<DetailPatch, decltype(&maple_android_detail_patch_free)> image(
+        maple_android_decode_avif(fd, edge), maple_android_detail_patch_free);
+    if (!image) { check(env, -1); return nullptr; }
+    return patchBitmap(env, image.get());
 }
 
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_stageBitmap(JNIEnv *env, jobject, jobject bitmap, jstring destination, jfloatArray profile) {

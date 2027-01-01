@@ -584,5 +584,5 @@ complete synced siblings and safe provider rename, with original/sidecar descrip
 source revalidation. Transparent raster inputs retain the core's explicit rejection before any
 derivative is created; they cannot publish opaque substitutes into the shared cache. Private
 read-through copies remain bounded by the 64 MiB derivative budget. Read-only or unsupported
-providers fall back privately; single-file imports retain their existing behavior. Android 10/11 decode shared AVIFs to private lossless PNGs for display; shared
-files always remain AVIF. See [caching](../../docs/caching.md).
+providers fall back privately; single-file imports retain their existing behavior. On Android 10/11
+the core decodes shared AVIFs for display, in memory; shared files always remain AVIF. See [caching](../../docs/caching.md).

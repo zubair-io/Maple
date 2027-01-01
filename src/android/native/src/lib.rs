@@ -445,14 +445,6 @@ pub unsafe extern "C" fn maple_android_shared_derivative(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn maple_android_cache_png(fd: i32, destination: *const c_char) -> i32 {
-    guarded(-1, || {
-        transfer::cache_png(fd, text(destination)?)?;
-        Ok(0)
-    })
-}
-
-#[no_mangle]
 pub unsafe extern "C" fn maple_android_cache_valid(
     fd: i32,
     edge: u32,

@@ -256,15 +256,27 @@ pub struct PatchView {
     pub width: u32,
     pub height: u32,
     pub target: u32,
+    pub channels: u32,
     pub pixels: *const u8,
 }
 impl PatchView {
     /// Freed by [`maple_android_detail_patch_free`].
     pub fn leak(width: u32, height: u32, target: u32, pixels: Vec<u8>) -> *mut Self {
+        Self::leak_channels(width, height, target, 3, pixels)
+    }
+
+    pub fn leak_channels(
+        width: u32,
+        height: u32,
+        target: u32,
+        channels: u32,
+        pixels: Vec<u8>,
+    ) -> *mut Self {
         let view = Self {
             width,
             height,
             target,
+            channels,
             pixels: pixels.as_ptr(),
         };
         Box::into_raw(Box::new(Patch {

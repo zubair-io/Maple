@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build.VERSION.SDK_INT
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.MediaStore
@@ -31,32 +32,26 @@ class SharedFolderCacheTest {
         get() = context.contentResolver
 
     @Test
-    fun legacyAvifDisplayBridgeReadsPinnedBytesWithoutDevelopingAgain() {
+    fun theCoreDecodesASharedAvifThroughAPinnedDescriptor() {
         for (name in listOf("srgb-rgb.avif", "wide-p3.avif")) {
             val original = asset(name)
-            val source = File.createTempFile("legacy-source-", ".avif", context.cacheDir)
-            val destination = File.createTempFile("legacy-display-", ".png", context.cacheDir)
+            val source = File.createTempFile("shared-source-", ".avif", context.cacheDir)
             try {
                 source.writeBytes(original)
-                ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY).use { pinned
-                    ->
-                    // Private LRU eviction may unlink this path while its lease is open.
+                ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY).use { pinned ->
                     assertTrue(source.delete())
-                    NativeBridge.cachePng(pinned.fd, destination.absolutePath)
+                    val bitmap = NativeBridge.decodeAvif(pinned.fd, 1280)
+                    if (SDK_INT >= 31) {
+                        val platform = BitmapFactory.decodeByteArray(original, 0, original.size)
+                        assertEquals(platform.width to platform.height, bitmap.width to bitmap.height)
+                    }
                     ParcelFileDescriptor.AutoCloseInputStream(
                             ParcelFileDescriptor.dup(pinned.fileDescriptor)
                         )
-                        .use {
-                            assertArrayEquals(original, it.readBytes())
-                        }
+                        .use { assertArrayEquals(original, it.readBytes()) }
                 }
-                assertTrue(valid(destination, 1280, "png"))
-                val bitmap = BitmapFactory.decodeFile(destination.absolutePath)
-                assertNotNull("The OS must display the private bridge", bitmap)
-                bitmap!!.recycle()
             } finally {
                 source.delete()
-                destination.delete()
             }
         }
     }
