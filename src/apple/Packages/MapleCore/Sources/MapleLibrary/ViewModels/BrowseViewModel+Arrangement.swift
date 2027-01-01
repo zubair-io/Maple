@@ -112,7 +112,7 @@ extension BrowseViewModel {
     _ visible: [AssetRef], sessions: [AssetRef.ID: EditSession]
   ) -> BrowseArrangementMemoKey {
     BrowseArrangementMemoKey(
-      arrangement: arrangement, query: query, shown: visible.count,
+      arrangement: arrangement, query: query, shown: visible,
       identity: gridFilterAssetIdentityGeneration, listing: listingGeneration,
       facts: gridFilterFactsRevision, files: listingFileFactsRevision,
       sessions: arrangement.sort == .rating ? Self.cullingSignature(of: sessions) : 0)
@@ -208,7 +208,8 @@ extension BrowseViewModel {
 struct BrowseArrangementMemoKey: Equatable {
   let arrangement: BrowseArrangement
   let query: String
-  let shown: Int
+  /// The photos themselves: a grid on its way out can still ask with the old list.
+  let shown: [AssetRef]
   let identity: UInt64
   let listing: UInt64
   let facts: UInt64

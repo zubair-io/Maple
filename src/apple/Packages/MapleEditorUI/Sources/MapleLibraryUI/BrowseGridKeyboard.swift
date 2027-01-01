@@ -83,8 +83,8 @@ struct BrowseKeyboardShortcuts: ViewModifier {
   /// grid has no other reason to know about rename.
   @Environment(\.assetRename) private var assetRename
 
-  /// A name being typed keeps its letters, digits and Return.
-  private var takesKeys: Bool { assetRename?.renamingAssetID == nil }
+  /// A name or a filter being typed keeps its letters, digits and Return.
+  private var takesKeys: Bool { assetRename?.renamingAssetID == nil && !vm.isTypingFilter }
 
   func body(content: Content) -> some View {
     content

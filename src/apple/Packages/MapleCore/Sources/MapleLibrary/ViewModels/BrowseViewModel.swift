@@ -87,6 +87,8 @@ public final class BrowseViewModel {
   /// The folder screen's last width, so a grid that comes back starts at the
   /// photo size it had.
   @ObservationIgnored public var folderScreenWidth: CGFloat = 0
+  /// The filter field has the keyboard, so the grid leaves its keys alone.
+  @ObservationIgnored public var isTypingFilter = false
   @ObservationIgnored var gridLayoutMemo: (key: BrowseGridLayoutKey, layout: BrowseGridLayout)?
   @ObservationIgnored var arrangementMemo:
     (key: BrowseArrangementMemoKey, sections: [BrowseSection], ordered: [AssetRef])?

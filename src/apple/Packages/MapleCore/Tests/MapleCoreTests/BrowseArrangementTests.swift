@@ -145,4 +145,17 @@ struct BrowseArrangementTests {
     vm.setArrangement(vm.arrangement.grouping(by: .camera).sorting(by: .name))
     #expect(vm.arrangementNeedsFacts)
   }
+
+  @Test("A grid still asking with the list from before a rename leaves the new order alone")
+  func staleListDoesNotStandInForTheNewOne() {
+    let vm = browse()
+    let before = vm.assets
+    vm.assets[2] = AssetRef(
+      url: URL(fileURLWithPath: "/library/Lisbon/zebra.DNG"), scopeParentURL: nil,
+      captureDate: before[2].captureDate)
+    vm.invalidateGridFilterForAssetIdentityChange()
+    _ = vm.arrangedOrder(before, sessions: [:])
+    let order = vm.arrangedOrder(vm.assets, sessions: [:]).map(\.id)
+    #expect(Set(order) == Set(vm.assets.map(\.id)))
+  }
 }

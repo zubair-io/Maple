@@ -50,8 +50,19 @@ import XCTest
         sidebar.tap()
         try assertHead(app, folder: directory.lastPathComponent)
         sidebar.tap()
+        assertFilterKeepsItsKeys(app)
         app.terminate()
       }
+    }
+
+    /// P, X and the digits flag and rate a selected photo, but not while the filter has the keyboard.
+    private func assertFilterKeepsItsKeys(_ app: XCUIApplication) {
+      app.buttons["thumb-rgb-gradient"].tap()
+      let field = app.textFields["browse-query-field"].firstMatch
+      XCTAssertTrue(field.waitForExistence(timeout: 10))
+      field.tap()
+      field.typeText("px0")
+      XCTAssertEqual(field.value as? String, "px0")
     }
 
     /// The photos have the whole width until the camera opens the folder list (#6941).
