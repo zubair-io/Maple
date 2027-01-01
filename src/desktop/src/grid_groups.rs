@@ -133,9 +133,7 @@ impl Browser {
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(&key, cx)))
             .child(
                 div()
-                    .font_family(theme::LIGHT_FAMILY)
-                    .font_weight(FontWeight::LIGHT)
-                    .text_size(px(f32::from(big.size)))
+                    .map(|title| crate::fonts::light_title(title, f32::from(big.size)))
                     .line_height(px(f32::from(big.line_height)))
                     .child(day),
             )

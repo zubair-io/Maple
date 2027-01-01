@@ -237,9 +237,7 @@ pub(crate) fn page(
                 .id("page-title")
                 .role(Role::Heading)
                 .aria_label(title)
-                .font_family(theme::LIGHT_FAMILY)
-                .font_weight(FontWeight::LIGHT)
-                .text_size(px(f32::from(heading.size)))
+                .map(|title| crate::fonts::light_title(title, f32::from(heading.size)))
                 .line_height(px(f32::from(heading.line_height)))
                 .child(title),
         )

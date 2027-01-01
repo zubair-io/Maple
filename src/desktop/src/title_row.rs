@@ -1,8 +1,6 @@
 //! The folder head of the Transit 5.4 design: the folder's name in big Light type, and on
 //! its line the filter field, Select and More, with what the folder holds under them.
-use gpui::{
-    accesskit::Role, div, prelude::*, px, ClickEvent, Context, FontWeight, SharedString, Window,
-};
+use gpui::{accesskit::Role, div, prelude::*, px, ClickEvent, Context, SharedString, Window};
 
 use crate::{app::Browser, icons::icon, theme, title_menu::TitleMenu};
 
@@ -103,9 +101,7 @@ impl Browser {
             .aria_label(SharedString::from(name.clone()))
             .min_w_0()
             .truncate()
-            .font_weight(FontWeight::LIGHT)
-            .font_family(crate::theme::LIGHT_FAMILY)
-            .text_size(px(f32::from(title.size)))
+            .map(|name| crate::fonts::light_title(name, f32::from(title.size)))
             .line_height(px(f32::from(title.line_height)))
             .child(name);
         let controls = div()
