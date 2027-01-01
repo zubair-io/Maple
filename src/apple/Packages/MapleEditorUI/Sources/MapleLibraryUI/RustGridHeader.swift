@@ -193,10 +193,13 @@ final class RustGridPlace {
 
 extension RustGridPreference {
   /// Photos libraries page in as the standard grid's cells appear, and only
-  /// the standard grid can check photos.
+  /// the standard grid can check photos or hold a field for a new name.
   @MainActor
-  static func drawsGrid(enabled: Bool, in vm: BrowseViewModel) -> Bool {
-    drawsGrid(enabled: enabled, isSelecting: vm.isSelecting, source: vm.currentSource)
+  static func drawsGrid(
+    enabled: Bool, in vm: BrowseViewModel, isRenaming: Bool = false
+  ) -> Bool {
+    !isRenaming
+      && drawsGrid(enabled: enabled, isSelecting: vm.isSelecting, source: vm.currentSource)
   }
 
   static func drawsGrid(
