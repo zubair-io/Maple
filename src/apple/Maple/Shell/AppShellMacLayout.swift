@@ -26,6 +26,8 @@ import SwiftUI
 #endif
 
 struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>: View {
+  /// The keyboard stands on the path line, which would cover a name being typed.
+  @State private var isKeyboardUp = false
   /// True iff an image is open (either Preview or the editor). Read-only —
   /// Preview and the editor own their own back affordances now (the old
   /// `AppShellToolbar` back chevron was removed with `FullImageView`). Drives
@@ -187,12 +189,18 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   private var browse: some View {
     VStack(spacing: 0) {
       splitView
-      if let browseHeader {
+      if let browseHeader, !isKeyboardUp {
         BrowsePathLine(
           model: browseHeader, trail: browseVM.folderTrail, onNavigateFolder: onNavigateFolder)
       }
     }
     #if os(iOS)
+      .onReceive(
+        NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)
+      ) { _ in isKeyboardUp = true }
+      .onReceive(
+        NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)
+      ) { _ in isKeyboardUp = false }
       // The covered folder must not answer the keyboard.
       .disabled(dronePanel != nil)
       .accessibilityHidden(dronePanel != nil)

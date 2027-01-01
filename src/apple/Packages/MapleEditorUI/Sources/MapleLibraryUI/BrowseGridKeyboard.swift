@@ -83,24 +83,31 @@ struct BrowseKeyboardShortcuts: ViewModifier {
   /// grid has no other reason to know about rename.
   @Environment(\.assetRename) private var assetRename
 
+  /// A name being typed keeps its letters, digits and Return.
+  private var takesKeys: Bool { assetRename?.renamingAssetID == nil }
+
   func body(content: Content) -> some View {
     content
       // Arrow navigation
       .onKeyPress(.rightArrow) {
+        guard takesKeys else { return .ignored }
         vm.selectNext(in: visibleAssets)
         return .handled
       }
       .onKeyPress(.leftArrow) {
+        guard takesKeys else { return .ignored }
         vm.selectPrev(in: visibleAssets)
         return .handled
       }
       .onKeyPress(.downArrow) {
+        guard takesKeys else { return .ignored }
         if movesByLine, vm.selectOnNextLine(forward: true, in: visibleAssets) { return .handled }
         guard movesByRow else { return .ignored }
         vm.selectNext(in: visibleAssets)
         return .handled
       }
       .onKeyPress(.upArrow) {
+        guard takesKeys else { return .ignored }
         if movesByLine, vm.selectOnNextLine(forward: false, in: visibleAssets) { return .handled }
         guard movesByRow else { return .ignored }
         vm.selectPrev(in: visibleAssets)
@@ -112,6 +119,7 @@ struct BrowseKeyboardShortcuts: ViewModifier {
       // `.ignored` when there's nothing to act on so this doesn't
       // swallow Enter for some other in-focus control.
       .onKeyPress(.return) {
+        guard takesKeys else { return .ignored }
         if movesByRow, let onOpenSelected, !vm.isSelecting, vm.selectedID != nil {
           onOpenSelected()
           return .handled
@@ -127,39 +135,48 @@ struct BrowseKeyboardShortcuts: ViewModifier {
       }
       // Star ratings 1-5
       .onKeyPress("1") {
+        guard takesKeys else { return .ignored }
         setStars(1)
         return .handled
       }
       .onKeyPress("2") {
+        guard takesKeys else { return .ignored }
         setStars(2)
         return .handled
       }
       .onKeyPress("3") {
+        guard takesKeys else { return .ignored }
         setStars(3)
         return .handled
       }
       .onKeyPress("4") {
+        guard takesKeys else { return .ignored }
         setStars(4)
         return .handled
       }
       .onKeyPress("5") {
+        guard takesKeys else { return .ignored }
         setStars(5)
         return .handled
       }
       .onKeyPress("0") {
+        guard takesKeys else { return .ignored }
         setStars(0)
         return .handled
       }
       // Pick / reject
       .onKeyPress("p") {
+        guard takesKeys else { return .ignored }
         setFlag(.pick)
         return .handled
       }
       .onKeyPress("x") {
+        guard takesKeys else { return .ignored }
         setFlag(.reject)
         return .handled
       }
       .onKeyPress("u") {
+        guard takesKeys else { return .ignored }
         setFlag(.none)
         return .handled
       }
@@ -167,11 +184,13 @@ struct BrowseKeyboardShortcuts: ViewModifier {
       // the `KeyPress`-carrying overload to inspect `.modifiers`
       // rather than the bare-key overload the shortcuts above use.
       .onKeyPress("c", phases: .down) { press in
+        guard takesKeys else { return .ignored }
         guard press.modifiers.contains(.command), let onCopyAdjustments else { return .ignored }
         onCopyAdjustments()
         return .handled
       }
       .onKeyPress("v", phases: .down) { press in
+        guard takesKeys else { return .ignored }
         guard press.modifiers.contains(.command), let onPasteAdjustments else { return .ignored }
         onPasteAdjustments()
         return .handled
