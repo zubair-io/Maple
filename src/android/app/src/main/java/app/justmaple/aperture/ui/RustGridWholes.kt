@@ -71,23 +71,20 @@ internal class RustGridWholes(private val tiles: ThumbnailTiles) {
             show(id, withContext(Dispatchers.Default) { runCatching { wholePixels(small, side) }.getOrNull() }, false)
         }
         val caller = currentCoroutineContext().minusKey(Job)
-        var delivered = false
         val large = withContext(Dispatchers.Default) {
             runCatching {
                 tiles.load(photo, PREVIEW_EDGE, null) { early ->
                     val ready = wholePixels(early, side)
                     withContext(caller) {
                         patience.cancel()
-                        show(id, ready, true)
+                        NativeBridge.gridWaitWhole(grid, id)
+                        show(id, ready, false)
                     }
-                    delivered = true
                 }
-                    ?.takeIf { !delivered }
                     ?.let { wholePixels(it, side) }
             }.getOrNull()
         }
         patience.cancel()
-        if (delivered) return@coroutineScope
         if (large == null) {
             loads.remove(id)
             NativeBridge.gridFailWhole(grid, id)

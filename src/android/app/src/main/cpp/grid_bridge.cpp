@@ -19,7 +19,7 @@ float maple_android_grid_content_height(void *);
 float maple_android_grid_set_scroll(void *, float);
 void maple_android_grid_set_pull(void *, float);
 int32_t maple_android_grid_next_request(void *);
-bool maple_android_grid_deliver(void *, uint32_t, const uint8_t *, size_t);
+bool maple_android_grid_deliver(void *, uint32_t, const uint8_t *, size_t, bool);
 void maple_android_grid_fail(void *, uint32_t);
 void maple_android_grid_reload(void *, uint32_t);
 int32_t maple_android_grid_click(void *, float, float);
@@ -90,11 +90,11 @@ extern "C" JNIEXPORT jfloat JNICALL Java_app_justmaple_aperture_data_NativeBridg
 extern "C" JNIEXPORT jfloat JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetScroll(JNIEnv *, jobject, jlong handle, jfloat scroll) { return maple_android_grid_set_scroll(grid(handle)->core, scroll); }
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetPull(JNIEnv *, jobject, jlong handle, jfloat pull) { maple_android_grid_set_pull(grid(handle)->core, pull); }
 extern "C" JNIEXPORT jint JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridNextRequest(JNIEnv *, jobject, jlong handle) { return maple_android_grid_next_request(grid(handle)->core); }
-extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridDeliver(JNIEnv *env, jobject, jlong handle, jint id, jobject pixels) {
+extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridDeliver(JNIEnv *env, jobject, jlong handle, jint id, jobject pixels, jboolean final) {
     const auto *bytes = static_cast<const uint8_t *>(env->GetDirectBufferAddress(pixels));
     const jlong length = env->GetDirectBufferCapacity(pixels);
     if (!bytes || length < 0) { fail(env, "Grid tile pixels must be a direct buffer"); return JNI_FALSE; }
-    return maple_android_grid_deliver(grid(handle)->core, static_cast<uint32_t>(id), bytes, static_cast<size_t>(length)) ? JNI_TRUE : JNI_FALSE;
+    return maple_android_grid_deliver(grid(handle)->core, static_cast<uint32_t>(id), bytes, static_cast<size_t>(length), final == JNI_TRUE) ? JNI_TRUE : JNI_FALSE;
 }
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridFail(JNIEnv *, jobject, jlong handle, jint id) { maple_android_grid_fail(grid(handle)->core, static_cast<uint32_t>(id)); }
 extern "C" JNIEXPORT jint JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridClick(JNIEnv *, jobject, jlong handle, jfloat x, jfloat y) { return maple_android_grid_click(grid(handle)->core, x, y); }

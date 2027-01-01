@@ -170,13 +170,14 @@ pub unsafe extern "C" fn maple_android_grid_deliver(
     id: u32,
     rgba: *const u8,
     len: usize,
+    is_final: bool,
 ) -> bool {
     guarded(false, || {
         if rgba.is_null() {
             return Err("Missing tile pixels".into());
         }
         let pixels = std::slice::from_raw_parts(rgba, len);
-        Ok(grid(handle)?.deliver(id, pixels))
+        Ok(grid(handle)?.deliver(id, pixels, is_final))
     })
 }
 
