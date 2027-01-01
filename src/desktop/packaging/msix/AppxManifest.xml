@@ -2,7 +2,8 @@
 <!--
   The Microsoft Store package of the Windows app (#6724). build-msix.ps1 fills in the
   @...@ tokens: the identity comes from Partner Center (Product identity), so the Store
-  accepts the upload; the Store signs the package itself.
+  accepts the upload; the Store signs the package itself. Properties/DisplayName must be
+  a name reserved there; the Start menu shows the shorter one in VisualElements.
   The file types must match open_with::extensions(), which a unit test checks.
 -->
 <Package
@@ -17,7 +18,7 @@
     Version="@Version@"
     ProcessorArchitecture="@Architecture@" />
   <Properties>
-    <DisplayName>Maple</DisplayName>
+    <DisplayName>Maple: Raw Photo Editor</DisplayName>
     <PublisherDisplayName>@PublisherDisplayName@</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
