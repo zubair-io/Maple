@@ -14,6 +14,8 @@ object NativeBridge {
 
     external fun open(path: String, xml: String, edge: Int, renderer: Long): Long
 
+    external fun openAt(fd: Int, extension: String, xml: String, edge: Int, renderer: Long): Long
+
     external fun close(handle: Long)
 
     external fun values(handle: Long): String
@@ -37,6 +39,9 @@ object NativeBridge {
     external fun outputPrimaries(handle: Long): Int
     external fun platformNativeDetailFits(width: Int, height: Int, sourceBytes: Long): Boolean
     external fun nativeDimensions(path: String, extension: String): Long
+
+    external fun nativeDimensionsAt(fd: Int, extension: String): Long
+
     external fun presentationDimensions(width: Int, height: Int, top: Float, left: Float,
         bottom: Float, right: Float, angle: Float): Long
 
@@ -123,6 +128,11 @@ object NativeBridge {
     external fun thumbnail(path: String, destination: String, xml: String, edge: Int)
 
     external fun sharedDerivative(path: String, destination: String, xml: String, preview: Boolean)
+
+    /** The camera's own preview of an unedited RAW, upright sRGB; null when the photo must be developed. */
+    external fun embeddedPreview(fd: Int, extension: String, xml: String, edge: Int): Bitmap?
+
+    external fun encodeDerivative(bitmap: Bitmap, destination: String, preview: Boolean)
 
     external fun cacheValid(fd: Int, edge: Int, format: String): Boolean
 

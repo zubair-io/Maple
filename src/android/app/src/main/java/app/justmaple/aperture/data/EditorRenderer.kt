@@ -63,6 +63,7 @@ class EditorRenderer(library: PhotoLibrary, private val onPresented: (Int) -> Un
     private var importedWhiteBalanceCheckPending = true
     private var handle = 0L
     private var renderer = 0L
+    @Volatile private var opened = false
     private val drawLock = Any()
     private var cancellation = NativeBridge.createCancellation()
     private var refinementCancellation = 0L
@@ -119,12 +120,17 @@ class EditorRenderer(library: PhotoLibrary, private val onPresented: (Int) -> Un
         document: String,
         edge: Int,
         generation: Int,
-    ): Map<String, Float> =
-        withContext(dispatcher) {
+    ): Map<String, Float> = open(document, generation) { NativeBridge.open(path, document, edge, it) }
+
+    override suspend fun openAt(fd: Int, extension: String, document: String, edge: Int, generation: Int) =
+        open(document, generation) { NativeBridge.openAt(fd, extension, document, edge, it) }
+
+    private suspend fun open(document: String, generation: Int, session: (renderer: Long) -> Long): Map<String, Float> {
+        opened = true
+        return withContext(dispatcher) {
             release()
             epoch = generation
-            if (renderer == 0L) renderer = NativeBridge.createRenderer()
-            handle = NativeBridge.open(path, document, edge, renderer)
+            handle = session(ensureRenderer())
             modelXml = document
             reloadedInvalidation = invalidations
             values = readValues()
@@ -132,6 +138,16 @@ class EditorRenderer(library: PhotoLibrary, private val onPresented: (Int) -> Un
             applySurface(currentSurface)
             values
         }
+    }
+
+    override suspend fun prepare() {
+        withContext(dispatcher) { ensureRenderer() }
+    }
+
+    private fun ensureRenderer(): Long {
+        if (renderer == 0L) renderer = NativeBridge.createRenderer()
+        return renderer
+    }
 
     override suspend fun modelValues(document: String): Map<String, Float> =
         withContext(dispatcher) {
@@ -331,7 +347,10 @@ class EditorRenderer(library: PhotoLibrary, private val onPresented: (Int) -> Un
         }
     }
 
-    override suspend fun shutdown() = withContext(dispatcher) { release() }
+    // With no photo ever opened there is nothing to release, and waiting would hold Preview up behind [prepare].
+    override suspend fun shutdown() {
+        if (opened) withContext(dispatcher) { release() }
+    }
 
     /** Also records whether the native model now renders an adopted imported pair. */
     private fun readValues(json: String = NativeBridge.values(handle)): Map<String, Float> {

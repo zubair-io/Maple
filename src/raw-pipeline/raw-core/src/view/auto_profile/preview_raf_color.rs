@@ -1,14 +1,19 @@
 use super::preview::JpegColorSpace;
-use rawler::formats::tiff::{Value, IFD};
+use rawler::{
+    formats::tiff::{Value, IFD},
+    rawsource::RawSource,
+};
 use std::io::Cursor;
 
-pub(super) fn raf_preview_color_space(bytes: &[u8]) -> Option<JpegColorSpace> {
-    if bytes.get(..8)? != b"FUJIFILM" {
+/// Reads only the RAF header and its JPEG, so a lazy source never fetches the sensor data.
+pub(super) fn raf_preview_color_space(source: &RawSource<'_>) -> Option<JpegColorSpace> {
+    let header = source.subview(0, 92).ok()?;
+    if header.get(..8)? != b"FUJIFILM" {
         return None;
     }
-    let start = u32::from_be_bytes(bytes.get(84..88)?.try_into().ok()?) as usize;
-    let length = u32::from_be_bytes(bytes.get(88..92)?.try_into().ok()?) as usize;
-    let jpeg = bytes.get(start..start.checked_add(length)?)?;
+    let start = u32::from_be_bytes(header.get(84..88)?.try_into().ok()?);
+    let length = u32::from_be_bytes(header.get(88..92)?.try_into().ok()?);
+    let jpeg = source.subview(start.into(), length.into()).ok()?;
     if jpeg.get(..4)? != [0xff, 0xd8, 0xff, 0xe1] || jpeg.get(6..12)? != b"Exif\0\0" {
         return None;
     }
@@ -70,26 +75,30 @@ mod tests {
         bytes
     }
 
+    fn color_space(bytes: &[u8]) -> Option<JpegColorSpace> {
+        raf_preview_color_space(&RawSource::new_from_borrowed_slice(bytes))
+    }
+
     #[test]
     fn follows_exif_interop_pointer_for_adobe_and_srgb() {
         assert!(matches!(
-            raf_preview_color_space(&raf(b"R03\0")),
+            color_space(&raf(b"R03\0")),
             Some(JpegColorSpace::AdobeRgb)
         ));
         assert!(matches!(
-            raf_preview_color_space(&raf(b"R98\0")),
+            color_space(&raf(b"R98\0")),
             Some(JpegColorSpace::SRgb)
         ));
-        assert!(raf_preview_color_space(&raf(b"XYZ\0")).is_none());
+        assert!(color_space(&raf(b"XYZ\0")).is_none());
     }
 
     #[test]
     fn truncated_or_invalid_preview_offsets_do_not_guess_a_color_space() {
         let mut bytes = raf(b"R03\0");
         for end in 0..bytes.len() {
-            assert!(raf_preview_color_space(&bytes[..end]).is_none());
+            assert!(color_space(&bytes[..end]).is_none());
         }
         bytes[84..88].copy_from_slice(&u32::MAX.to_be_bytes());
-        assert!(raf_preview_color_space(&bytes).is_none());
+        assert!(color_space(&bytes).is_none());
     }
 }

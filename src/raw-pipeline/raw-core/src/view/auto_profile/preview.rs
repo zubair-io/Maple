@@ -403,7 +403,7 @@ pub fn detect_jpeg_color_space_from_bytes(bytes: &[u8], ext: &str) -> JpegColorS
     detect_jpeg_color_space_from_rawsource(&src)
 }
 
-pub(super) fn detect_jpeg_color_space_from_rawsource(raw_src: &RawSource<'_>) -> JpegColorSpace {
+pub(crate) fn detect_jpeg_color_space_from_rawsource(raw_src: &RawSource<'_>) -> JpegColorSpace {
     let decoder = match guarded_decoder::open(raw_src) {
         Ok(d) => d,
         Err(_) => return JpegColorSpace::SRgb,
@@ -413,8 +413,7 @@ pub(super) fn detect_jpeg_color_space_from_rawsource(raw_src: &RawSource<'_>) ->
         Err(_) => return JpegColorSpace::SRgb,
     };
     if matches!(meta.exif.color_space, Some(0xFFFF) | None) {
-        if let Some(color_space) = super::preview_raf_color::raf_preview_color_space(raw_src.buf())
-        {
+        if let Some(color_space) = super::preview_raf_color::raf_preview_color_space(raw_src) {
             return color_space;
         }
     }

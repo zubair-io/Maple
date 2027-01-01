@@ -2,9 +2,12 @@ package app.justmaple.aperture.data
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.io.FileInputStream
@@ -19,7 +22,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 data class Photo(
@@ -57,8 +62,8 @@ class PhotoLibrary(
     internal val saf = SafSidecars(context, local)
     private val shared = FolderDerivativeCache(context, local)
     internal val tiles =
-        ThumbnailTiles(ThumbnailBitmapCache.forDevice(context)) { photo, edge ->
-            withThumbnail(photo, edge) { _, input ->
+        ThumbnailTiles(ThumbnailBitmapCache.forDevice(context)) { photo, edge, early ->
+            withThumbnail(photo, edge, early) { _, input ->
                 currentCoroutineContext().ensureActive()
                 BitmapFactory.decodeFileDescriptor(input.fd)
             }
@@ -249,6 +254,27 @@ class PhotoLibrary(
             }
             .getOrNull()
 
+    /**
+     * Reads the original where it is, copying nothing. Null when [read] has no answer or the provider
+     * doesn't serve a regular file, and the caller then needs the private copy.
+     */
+    internal suspend fun <T : Any> inPlace(photo: Photo, read: suspend (fd: Int) -> T?): T? =
+        withContext(Dispatchers.IO) {
+            if (photo.contentDigest != null) return@withContext null
+            runCatching { context.contentResolver.openFileDescriptor(photo.uri, "r") }
+                .getOrNull()
+                ?.use { opened ->
+                    val regular =
+                        runCatching { Os.fstat(opened.fileDescriptor) }
+                            .getOrNull()
+                            ?.let { OsConstants.S_ISREG(it.st_mode) && it.st_size > 0 } == true
+                    if (regular) read(opened.fd) else null
+                }
+        }
+
+    internal suspend fun <T : Any> rawInPlace(photo: Photo, read: suspend (fd: Int) -> T?): T? =
+        if (photo.extension in RawJpegPairing.RAW_EXTENSIONS) inPlace(photo, read) else null
+
     /** Metadata reads retain the immutable original without creating a full OS-decoded raster. */
     suspend fun <T> withSourceMetadata(photo: Photo, action: suspend (File) -> T): T = originals.withLock {
         val source = withContext(Dispatchers.IO) {
@@ -287,31 +313,58 @@ class PhotoLibrary(
         action(file)
     }
 
+    /** [early] gets the picture of a photo whose derivative still has to be saved. */
     suspend fun <T> withThumbnail(
         photo: Photo,
         edge: Int = 512,
+        early: suspend (Bitmap) -> Unit = {},
         action: suspend (File?, FileInputStream) -> T,
     ): T =
         withContext(Dispatchers.IO) {
-            thumbnail(photo, edge).use {
+            thumbnail(photo, edge, early).use {
                 currentCoroutineContext().ensureActive()
                 action(it.file, it.input)
             }
         }
 
-    private suspend fun thumbnail(photo: Photo, edge: Int): OpenThumbnail {
+    private suspend fun renderDerivative(
+        source: FolderCacheSource,
+        target: File,
+        tier: SharedCacheTier,
+        early: suspend (Bitmap) -> Unit,
+    ) {
+        val xml = source.xml.orEmpty()
+        val preview = tier == SharedCacheTier.Preview
+        val embedded =
+            embeddedReads.withPermit {
+                rawInPlace(source.photo) { fd ->
+                    runCatching {
+                            NativeBridge.embeddedPreview(fd, source.photo.extension, xml, tier.edge)
+                        }
+                        .getOrNull()
+                }
+            }
+        if (embedded == null) {
+            withPreview(source.photo, tier.edge) { input ->
+                NativeBridge.sharedDerivative(input.absolutePath, target.absolutePath, xml, preview)
+            }
+            return
+        }
+        early(embedded)
+        currentCoroutineContext().ensureActive()
+        NativeBridge.encodeDerivative(embedded, target.absolutePath, preview)
+    }
+
+    private suspend fun thumbnail(
+        photo: Photo,
+        edge: Int,
+        early: suspend (Bitmap) -> Unit,
+    ): OpenThumbnail {
         val folder = File(context.cacheDir, "thumbnails").apply { mkdirs() }
         if (photo.parent != null) {
             val result =
                 shared.load(edge, { fresh -> folderCacheSource(photo, fresh) }) { source, target, tier ->
-                    withPreview(source.photo, tier.edge) { input ->
-                        NativeBridge.sharedDerivative(
-                            input.absolutePath,
-                            target.absolutePath,
-                            source.xml.orEmpty(),
-                            tier == SharedCacheTier.Preview,
-                        )
-                    }
+                    renderDerivative(source, target, tier, early)
                 }
             try {
                 if (result.inserted)
@@ -457,6 +510,9 @@ class PhotoLibrary(
         internal val io = SidecarLock()
         private val saves = ConcurrentHashMap<String, Int>()
         private val originals = Mutex()
+
+        // A camera's full-size preview decodes to hundreds of megabytes before it is scaled down.
+        private val embeddedReads = Semaphore(2)
 
         /** The `cacheDir/thumbnails` budget. */
         const val THUMBNAIL_BYTES = 64L * 1024 * 1024

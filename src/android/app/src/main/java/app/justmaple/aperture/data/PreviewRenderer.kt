@@ -13,7 +13,14 @@ interface PreviewRenderer : Closeable {
     /** The next draw must reload the model from its XML even if the string is unchanged (#4766). */
     fun invalidateModel()
 
+    /** Creates what the first [open] would otherwise wait for. Safe to call at any time. */
+    suspend fun prepare() {}
+
     suspend fun open(path: String, document: String, edge: Int, generation: Int): Map<String, Float>
+
+    /** [open] through a descriptor the caller keeps open; null from a renderer that only reads paths. */
+    suspend fun openAt(fd: Int, extension: String, document: String, edge: Int, generation: Int): Map<String, Float>? =
+        null
 
     /** Loads [document] into the open photo's model and returns its slider values, as [open] does. */
     suspend fun modelValues(document: String): Map<String, Float>

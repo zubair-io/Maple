@@ -16,6 +16,10 @@ void *maple_android_open(void *, const char *, const char *, uint32_t);
 void maple_android_close(void *);
 char *maple_android_values(void *);
 struct DetailPatch { uint32_t width, height, target; const uint8_t *pixels; };
+void *maple_android_open_at(void *, int, const char *, const char *, uint32_t);
+DetailPatch *maple_android_embedded_preview(int, const char *, const char *, uint32_t);
+int maple_android_encode_derivative(const uint8_t *, uint32_t, uint32_t, size_t, const char *, bool);
+uint64_t maple_android_native_dimensions_at(int, const char *);
 void *maple_android_detail_open(const char *);
 void *maple_android_detail_from_session(const void *);
 void maple_android_detail_free(void *);
@@ -172,6 +176,13 @@ extern "C" JNIEXPORT jlong JNICALL Java_app_justmaple_aperture_data_NativeBridge
     if (!core) { check(env, -1); return 0; }
     return reinterpret_cast<jlong>(new Editor(core));
 }
+extern "C" JNIEXPORT jlong JNICALL Java_app_justmaple_aperture_data_NativeBridge_openAt(JNIEnv *env, jobject, jint fd, jstring extension, jstring xml, jint edge, jlong context) {
+    Utf8 e(env, extension), x(env, xml);
+    if (env->ExceptionCheck()) return 0;
+    void *core = maple_android_open_at(reinterpret_cast<void *>(context), fd, e.get(), x.get(), edge);
+    if (!core) { check(env, -1); return 0; }
+    return reinterpret_cast<jlong>(new Editor(core));
+}
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_close(JNIEnv *, jobject, jlong handle) { delete editor(handle); }
 extern "C" JNIEXPORT jstring JNICALL Java_app_justmaple_aperture_data_NativeBridge_values(JNIEnv *env, jobject, jlong handle) {
     char *value = maple_android_values(editor(handle)->core);
@@ -205,6 +216,13 @@ extern "C" JNIEXPORT jlong JNICALL Java_app_justmaple_aperture_data_NativeBridge
     Utf8 p(env, path), e(env, extension);
     if (env->ExceptionCheck()) return 0;
     uint64_t dimensions = maple_android_native_dimensions(p.get(), e.get());
+    if (!dimensions) check(env, -1);
+    return static_cast<jlong>(dimensions);
+}
+extern "C" JNIEXPORT jlong JNICALL Java_app_justmaple_aperture_data_NativeBridge_nativeDimensionsAt(JNIEnv *env, jobject, jint fd, jstring extension) {
+    Utf8 e(env, extension);
+    if (env->ExceptionCheck()) return 0;
+    uint64_t dimensions = maple_android_native_dimensions_at(fd, e.get());
     if (!dimensions) check(env, -1);
     return static_cast<jlong>(dimensions);
 }
@@ -244,17 +262,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBri
     if (moving) env->SetDoubleArrayRegion(out, 0, CANVAS_ZOOM_SETTLE_FRAME_LEN, frame);
     return moving != 0;
 }
-extern "C" JNIEXPORT jobject JNICALL Java_app_justmaple_aperture_data_NativeBridge_renderNativeDetail(JNIEnv *env, jobject, jlong source, jstring xml, jint x, jint y, jint width, jint height, jint target, jlong flag) {
-    Utf8 document(env, xml);
-    if (env->ExceptionCheck()) return nullptr;
-    if (x < 0 || y < 0 || width <= 0 || height <= 0) {
-        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), "Invalid native-detail region");
-        return nullptr;
-    }
-    std::unique_ptr<DetailPatch, decltype(&maple_android_detail_patch_free)> patch(
-        maple_android_detail_render(reinterpret_cast<void *>(source), document.get(), x, y, width, height, target, reinterpret_cast<void *>(flag)),
-        maple_android_detail_patch_free);
-    if (!patch) { check(env, -1); return nullptr; }
+static jobject patchBitmap(JNIEnv *env, const DetailPatch *patch) {
     jclass configClass = env->FindClass("android/graphics/Bitmap$Config");
     jclass colorClass = env->FindClass("android/graphics/ColorSpace");
     jclass namedClass = env->FindClass("android/graphics/ColorSpace$Named");
@@ -272,7 +280,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_app_justmaple_aperture_data_NativeBrid
     void *storage = nullptr;
     if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS || info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 ||
         AndroidBitmap_lockPixels(env, bitmap, &storage) != ANDROID_BITMAP_RESULT_SUCCESS) {
-        env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), "Native-detail bitmap storage is unavailable");
+        env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), "Bitmap storage is unavailable");
         return nullptr;
     }
     // Write encoded samples directly. Bitmap.setPixels would reinterpret P3
@@ -289,6 +297,45 @@ extern "C" JNIEXPORT jobject JNICALL Java_app_justmaple_aperture_data_NativeBrid
     }
     AndroidBitmap_unlockPixels(env, bitmap);
     return bitmap;
+}
+extern "C" JNIEXPORT jobject JNICALL Java_app_justmaple_aperture_data_NativeBridge_renderNativeDetail(JNIEnv *env, jobject, jlong source, jstring xml, jint x, jint y, jint width, jint height, jint target, jlong flag) {
+    Utf8 document(env, xml);
+    if (env->ExceptionCheck()) return nullptr;
+    if (x < 0 || y < 0 || width <= 0 || height <= 0) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), "Invalid native-detail region");
+        return nullptr;
+    }
+    std::unique_ptr<DetailPatch, decltype(&maple_android_detail_patch_free)> patch(
+        maple_android_detail_render(reinterpret_cast<void *>(source), document.get(), x, y, width, height, target, reinterpret_cast<void *>(flag)),
+        maple_android_detail_patch_free);
+    if (!patch) { check(env, -1); return nullptr; }
+    return patchBitmap(env, patch.get());
+}
+// Null without an exception means the photo has no embedded preview to show.
+extern "C" JNIEXPORT jobject JNICALL Java_app_justmaple_aperture_data_NativeBridge_embeddedPreview(JNIEnv *env, jobject, jint fd, jstring extension, jstring xml, jint edge) {
+    Utf8 e(env, extension), x(env, xml);
+    if (env->ExceptionCheck()) return nullptr;
+    std::unique_ptr<DetailPatch, decltype(&maple_android_detail_patch_free)> patch(
+        maple_android_embedded_preview(fd, e.get(), x.get(), edge), maple_android_detail_patch_free);
+    if (!patch) {
+        if (*maple_android_error()) check(env, -1);
+        return nullptr;
+    }
+    return patchBitmap(env, patch.get());
+}
+extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_encodeDerivative(JNIEnv *env, jobject, jobject bitmap, jstring destination, jboolean preview) {
+    Utf8 path(env, destination);
+    if (env->ExceptionCheck()) return;
+    AndroidBitmapInfo info{};
+    void *pixels = nullptr;
+    if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS || info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 ||
+        AndroidBitmap_lockPixels(env, bitmap, &pixels) != ANDROID_BITMAP_RESULT_SUCCESS) {
+        if (!env->ExceptionCheck()) env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), "Cannot read the preview bitmap");
+        return;
+    }
+    const int result = maple_android_encode_derivative(static_cast<const uint8_t *>(pixels), info.width, info.height, info.stride, path.get(), preview);
+    AndroidBitmap_unlockPixels(env, bitmap);
+    check(env, result);
 }
 extern "C" JNIEXPORT jstring JNICALL Java_app_justmaple_aperture_data_NativeBridge_scopePixels(JNIEnv *env, jobject, jintArray pixels, jint width, jint height) {
     if (!pixels || width < 0 || height < 0 || env->ExceptionCheck()) return nullptr;

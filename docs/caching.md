@@ -457,7 +457,9 @@ Actual format, bounded dimensions, payload completeness, original/XMP mtimes and
 current source identity are validated before reuse. Older/future cache versions
 are not selected. Originals and XMP remain the source of truth.
 
-Cold derivatives use the existing core renderer and AVIF encoder. A complete
+Cold derivatives use the existing core renderer and AVIF encoder. An unedited RAW's
+embedded preview is read in place through the original's descriptor, without staging
+it, and is shown before its derivative is encoded and published (#6964). A complete
 provider sibling is synced and renamed into place; replacement retains a backup
 until publication succeeds. Source and sidecar snapshots are rechecked around
 rendering and publication, and descriptor identity checks prevent a provider alias

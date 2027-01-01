@@ -333,6 +333,41 @@ class SharedCacheProviderTest {
         }
     }
 
+    @Test
+    fun aNewRawShowsItsCameraPreviewBeforePublishingAndIsNeverCopied() = runBlocking {
+        CacheProviderFixture().use { fixture ->
+            val raw = fixture.asset("camera-preview.dng")
+            fixture.write(fixture.root, "camera.dng", raw)
+            val photo = fixture.library.list(fixture.root).photos.single { it.name == "camera.dng" }
+            val staged = File(fixture.context.cacheDir, "originals/${PhotoLibrary.digest(photo.key)}.dng")
+            for ((tier, width, height) in
+                listOf(Triple(SharedCacheTier.Thumbnail, 512, 341), Triple(SharedCacheTier.Preview, 960, 640))) {
+                fun published() =
+                    fixture.find(fixture.root, ".maple")
+                        ?.let { fixture.find(it, tier.directory) }
+                        ?.let { fixture.find(it, tier.filename(photo.name)) }
+                val shown = mutableListOf<Pair<Int, Int>>()
+                val saved =
+                    fixture.library.withThumbnail(
+                        photo,
+                        tier.edge,
+                        early = {
+                            assertNull("The picture must not wait for its derivative", published())
+                            shown += it.width to it.height
+                        },
+                    ) { _, input -> input.readBytes() }
+                assertEquals(listOf(width to height), shown)
+                assertArrayEquals(saved, fixture.read(published()!!))
+                fixture.library.withThumbnail(photo, tier.edge, early = { fail("A saved derivative is read") }) { _, _ -> }
+            }
+            val size =
+                fixture.library.inPlace(photo) { NativeImageSize.unpack(NativeBridge.nativeDimensionsAt(it, photo.extension)) }
+            assertNotNull(size)
+            assertFalse("Nothing here may copy the original", staged.exists())
+            assertArrayEquals(raw, fixture.read(photo.uri))
+        }
+    }
+
     private suspend fun bytes(library: PhotoLibrary, photo: Photo, edge: Int) =
         library.withThumbnail(photo, edge) { _, input -> input.readBytes() }
 }

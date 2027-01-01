@@ -297,13 +297,28 @@ internal class RustGridHost(
 
     private suspend fun load(handle: Long, started: Int, id: Int, photo: Photo, cell: Int) {
         val edited = id in stale
+        val caller = currentCoroutineContext().minusKey(Job)
+        var delivered = false
         val tile = runCatching {
             withContext(Dispatchers.Default) {
-                (tiles.cached(photo, null).takeIf { !edited } ?: tiles.load(photo, ThumbnailTiles.TILE_EDGE, null))
-                    ?.let { centreSquare(it, cell) to it.width.toFloat() / it.height }
+                (tiles.cached(photo, null).takeIf { !edited }
+                    ?: tiles.load(photo, ThumbnailTiles.TILE_EDGE, null) { early ->
+                        val ready = gridTile(early, cell)
+                        withContext(caller) { deliver(handle, started, id, ready) }
+                        delivered = true
+                    })
+                    ?.takeIf { !delivered }
+                    ?.let { gridTile(it, cell) }
             }
         }.getOrNull()
-        if (!currentCoroutineContext().isActive) return
+        if (delivered || !currentCoroutineContext().isActive) return
+        deliver(handle, started, id, tile)
+    }
+
+    private fun gridTile(bitmap: Bitmap, cell: Int) =
+        centreSquare(bitmap, cell) to bitmap.width.toFloat() / bitmap.height
+
+    private fun deliver(handle: Long, started: Int, id: Int, tile: Pair<ByteBuffer, Float>?) {
         loads.remove(id)
         stale -= id
         if (handle != grid || started != generation) return

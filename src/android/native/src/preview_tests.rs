@@ -60,8 +60,7 @@ fn photo_switch_retains_worker_context_and_replaces_live_image() {
         .unwrap();
     drop(first_session);
     let second_session =
-        Session::open_with_context(Rc::clone(&context), second.to_str().unwrap(), xml, 2048)
-            .unwrap();
+        Session::open_path(Rc::clone(&context), second.to_str().unwrap(), xml, 2048).unwrap();
     assert!(
         Rc::ptr_eq(&context, &second_session.ctx),
         "photo changes must retain the device and its caches"
