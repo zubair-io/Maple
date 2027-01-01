@@ -4,13 +4,16 @@
 
 use std::collections::VecDeque;
 use std::ops::Range;
+use std::sync::Arc;
 
 use super::GridModel;
 use super::SPARE_SLOTS;
+use crate::atlas::AtlasShape;
 use crate::layout::Layout;
 use crate::layout::Spacing;
 use crate::layout::TYPICAL_ASPECT;
 use crate::zoom::levels;
+use crate::zoom::placed_levels;
 use crate::zoom::smooth;
 use crate::zoom::Feel;
 use crate::zoom::Rect;
@@ -147,6 +150,13 @@ fn goal(level: usize, shown: usize) -> f32 {
     f32::from(u8::from(level == shown))
 }
 
+/// Whether an atlas cell has too few pixels for a photo whose longer side
+/// covers this many.
+fn is_large(shape: AtlasShape, pixels: f32) -> bool {
+    const TOO_LARGE: f32 = 1.75;
+    pixels > shape.cell as f32 * TOO_LARGE
+}
+
 /// The pinched photo's centre of zoom now, in viewport points.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Lead {
@@ -160,29 +170,46 @@ impl GridModel {
     /// Lays the photos out for the viewport and spacing at the level the
     /// reader chose. Ends a pinch.
     pub(super) fn relevel(&mut self, width: f32, height: f32) {
-        let base = self.square_layout(width, height, self.spacing);
-        let most = self.most_columns(width, height, base.columns * 5);
-        let own = Spacing {
-            columns: self.spacing.columns.map(|_| base.columns),
-            ..self.spacing
-        };
-        self.zoom.spacings = levels(width, own, base.columns, most);
-        self.zoom.base = self
-            .zoom
-            .spacings
-            .iter()
-            .rposition(|spacing| *spacing == own)
-            .unwrap_or(1);
+        let places = self
+            .places
+            .take()
+            .filter(|places| places.count() == self.count);
+        if let Some(places) = &places {
+            let columns = ((width / places.typical()).round() as u32).max(1);
+            let most = self.most_columns(width, height, columns * 5);
+            self.zoom.spacings = placed_levels(width, self.spacing, columns, most);
+            self.zoom.base = 1;
+        } else {
+            let base = self.square_layout(width, height, self.spacing);
+            let most = self.most_columns(width, height, base.columns * 5);
+            let own = Spacing {
+                columns: self.spacing.columns.map(|_| base.columns),
+                ..self.spacing
+            };
+            self.zoom.spacings = levels(width, own, base.columns, most);
+            self.zoom.base = self
+                .zoom
+                .spacings
+                .iter()
+                .rposition(|spacing| *spacing == own)
+                .unwrap_or(1);
+        }
+        self.places = places;
         self.zoom.rests = self
             .zoom
             .spacings
             .iter()
             .enumerate()
             .map(|(level, spacing)| {
+                let own = self.places.as_ref().filter(|_| level == 1);
                 let layout = Layout::with_spacing(width, height, *spacing);
                 Rest {
                     columns: if level == 0 { 1 } else { layout.columns },
-                    tile: if level == 0 { width } else { layout.tile },
+                    tile: match own {
+                        _ if level == 0 => width,
+                        Some(places) => places.typical(),
+                        None => layout.tile,
+                    },
                     gap: spacing.gap,
                     radius: spacing.radius,
                 }
@@ -222,6 +249,7 @@ impl GridModel {
         )
         .with_folders(self.folders)
         .with_bottom_inset(self.bottom_inset)
+        .with_head(self.head)
     }
 
     /// The largest column count the atlas can fill a screen with, or `least`
@@ -249,6 +277,11 @@ impl GridModel {
             Layout::whole(width, height, spacing, &aspects)
                 .with_folders(self.folders)
                 .with_bottom_inset(self.bottom_inset)
+                .with_head(self.head)
+        } else if let Some(places) = self.places.as_ref().filter(|_| level == 1) {
+            Layout::placed(width, height, spacing, Arc::clone(places))
+                .with_bottom_inset(self.bottom_inset)
+                .with_head(self.head)
         } else {
             self.square_layout(width, height, spacing)
         }
@@ -263,7 +296,14 @@ impl GridModel {
             .get(photo as usize)
             .copied()
             .filter(|aspect| *aspect > 0.0)
+            .or_else(|| self.own_size(photo).map(|(width, height)| width / height))
             .unwrap_or(TYPICAL_ASPECT)
+    }
+
+    /// The size the host gave a photo.
+    fn own_size(&self, photo: u32) -> Option<(f32, f32)> {
+        let rect = self.places.as_ref()?.rect(photo)?;
+        Some((rect.width, rect.height))
     }
 
     /// The width over the height of a photo, as soon as the host knows it.
@@ -380,6 +420,7 @@ impl GridModel {
         Sizes {
             rests: &self.zoom.rests,
             aspect: self.aspect(photo),
+            own: self.own_size(photo),
         }
     }
 
@@ -458,6 +499,21 @@ impl GridModel {
         if is_opening {
             self.want_wholes(photo);
         }
+    }
+
+    /// Wants the photos on screen that are drawn much larger than an atlas
+    /// cell, so that they are sharp.
+    pub(super) fn want_large(&mut self) {
+        let (layout, count, shape, scale) = (&self.layout, self.count, self.shape, self.scale);
+        let shown = layout.items_in_rows(self.shown_rows.clone(), count);
+        self.wholes.want(shown.filter(|id| {
+            let (width, height) = layout.size(*id, count);
+            is_large(shape, width.max(height) * scale)
+        }));
+    }
+
+    pub(super) fn is_large(&self, width: f32, height: f32) -> bool {
+        is_large(self.shape, width.max(height) * self.scale)
     }
 
     /// Wants the whole photos on screen, then their neighbours.

@@ -4,18 +4,24 @@
 use super::zooming::Lead;
 use super::GridModel;
 use super::TileInstance;
-use super::KIND_FAILED;
 use super::KIND_GROUND;
-use super::KIND_IMAGE;
-use super::KIND_LOADING;
-use super::KIND_WHOLE;
+use crate::places::Places;
 use crate::zoom::smooth;
 use crate::zoom::Anchor;
 use crate::zoom::Rect;
 use crate::zoom::SquareStrips;
 use crate::zoom::MAX_LEVELS;
 
+#[path = "scene_pictures.rs"]
+mod pictures;
+#[path = "scene_places.rs"]
+mod placed;
+
+use placed::PlacedScene;
+
 const LEAST_WEIGHT: f32 = 0.002;
+/// A tile with a shorter side than this, in points, has smaller marks.
+const FULL_MARK_TILE: f32 = 100.0;
 /// Leaves what is around a tile alone.
 const NO_MARGIN: f32 = -1.0;
 
@@ -100,8 +106,15 @@ impl GridModel {
                 .sum();
             return self.whole_top(scene, scale) - above;
         }
+        if let Some(places) = self.places_at(level) {
+            return PlacedScene::new(places, scene).top();
+        }
         let rows = self.rows_of(level, scene);
         rows.strips.top(-rows.above)
+    }
+
+    fn places_at(&self, level: usize) -> Option<&Places> {
+        self.places.as_deref().filter(|_| level == 1)
     }
 
     fn rows_of(&self, level: usize, scene: &Scene) -> Rows {
@@ -142,6 +155,8 @@ impl GridModel {
             };
             if *level == 0 {
                 self.push_wholes(tiles, &scene, look);
+            } else if let Some(places) = self.places_at(*level) {
+                self.push_placed(tiles, &scene, places, look);
             } else {
                 self.push_squares(tiles, &scene, *level, look);
             }
@@ -359,68 +374,12 @@ impl GridModel {
         };
         match id.checked_sub(self.folders) {
             Some(photo) => self.push_photo(tiles, photo, rect, look),
-            None => {
-                let (kind, uv, layer) = self.tile_picture(id);
-                tiles.push(self.instance(rect, look, kind, uv, layer, self.is_selected(id)));
-            }
+            None => self.push_folder(tiles, id, rect, look),
         }
     }
 
     fn is_selected(&self, id: u32) -> bool {
         self.selection == Some(id)
-    }
-
-    fn tile_picture(&self, id: u32) -> (u32, [f32; 4], u32) {
-        match self.slot_of.get(&id) {
-            Some(slot) => (KIND_IMAGE, self.uv(id, *slot), slot.layer),
-            None if self.failed.contains(&id) => (KIND_FAILED, [0.0; 4], 0),
-            None => (KIND_LOADING, [0.0; 4], 0),
-        }
-    }
-
-    /// Draws a photo filling `rect` from its middle. Its square tile is used
-    /// where that is all there is to see; a rect of another shape takes the
-    /// whole photo, or the tile in its middle until that has loaded.
-    fn push_photo(&self, tiles: &mut Vec<TileInstance>, photo: u32, rect: Rect, look: Look) {
-        let id = self.folders + photo;
-        let side = rect.width.min(rect.height);
-        let is_square = rect.width.max(rect.height) - side < 0.5;
-        let is_selected = self.is_selected(id);
-        let has_tile = self.slot_of.contains_key(&id);
-        let whole = self.wholes.get(id).filter(|_| !is_square || !has_tile);
-        if let Some(whole) = whole {
-            let texture = self.wholes.shape().side as f32;
-            let (width, height) = (whole.width as f32, whole.height as f32);
-            let shown = (width / rect.width).min(height / rect.height);
-            let (across, down) = (rect.width * shown, rect.height * shown);
-            let (left, top) = ((width - across) / 2.0, (height - down) / 2.0);
-            let uv = [
-                (left + 0.5) / texture,
-                (top + 0.5) / texture,
-                (left + across - 0.5) / texture,
-                (top + down - 0.5) / texture,
-            ];
-            tiles.push(self.instance(rect, look, KIND_WHOLE, uv, whole.layer, is_selected));
-            return;
-        }
-        let (kind, uv, layer) = self.tile_picture(id);
-        if is_square || !has_tile {
-            tiles.push(self.instance(rect, look, kind, uv, layer, is_selected));
-            return;
-        }
-        tiles.push(self.instance(rect, look, KIND_LOADING, [0.0; 4], 0, is_selected));
-        let middle = Rect {
-            x: rect.x + (rect.width - side) / 2.0,
-            y: rect.y + (rect.height - side) / 2.0,
-            width: side,
-            height: side,
-        };
-        let look = Look {
-            radius: 0.0,
-            margin: NO_MARGIN,
-            ..look
-        };
-        tiles.push(self.instance(middle, look, kind, uv, layer, false));
     }
 
     fn instance(
@@ -443,7 +402,7 @@ impl GridModel {
             alpha: look.alpha,
             opacity: look.opacity,
             margin: look.margin * scale,
-            unused: 0.0,
+            turned: 0,
         }
     }
 }

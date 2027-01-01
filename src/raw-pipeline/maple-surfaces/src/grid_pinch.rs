@@ -180,7 +180,7 @@ impl GridModel {
     /// How many places the first row leaves empty so the photo lands in the
     /// column nearest the fingers; none when that row would be on screen.
     fn skip_under(&self, layout: &Layout, x: f32, y: f32) -> u32 {
-        if layout.is_whole() {
+        if layout.is_whole() || layout.is_placed() {
             return 0;
         }
         let (hold, photo) = (self.zoom.hold, self.zoom.photo);

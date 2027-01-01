@@ -50,6 +50,7 @@ fn place_and_scale_undo_each_other() {
         let sizes = Sizes {
             rests: &rests,
             aspect,
+            own: None,
         };
         for place in [-0.2, 0.0, 0.4, 1.0, 2.6, 4.0, 4.3] {
             assert!(close(sizes.place(sizes.log_at(place)) + 5.0, place + 5.0));
@@ -63,6 +64,7 @@ fn the_photo_opens_from_a_square_to_its_whole_shape() {
     let sizes = Sizes {
         rests: &rests,
         aspect: 1.5,
+        own: None,
     };
     let (width, height) = sizes.shape(1.0);
     assert!(close(width, 128.7) && close(height, 128.7));
@@ -78,6 +80,7 @@ fn a_pinch_changes_level_at_the_commit_point() {
     let sizes = Sizes {
         rests: &rests,
         aspect: 1.5,
+        own: None,
     };
     let landing = |place, from, shown| sizes.landing(place, from, shown, Feel::DEFAULT.commit);
     assert_eq!(landing(2.35, 2.0, 2), 2);
@@ -96,6 +99,7 @@ fn past_the_ends_a_pinch_gives_less_and_less() {
     let sizes = Sizes {
         rests: &rests,
         aspect: 1.0,
+        own: None,
     };
     let top = sizes.log_at(0.0);
     let pulled = |over: f32| sizes.resisted(top + over, 0.3) - top;

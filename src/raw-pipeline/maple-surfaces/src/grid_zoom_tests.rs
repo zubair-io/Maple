@@ -12,11 +12,7 @@ const PHONE: Spacing = Spacing {
 };
 
 fn phone(folders: u32, photos: u32) -> GridModel {
-    let mut grid = GridModel::new(AtlasShape {
-        cell: 320,
-        cells_per_side: 12,
-        layers: 3,
-    });
+    let mut grid = GridModel::new(AtlasShape::squares(320, 12, 3));
     grid.set_viewport(WIDTH, HEIGHT, 3.0);
     grid.set_spacing(PHONE);
     grid.set_items(folders, photos);

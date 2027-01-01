@@ -3,15 +3,20 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::ops::Range;
+use std::sync::Arc;
 
 use bytemuck::Pod;
 use bytemuck::Zeroable;
 
 use crate::atlas::AtlasShape;
-use crate::atlas::Slot;
 use crate::atlas::SlotAllocator;
+use crate::atlas::Tile;
 use crate::layout::Layout;
 use crate::layout::Spacing;
+use crate::marks::Mark;
+use crate::marks::TileLook;
+use crate::marks::MOST_MARKS;
+use crate::places::Places;
 use crate::wholes::WholeShape;
 use crate::wholes::Wholes;
 
@@ -19,6 +24,8 @@ use crate::wholes::Wholes;
 mod loading;
 #[path = "grid_pinch.rs"]
 mod pinch;
+#[path = "grid_places.rs"]
+mod placing;
 #[path = "zoom_scene.rs"]
 mod scene;
 #[path = "grid_zoom.rs"]
@@ -36,6 +43,10 @@ pub const KIND_FAILED: u32 = 2;
 pub const KIND_WHOLE: u32 = 3;
 /// Nothing but the background, over a layout that is fading out.
 pub const KIND_GROUND: u32 = 4;
+/// The outline of a checked photo, and nothing inside it.
+pub const KIND_FRAME: u32 = 5;
+/// One of the host's marks.
+pub const KIND_MARK: u32 = 6;
 
 /// One tile as the shader reads it. `rect` is x, y, width, height in device
 /// pixels from the viewport's top left.
@@ -57,7 +68,8 @@ pub struct TileInstance {
     /// background colour with it, so a layout covers all of what it fades
     /// over; negative for a tile that leaves what is around it alone.
     pub margin: f32,
-    pub unused: f32,
+    /// The picture lies on its side in the atlas.
+    pub turned: u32,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -96,7 +108,7 @@ pub struct GridModel {
     next_wanted: Vec<u32>,
     cursor: usize,
     keep: Range<u32>,
-    slot_of: HashMap<u32, Slot>,
+    tile_of: HashMap<u32, Tile>,
     slots: SlotAllocator,
     /// Loaded with a stand-in; the sharp tile is still to come.
     previews: HashSet<u32>,
@@ -111,6 +123,13 @@ pub struct GridModel {
     aspects: Vec<f32>,
     wholes: Wholes,
     moved: bool,
+    /// Room above the photos for what the host scrolls with them.
+    head: f32,
+    places: Option<Arc<Places>>,
+    looks: HashMap<u32, TileLook>,
+    /// Points a checked photo draws back from its outline.
+    frame_inset: f32,
+    marks: [Option<Mark>; MOST_MARKS as usize],
 }
 
 impl GridModel {
@@ -133,7 +152,7 @@ impl GridModel {
             next_wanted: Vec::new(),
             cursor: 0,
             keep: 0..0,
-            slot_of: HashMap::with_capacity(shape.capacity() as usize),
+            tile_of: HashMap::with_capacity(shape.capacity() as usize),
             slots: SlotAllocator::new(shape),
             previews: HashSet::new(),
             in_flight: HashSet::with_capacity(SPARE_SLOTS as usize),
@@ -145,6 +164,11 @@ impl GridModel {
             aspects: Vec::new(),
             wholes: Wholes::new(WholeShape::for_width(1)),
             moved: false,
+            head: 0.0,
+            places: None,
+            looks: HashMap::new(),
+            frame_inset: 0.0,
+            marks: [None; MOST_MARKS as usize],
         }
     }
 
@@ -167,6 +191,10 @@ impl GridModel {
         self.bottom_inset = before.bottom_inset;
         self.top_inset = before.top_inset;
         self.spacing = before.spacing;
+        self.head = before.head;
+        self.places.clone_from(&before.places);
+        self.marks = before.marks;
+        self.frame_inset = before.frame_inset;
         self.folders = folders;
         self.count = folders.saturating_add(photos);
         self.zoom = before.zoom.restarted();
@@ -316,6 +344,8 @@ impl GridModel {
         if self.layout.is_whole() && shown.end > self.folders {
             let middle = (shown.start.max(self.folders) + shown.end - 1) / 2;
             self.want_wholes(middle - self.folders);
+        } else if self.layout.is_placed() {
+            self.want_large();
         } else {
             self.wholes.want(std::iter::empty());
         }
@@ -354,17 +384,6 @@ impl GridModel {
         } else {
             self.layout.spacing.radius
         }
-    }
-
-    /// A folder fills only the top of its cell: see [`crate::layout::folder_pixels`].
-    fn uv(&self, id: u32, slot: Slot) -> [f32; 4] {
-        let [u0, v0, u1, v1] = self.shape.uv(slot);
-        if id >= self.folders {
-            return [u0, v0, u1, v1];
-        }
-        let side = self.shape.side() as f32;
-        let (_, rows) = crate::layout::folder_pixels(self.shape.cell);
-        [u0, v0, u1, v0 + (rows as f32 - 1.0) / side]
     }
 
     /// Selects the tile under a viewport point (logical pixels).
@@ -432,10 +451,10 @@ impl GridModel {
     #[must_use]
     pub fn stats(&self) -> GridStats {
         GridStats {
-            loaded: self.slot_of.len(),
+            loaded: self.tile_of.len(),
             in_flight: self.in_flight.len(),
             failed: self.failed.len(),
-            used_bytes: self.slot_of.len() * self.shape.cell_bytes(),
+            used_bytes: self.tile_of.len() * self.shape.cell_bytes(),
             ..self.stats
         }
     }
@@ -458,6 +477,9 @@ fn contiguous_span(ids: &[u32]) -> Range<u32> {
     }
 }
 
+#[cfg(test)]
+#[path = "grid_places_tests.rs"]
+mod placing_tests;
 #[cfg(test)]
 #[path = "grid_tests.rs"]
 mod tests;

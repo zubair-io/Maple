@@ -1,4 +1,11 @@
-//! Fixed-size square cells in a layered texture, one tile each.
+//! Fixed-size cells in a layered texture, one tile each.
+//!
+//! An atlas of [`AtlasShape::squares`] holds square crops that fill their
+//! cells. An atlas of [`AtlasShape::photos`] holds whole photos, each in its
+//! cell's top left corner; a photo taller than wide lies on its side there.
+
+/// A whole photo's cell, in pixels.
+pub const PHOTO_CELL: (u32, u32) = (480, 320);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Slot {
@@ -9,41 +16,102 @@ pub struct Slot {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AtlasShape {
+    /// A cell's width, which is its longer side.
     pub cell: u32,
-    pub cells_per_side: u32,
+    pub cell_height: u32,
+    pub columns: u32,
+    pub rows: u32,
     pub layers: u32,
 }
 
 impl AtlasShape {
     #[must_use]
-    pub fn side(&self) -> u32 {
-        self.cell * self.cells_per_side
+    pub fn squares(cell: u32, cells_per_side: u32, layers: u32) -> Self {
+        Self {
+            cell,
+            cell_height: cell,
+            columns: cells_per_side,
+            rows: cells_per_side,
+            layers,
+        }
+    }
+
+    /// Room for at least `slots` whole photos, in layers no larger than
+    /// `max_side`, as far as `max_layers` allows.
+    #[must_use]
+    pub fn photos(slots: u32, max_side: u32, max_layers: u32) -> Self {
+        let (cell, cell_height) = PHOTO_CELL;
+        // Twice a cell's width is three times its height.
+        let blocks = (max_side / (cell * 2)).max(1);
+        let (columns, rows) = (blocks * 2, blocks * 3);
+        let layers = slots.div_ceil(columns * rows).clamp(1, max_layers.max(1));
+        Self {
+            cell,
+            cell_height,
+            columns,
+            rows,
+            layers: without_cube(layers, max_layers),
+        }
+    }
+
+    /// Whether the cells hold whole photos rather than square crops.
+    #[must_use]
+    pub fn holds_photos(&self) -> bool {
+        self.cell != self.cell_height
+    }
+
+    #[must_use]
+    pub fn size(&self) -> (u32, u32) {
+        (self.cell * self.columns, self.cell_height * self.rows)
     }
 
     #[must_use]
     pub fn capacity(&self) -> u32 {
-        self.cells_per_side * self.cells_per_side * self.layers
+        self.columns * self.rows * self.layers
     }
 
     #[must_use]
     pub fn cell_bytes(&self) -> usize {
-        (self.cell * self.cell * 4) as usize
+        (self.cell * self.cell_height * 4) as usize
     }
 
-    /// Texture coordinates of a slot, inset half a texel so linear filtering
-    /// never reads a neighbour.
+    /// Whether a photo of this size fits in a cell, upright or on its side.
     #[must_use]
-    pub fn uv(&self, slot: Slot) -> [f32; 4] {
-        let side = self.side() as f32;
-        let x = (slot.column * self.cell) as f32;
-        let y = (slot.row * self.cell) as f32;
-        let cell = self.cell as f32;
-        [
-            (x + 0.5) / side,
-            (y + 0.5) / side,
-            (x + cell - 0.5) / side,
-            (y + cell - 0.5) / side,
-        ]
+    pub fn fits(&self, width: u32, height: u32) -> bool {
+        let (long, short) = (width.max(height), width.min(height));
+        short > 0 && long <= self.cell && short <= self.cell_height
+    }
+
+    /// Where a slot's cell starts, in pixels.
+    #[must_use]
+    pub fn origin(&self, slot: Slot) -> (u32, u32) {
+        (slot.column * self.cell, slot.row * self.cell_height)
+    }
+}
+
+/// On OpenGL, wgpu takes a square texture of 6, 12, … layers for a cube map,
+/// which can't be drawn from as an array.
+pub(crate) fn without_cube(layers: u32, max_layers: u32) -> u32 {
+    match layers % 6 {
+        0 if layers < max_layers => layers + 1,
+        0 => layers - 1,
+        _ => layers,
+    }
+}
+
+/// A picture in the atlas, as large as it was delivered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Tile {
+    pub slot: Slot,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Tile {
+    /// Whether the picture lies on its side in the cell.
+    #[must_use]
+    pub fn is_turned(&self) -> bool {
+        self.height > self.width
     }
 }
 
@@ -58,8 +126,8 @@ impl SlotAllocator {
         let free = (0..shape.layers)
             .rev()
             .flat_map(|layer| {
-                (0..shape.cells_per_side).rev().flat_map(move |row| {
-                    (0..shape.cells_per_side)
+                (0..shape.rows).rev().flat_map(move |row| {
+                    (0..shape.columns)
                         .rev()
                         .map(move |column| Slot { layer, column, row })
                 })
@@ -79,5 +147,29 @@ impl SlotAllocator {
     #[must_use]
     pub fn free_count(&self) -> usize {
         self.free.len()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn photo_layers_are_square_and_never_a_cube_map() {
+        for slots in 1..900 {
+            let shape = AtlasShape::photos(slots, 4096, 256);
+            let (width, height) = shape.size();
+            assert_eq!(width, height);
+            assert!(width <= 4096 && shape.layers % 6 != 0);
+            assert!(shape.capacity() >= slots);
+        }
+        assert_eq!(AtlasShape::photos(10_000, 2048, 12).layers, 11);
+    }
+
+    #[test]
+    fn a_photo_fits_upright_or_on_its_side() {
+        let shape = AtlasShape::photos(10, 2048, 256);
+        assert!(shape.fits(480, 320) && shape.fits(320, 480) && shape.fits(320, 320));
+        assert!(!shape.fits(400, 400) && !shape.fits(481, 10) && !shape.fits(0, 10));
     }
 }

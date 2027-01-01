@@ -499,6 +499,9 @@ jobs:
       - name: cargo test -p maple-gpu-preview
         working-directory: src/raw-pipeline
         run: cargo test -p maple-gpu-preview -- --test-threads=1
+      - name: cargo test -p maple-surfaces --test draw (the shared photo grid's pixels)
+        working-directory: src/raw-pipeline
+        run: cargo test -p maple-surfaces --test draw -- --ignored --test-threads=1
       - name: cargo clippy -p maple-gpu-preview --all-targets
         working-directory: src/raw-pipeline
         run: cargo clippy -p maple-gpu-preview --all-targets --no-deps -- -D warnings

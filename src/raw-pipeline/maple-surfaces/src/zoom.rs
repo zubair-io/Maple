@@ -64,6 +64,21 @@ pub fn smooth(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// The resting levels for a host's own places, which are about as tall as
+/// `base_columns` squares across are wide.
+#[must_use]
+pub fn placed_levels(width: f32, base: Spacing, base_columns: u32, most: u32) -> Vec<Spacing> {
+    let base = Spacing {
+        columns: Some(base_columns),
+        ..base
+    };
+    let all = levels(width, base, base_columns, most);
+    let own = all.iter().rposition(|level| *level == base).unwrap_or(1);
+    std::iter::once(all[0])
+        .chain(all[own..].iter().copied())
+        .collect()
+}
+
 /// The resting levels for a host's own `base` spacing, which lays out
 /// `base_columns`. Level 0's spacing is that of whole photos. `most` is the
 /// largest column count the atlas can fill a screen with.
@@ -127,6 +142,8 @@ pub struct Rest {
 pub struct Sizes<'a> {
     pub rests: &'a [Rest],
     pub aspect: f32,
+    /// The photo's own place at level 1, where the host placed it.
+    pub own: Option<(f32, f32)>,
 }
 
 impl Sizes<'_> {
@@ -137,19 +154,31 @@ impl Sizes<'_> {
     /// The size the photo rests at.
     #[must_use]
     pub fn at(&self, level: usize) -> f32 {
-        match level {
-            0 => self.rests[0].tile / self.aspect.sqrt(),
+        match (level, self.own) {
+            (0, _) => self.rests[0].tile / self.aspect.sqrt(),
+            (1, Some((width, height))) => (width * height).sqrt(),
             _ => self.rests[level].tile,
         }
     }
 
+    fn aspect_at(&self, level: usize) -> f32 {
+        match (level, self.own) {
+            (0, _) => self.aspect,
+            (1, Some((width, height))) => width / height,
+            _ => 1.0,
+        }
+    }
+
     /// Where a level sits on the pinch's scale. A very wide panorama is hardly
-    /// bigger whole than as a tile, so level 0 keeps some way to go.
+    /// bigger whole than as a tile, and a small one in its own place hardly
+    /// bigger than a square, so both levels keep some way to go.
     fn log(&self, level: usize) -> f32 {
         const LEAST_STEP: f32 = 0.4;
-        match level {
-            0 => self.at(0).ln().max(self.rests[1].tile.ln() + LEAST_STEP),
-            _ => self.at(level).ln(),
+        let size = self.at(level).ln();
+        match (level, self.own) {
+            (0, _) => size.max(self.log(1) + LEAST_STEP),
+            (1, Some(_)) if self.last() > 1 => size.max(self.log(2) + LEAST_STEP / 2.0),
+            _ => size,
         }
     }
 
@@ -220,17 +249,18 @@ impl Sizes<'_> {
     }
 
     /// The pinched photo's width and height: a square tile that opens to its
-    /// whole shape on the way to level 0.
+    /// whole shape on the way to the levels that show it so.
     #[must_use]
     pub fn shape(&self, place: f32) -> (f32, f32) {
-        if place >= 1.0 {
-            let side = self.log_at(place).exp();
-            return (side, side);
-        }
-        let open = 1.0 - place.max(0.0);
-        let past = (-place).max(0.0).exp();
-        let size = mix(self.at(1).ln(), self.at(0).ln(), open).exp() * past;
-        let stretch = self.aspect.powf(smooth(open)).sqrt();
+        let last = self.last() as f32;
+        let inside = place.clamp(0.0, last);
+        let level = (inside as usize).min(self.last() - 1);
+        let on = inside - level as f32;
+        let between = |value: &dyn Fn(usize) -> f32, on: f32| {
+            mix(value(level).ln(), value(level + 1).ln(), on).exp()
+        };
+        let size = between(&|level| self.at(level), on) * (inside - place).exp();
+        let stretch = between(&|level| self.aspect_at(level), smooth(on)).sqrt();
         (size * stretch, size / stretch)
     }
 

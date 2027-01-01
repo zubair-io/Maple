@@ -12,9 +12,12 @@ struct Globals {
 @group(0) @binding(1) var atlas: texture_2d_array<f32>;
 @group(0) @binding(2) var atlas_sampler: sampler;
 @group(0) @binding(3) var wholes: texture_2d_array<f32>;
+@group(0) @binding(4) var marks: texture_2d_array<f32>;
 
 const WHOLE: u32 = 3u;
 const GROUND: u32 = 4u;
+const FRAME: u32 = 5u;
+const MARK: u32 = 6u;
 
 struct Tile {
     @location(0) rect: vec4<f32>,
@@ -25,6 +28,7 @@ struct Tile {
     @location(5) radius: f32,
     // Alpha, opacity and margin: see TileInstance.
     @location(6) blend: vec3<f32>,
+    @location(7) turned: u32,
 }
 
 struct Varyings {
@@ -60,15 +64,20 @@ fn vs(@builtin(vertex_index) vertex: u32, tile: Tile) -> Varyings {
     );
     out.local = place;
     out.size = tile.rect.zw;
-    let size = max(tile.rect.zw, vec2<f32>(0.001));
-    out.uv = mix(tile.uv.xy, tile.uv.zw, place / size);
+    let upright = max(tile.rect.zw, vec2<f32>(0.001));
+    let is_turned = tile.turned == 1u;
+    let size = select(upright, upright.yx, is_turned);
+    out.uv = mix(tile.uv.xy, tile.uv.zw, select(place, place.yx, is_turned) / size);
     out.bounds = tile.uv;
-    var side = f32(textureDimensions(atlas).x);
+    var texture = vec2<f32>(textureDimensions(atlas));
     if tile.kind == WHOLE {
-        side = f32(textureDimensions(wholes).x);
+        texture = vec2<f32>(textureDimensions(wholes));
+    } else if tile.kind == MARK {
+        texture = vec2<f32>(textureDimensions(marks));
     }
     let per_pixel = (tile.uv.zw - tile.uv.xy) / size;
-    let texels = max(per_pixel.x, per_pixel.y) * side;
+    let per_side = per_pixel * texture;
+    let texels = max(per_side.x, per_side.y);
     out.spread = select(vec2<f32>(0.0), per_pixel * 0.25, texels > 1.3);
     out.layer = tile.layer;
     out.kind = tile.kind;
@@ -83,24 +92,27 @@ fn rounded_box(point: vec2<f32>, half: vec2<f32>, radius: f32) -> f32 {
     return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - radius;
 }
 
-fn photo(in: Varyings, offset: vec2<f32>) -> vec3<f32> {
+fn picture(in: Varyings, offset: vec2<f32>) -> vec4<f32> {
     let uv = clamp(in.uv + offset, in.bounds.xy, in.bounds.zw);
     if in.kind == WHOLE {
-        return textureSampleLevel(wholes, atlas_sampler, uv, i32(in.layer), 0.0).rgb;
+        return textureSampleLevel(wholes, atlas_sampler, uv, i32(in.layer), 0.0);
     }
-    return textureSampleLevel(atlas, atlas_sampler, uv, i32(in.layer), 0.0).rgb;
+    if in.kind == MARK {
+        return textureSampleLevel(marks, atlas_sampler, uv, 0, 0.0);
+    }
+    return textureSampleLevel(atlas, atlas_sampler, uv, i32(in.layer), 0.0);
 }
 
 // Four looks where the photo is drawn smaller than it is stored, so it does
 // not shimmer while it changes size.
-fn sampled(in: Varyings) -> vec3<f32> {
+fn sampled(in: Varyings) -> vec4<f32> {
     if in.spread.x == 0.0 {
-        return photo(in, vec2<f32>(0.0));
+        return picture(in, vec2<f32>(0.0));
     }
     let across = vec2<f32>(in.spread.x, 0.0);
     let down = vec2<f32>(0.0, in.spread.y);
-    let sum = photo(in, across + down) + photo(in, across - down) + photo(in, down - across)
-        + photo(in, -across - down);
+    let sum = picture(in, across + down) + picture(in, across - down)
+        + picture(in, down - across) + picture(in, -across - down);
     return sum * 0.25;
 }
 
@@ -111,14 +123,20 @@ fn fs(in: Varyings) -> @location(0) vec4<f32> {
     if in.kind == GROUND {
         return vec4<f32>(ground * alpha, alpha);
     }
+    if in.kind == MARK {
+        return sampled(in) * in.blend.y * alpha;
+    }
     let half = in.size * 0.5;
     let distance = rounded_box(in.local - half, half, in.radius);
-    let coverage = clamp(0.5 - distance, 0.0, 1.0) * in.blend.y;
+    var coverage = clamp(0.5 - distance, 0.0, 1.0) * in.blend.y;
     var colour = globals.placeholder.rgb;
     if in.kind == 0u || in.kind == WHOLE {
-        colour = sampled(in);
+        colour = sampled(in).rgb;
     } else if in.kind == 2u {
         colour = globals.failed.rgb;
+    } else if in.kind == FRAME {
+        colour = globals.selection.rgb;
+        coverage *= clamp(distance + globals.ring + 0.5, 0.0, 1.0);
     }
     if in.selected == 1u && distance > -globals.ring {
         colour = globals.selection.rgb;
