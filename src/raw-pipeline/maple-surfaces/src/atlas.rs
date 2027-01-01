@@ -54,6 +54,17 @@ impl AtlasShape {
         }
     }
 
+    /// The same cells in enough layers for `slots`, or `None` when
+    /// `max_layers` allows no more than there are.
+    #[must_use]
+    pub fn grown(&self, slots: u32, max_layers: u32) -> Option<Self> {
+        let layers = slots
+            .div_ceil(self.columns * self.rows)
+            .min(max_layers.max(1));
+        let layers = without_cube(layers, max_layers);
+        (layers > self.layers).then_some(Self { layers, ..*self })
+    }
+
     /// Whether the cells hold whole photos rather than square crops.
     #[must_use]
     pub fn holds_photos(&self) -> bool {
@@ -123,7 +134,18 @@ pub struct SlotAllocator {
 impl SlotAllocator {
     #[must_use]
     pub fn new(shape: AtlasShape) -> Self {
-        let free = (0..shape.layers)
+        Self {
+            free: Self::slots(shape, 0),
+        }
+    }
+
+    /// Adds the layers that `shape` has beyond `layers`.
+    pub fn grow(&mut self, shape: AtlasShape, layers: u32) {
+        self.free.extend(Self::slots(shape, layers));
+    }
+
+    fn slots(shape: AtlasShape, from_layer: u32) -> Vec<Slot> {
+        (from_layer..shape.layers)
             .rev()
             .flat_map(|layer| {
                 (0..shape.rows).rev().flat_map(move |row| {
@@ -132,8 +154,7 @@ impl SlotAllocator {
                         .map(move |column| Slot { layer, column, row })
                 })
             })
-            .collect();
-        Self { free }
+            .collect()
     }
 
     pub fn take(&mut self) -> Option<Slot> {

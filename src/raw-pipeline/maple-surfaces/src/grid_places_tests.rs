@@ -319,3 +319,53 @@ fn arrow_keys_step_over_lines_and_headings() {
     assert_eq!(grid.move_selection(0, 5), Some(13));
     assert_eq!(grid.move_selection(-1, 0), Some(12));
 }
+
+/// Two by three photos in rows as a phone lays them out in seven columns.
+fn narrow_photos() -> GridModel {
+    let (width, height, gap) = (28.0, 42.0, 3.0);
+    let rects = (0..600)
+        .map(|photo| Rect {
+            x: (photo % 12) as f32 * (width + gap),
+            y: (photo / 12) as f32 * (height + gap),
+            width,
+            height,
+        })
+        .collect();
+    let mut grid = GridModel::new(AtlasShape::photos(160, 2880, 256));
+    grid.set_viewport(390.0, 700.0, 3.0);
+    grid.arrange(Places::new(rects, 50.0 * (height + gap)).unwrap(), &[]);
+    grid
+}
+
+fn load_all(grid: &mut GridModel) {
+    while let Some(id) = grid.next_request() {
+        assert!(grid.deliver_photo(id, 212, 320, true).is_some());
+    }
+}
+
+#[test]
+fn a_screen_of_more_photos_than_the_atlas_holds_makes_it_grow() {
+    let mut grid = narrow_photos();
+    load_all(&mut grid);
+    let loaded: Vec<TileInstance> = tiles(&grid)[..100].to_vec();
+    assert!(grid.missing() > 0, "the atlas is large enough as it is");
+
+    let shape = grid.grow(256).unwrap();
+    assert!(shape.capacity() >= grid.shown_items().len() as u32 + SPARE_SLOTS);
+    load_all(&mut grid);
+    assert_eq!(grid.missing(), 0);
+    assert_eq!(tiles(&grid)[..100], loaded, "a loaded tile moved");
+    assert_eq!(grid.grow(256), None);
+
+    for scroll in [500.0, 1000.0, 0.0] {
+        grid.set_scroll(scroll);
+        load_all(&mut grid);
+        assert_eq!(grid.missing(), 0, "at {scroll}");
+    }
+}
+
+#[test]
+fn the_atlas_grows_no_further_than_the_device_allows() {
+    let layers = AtlasShape::photos(160, 2880, 256).layers;
+    assert_eq!(narrow_photos().grow(layers), None);
+}
