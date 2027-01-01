@@ -4,7 +4,7 @@
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -13,7 +13,6 @@ use gpui::{
     div, prelude::*, px, Context, FocusHandle, RenderImage, SharedString, Task,
     UniformListScrollHandle, Window,
 };
-use maple_browse::thumb_pack::ThumbPack;
 
 use crate::{
     commands::{
@@ -30,9 +29,9 @@ use crate::{
     preview::Viewer,
     probe::Probe,
     selection::{Extend, Selection},
-    settings::{thumbnail_cache, SettingsStore},
+    settings::SettingsStore,
     theme::Theme,
-    tiles::{self, Tiles},
+    tiles::Tiles,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,7 +103,6 @@ pub struct Browser {
     /// Which photos each sidecar backs (a RAW and its JPEG share one), built once per folder.
     pub(crate) by_sidecar: HashMap<PathBuf, Vec<usize>>,
     pub(crate) settings: Option<Arc<SettingsStore>>,
-    pack: Option<Arc<Mutex<ThumbPack>>>,
     pub(crate) frame_started: Instant,
     wake_task: Option<Task<()>>,
     pub(crate) watch: Option<crate::folder_watch::Watch>,
@@ -217,7 +215,6 @@ impl Browser {
             changed_since_read: HashSet::new(),
             by_sidecar: HashMap::new(),
             settings: settings.map(Arc::new),
-            pack: tiles::open_pack(thumbnail_cache()),
             frame_started: Instant::now(),
             wake_task: None,
             watch: None,
@@ -276,14 +273,9 @@ impl Browser {
         }
         self.release_folder(window);
         let (wake, mut woken) = futures::channel::mpsc::unbounded::<()>();
-        self.tiles = Some(Tiles::new(
-            photos.clone(),
-            workers(),
-            self.pack.clone(),
-            move || {
-                let _ = wake.unbounded_send(());
-            },
-        ));
+        self.tiles = Some(Tiles::new(photos.clone(), workers(), move || {
+            let _ = wake.unbounded_send(());
+        }));
         self.wake_task = Some(cx.spawn_in(window, async move |this, cx| {
             while woken.next().await.is_some() {
                 while woken.try_recv().is_ok() {}

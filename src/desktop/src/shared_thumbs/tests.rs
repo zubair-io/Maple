@@ -3,7 +3,7 @@ use std::time::Duration;
 use image::Rgb;
 
 use super::*;
-use crate::{hot_tier, library, relocate};
+use crate::{grid_thumbs, library, relocate};
 
 struct Folder(tempfile::TempDir);
 
@@ -114,13 +114,13 @@ fn a_symlinked_cache_folder_is_never_written_through() {
 #[test]
 fn a_grid_tile_publishes_its_thumbnail_and_the_next_visit_reads_it() {
     let (folder, photo) = Folder::with_jpeg("IMG_1.JPG");
-    let rendered = hot_tier::thumbnail(&photo, None).unwrap();
+    let rendered = grid_thumbs::thumbnail(&photo).unwrap();
     assert_eq!((rendered.width, rendered.height), (64, 48));
     assert!(folder.entry("IMG_1.JPG").is_file());
 
     fs::remove_file(folder.entry("IMG_1.JPG")).unwrap();
     publish(&photo, Inputs::of(&photo), &tile());
-    let read = hot_tier::thumbnail(&photo, None).unwrap();
+    let read = grid_thumbs::thumbnail(&photo).unwrap();
     assert_eq!((read.width, read.height), (512, 384));
 }
 
@@ -169,7 +169,7 @@ fn a_raster_with_a_colour_profile_is_published_in_srgb() {
     fs::write(folder.0.path().join("WIDE.png"), bytes).unwrap();
     let photo = folder.photo("WIDE.png");
 
-    hot_tier::thumbnail(&photo, None).unwrap();
+    grid_thumbs::thumbnail(&photo).unwrap();
     let published = read_fresh(&photo, Inputs::of(&photo)).unwrap();
     let Rgb([red, green, blue]) = *published.get_pixel(32, 24);
     assert!(red > 205 && green < 98 && blue < 45, "{red} {green} {blue}");

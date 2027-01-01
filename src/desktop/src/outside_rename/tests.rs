@@ -99,7 +99,6 @@ fn the_shared_corpus_matches_as_every_other_runner_does() {
 
 struct Folder {
     folder: tempfile::TempDir,
-    cache: tempfile::TempDir,
     reads: Cell<usize>,
 }
 
@@ -111,7 +110,6 @@ impl Folder {
         }
         Self {
             folder,
-            cache: tempfile::tempdir().unwrap(),
             reads: Cell::new(0),
         }
     }
@@ -142,7 +140,7 @@ impl Folder {
                 name,
             })
             .collect();
-        let index = index_path(self.cache.path(), self.folder.path());
+        let index = index_path(self.folder.path());
         reconcile(self.folder.path(), &listed, &index, |photo| {
             self.reads.set(self.reads.get() + 1);
             let bytes = fs::read_to_string(photo).ok()?;
@@ -310,14 +308,8 @@ fn a_first_scan_reads_no_more_than_the_warm_up_and_the_next_one_goes_on() {
 }
 
 #[test]
-fn each_folder_keeps_its_own_index() {
-    let cache = Path::new("/cache");
-    assert_ne!(
-        index_path(cache, Path::new("/photos/a")),
-        index_path(cache, Path::new("/photos/b"))
-    );
-    assert_eq!(
-        index_path(cache, Path::new("/photos/a")),
-        index_path(cache, Path::new("/photos/a"))
-    );
+fn the_index_is_kept_in_the_folders_own_maple() {
+    let folder = Folder::with(&["IMG_1.dng"]);
+    folder.scan(&taken());
+    assert!(folder.path(".maple/rename-index-desktop.json").is_file());
 }

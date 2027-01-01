@@ -1,6 +1,6 @@
 //! Carrying edits to a photo that was renamed outside the app, as the Mac app's
 //! `ExternalRenameReconciler` does on every scan of a folder (#2656). Each scan leaves a
-//! fingerprint per photo (its size and EXIF capture time) in the app's cache; on the next
+//! fingerprint per photo (its size and EXIF capture time) in its `.maple`; on the next
 //! one, a photo that vanished and a photo that appeared are the same photo only when
 //! exactly one on each side shares a fingerprint. Its sidecar, workflow variants and
 //! conflict copies then move to the new name. Same folder only.
@@ -18,6 +18,7 @@ use crate::{
     app::{Browser, Mode},
     diag,
     relocate::{identical, tail_of},
+    shared_thumbs::plain_directory,
     trash::{edit_files, file_names, key, sidecar_stem},
 };
 
@@ -90,20 +91,8 @@ pub(crate) struct Listed {
     pub modified_ns: u64,
 }
 
-/// FNV-1a, so the index keeps its file name from one build of the app to the next.
-fn folder_hash(folder: &Path) -> u64 {
-    folder
-        .to_string_lossy()
-        .bytes()
-        .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
-            (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
-        })
-}
-
-pub(crate) fn index_path(cache: &Path, folder: &Path) -> PathBuf {
-    cache
-        .join("desktop-folders")
-        .join(format!("{:016x}.json", folder_hash(folder)))
+pub(crate) fn index_path(folder: &Path) -> PathBuf {
+    folder.join(".maple").join("rename-index-desktop.json")
 }
 
 fn load(index: &Path) -> Index {
@@ -115,7 +104,7 @@ fn load(index: &Path) -> Index {
 
 fn save(index: &Path, contents: &Index) -> std::io::Result<()> {
     let folder = index.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
-    fs::create_dir_all(folder)?;
+    plain_directory(folder)?;
     let mut staged = tempfile::NamedTempFile::new_in(folder)?;
     staged.write_all(&serde_json::to_vec(contents)?)?;
     staged.persist(index)?;
@@ -307,10 +296,7 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(index) = crate::settings::cache_folder().map(|cache| index_path(&cache, folder))
-        else {
-            return;
-        };
+        let index = index_path(folder);
         let folder = folder.to_path_buf();
         let followed = cx.background_executor().spawn({
             let folder = folder.clone();
