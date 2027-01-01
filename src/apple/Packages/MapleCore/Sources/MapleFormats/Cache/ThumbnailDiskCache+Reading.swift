@@ -2,25 +2,6 @@ import Foundation
 
 // Reading one stored thumbnail, off the actor.
 extension ThumbnailDiskCache {
-  typealias StoredThumbnail = (
-    data: Data, isKnownDecodable: Bool, copyToHotKey: String?
-  )
-
-  /// The packed copy when there is one, else the file in `.maple/thumbs/`.
-  nonisolated static func readStored(
-    for assetURL: URL, signature: String, hotTier: HotThumbTier?
-  ) -> StoredThumbnail? {
-    let hotKey = hotTier.flatMap { _ in
-      HotThumbTier.key(
-        sourceSignature: signature, thumbURL: MapleSidecarPaths.thumbURL(for: assetURL),
-        assetURL: assetURL)
-    }
-    if let hotKey, let jpeg = hotTier?.jpeg(forKey: hotKey) { return (jpeg, true, nil) }
-    return readFreshThumb(for: assetURL, signature: signature).map {
-      ($0.data, $0.isUnchangedOwnWrite, hotKey)
-    }
-  }
-
   /// A read out for longer gives its slot to the next tile.
   static let diskReadLimit = Duration.seconds(5)
 

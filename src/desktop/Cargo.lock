@@ -3973,9 +3973,6 @@ dependencies = [
 [[package]]
 name = "maple-browse"
 version = "0.1.0"
-dependencies = [
- "crc32fast",
-]
 
 [[package]]
 name = "maple-desktop"

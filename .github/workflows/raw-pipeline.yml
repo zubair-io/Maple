@@ -210,7 +210,7 @@ jobs:
         working-directory: src/raw-pipeline
         run: cargo fmt --check -p maple-search
       # Shared grid loading (#6463): wanted-set queue, loader, pinned byte
-      # budget and the packed hot thumbnail tier raw-ffi exposes.
+      # budget.
       - name: cargo test -p maple-browse
         working-directory: src/raw-pipeline
         run: cargo test -p maple-browse
