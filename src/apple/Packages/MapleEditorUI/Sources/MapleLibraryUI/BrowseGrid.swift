@@ -117,6 +117,9 @@ public struct BrowseGrid: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State var pinch = ColumnPinch()
     @AppStorage(ColumnPinch.storageKey) var storedColumns = LibraryGridZoom.defaultColumns
+    private var isCompact: Bool { horizontalSizeClass != .regular }
+  #else
+    private let isCompact = false
   #endif
 
   /// Local fallback when no parent binding is supplied (e.g. previews).
@@ -135,14 +138,10 @@ public struct BrowseGrid: View {
   }
 
   /// On iPhone the head is the only chrome. On iPad it replaces the
-  /// navigation bar at regular width; a compact (collapsed split view) column
-  /// keeps its bar and back button.
+  /// navigation bar at regular width, and in a compact (collapsed split view)
+  /// column too when the host's model says so.
   var activeHeader: BrowseHeaderModel? {
-    #if os(iOS)
-      horizontalSizeClass == .regular || isPhone ? header : nil
-    #else
-      header
-    #endif
+    header?.replacesNavigationBar(isCompact: isCompact) == true ? header : nil
   }
 
   private func inspector() -> BrowseInspector {
@@ -358,7 +357,7 @@ public struct BrowseGrid: View {
         model: head, vm: vm, sessions: sessions, shown: filtered,
         readMetadata: onReadGridFilterMetadata, reload: reloadFolder,
         onNavigateFolder: onNavigateFolder, listsRows: listsRows, isInspecting: $isInspecting,
-        inspector: isPhone ? nil : inspector(), selectionRows: actions?.rows ?? [])
+        inspector: isPhone || isCompact ? nil : inspector(), selectionRows: actions?.rows ?? [])
     )
     .modifier(SelectionTrashPrompt(candidates: $trashCandidates, vm: vm, onTrash: onTrashAssets))
     #if os(iOS)

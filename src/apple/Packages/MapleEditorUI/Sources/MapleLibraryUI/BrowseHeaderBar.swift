@@ -43,6 +43,9 @@ public struct BrowseHeaderModel {
   /// Names the folder in the head over its grid; false leaves one short row
   /// of tools, for a host that names the folder itself.
   let showsTitle: Bool
+  /// Keeps the pane's head where a split view has room for one column, for a
+  /// host whose `onToggleSidebar` opens the sidebar there.
+  let showsInCompact: Bool
 
   public init(
     title: String,
@@ -58,7 +61,8 @@ public struct BrowseHeaderModel {
     onImport: ((URL) -> Void)? = nil,
     onOpenAncestor: ((URL) -> Void)? = nil,
     showsPathLine: Bool = true,
-    showsTitle: Bool = true
+    showsTitle: Bool = true,
+    showsInCompact: Bool = false
   ) {
     self.title = title
     self.style = style
@@ -74,6 +78,12 @@ public struct BrowseHeaderModel {
     self.onOpenAncestor = onOpenAncestor
     self.showsPathLine = showsPathLine
     self.showsTitle = showsTitle
+    self.showsInCompact = showsInCompact
+  }
+
+  /// Whether the folder's own head stands in for the navigation bar.
+  func replacesNavigationBar(isCompact: Bool) -> Bool {
+    !isCompact || style == .phone || showsInCompact
   }
 
   /// Whether the trailing group has any button to show, so an empty glass

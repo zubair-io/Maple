@@ -255,6 +255,7 @@ public struct LibrarySidebar: View {
         }
       }
     }
+    .clearsWindowButtons()
     .background(MapleTokens.sidebar)
     .task {
       await refreshAll()

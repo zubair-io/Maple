@@ -22,6 +22,7 @@ public struct DroneImportScreen: View {
   public var body: some View {
     VStack(spacing: 0) {
       DroneImportPanel(model: model, isPhone: isPhone)
+        .clearsWindowButtons(!isPhone)
       BrowsePathLine(
         model: header, trail: trail, place: model.title,
         onNavigateFolder: model.hooks.onOpenFolder)

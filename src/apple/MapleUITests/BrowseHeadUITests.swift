@@ -33,17 +33,33 @@ import XCTest
         XCUIDevice.shared.orientation = orientation
         app.launch()
         XCTAssertTrue(app.buttons["thumb-rgb-gradient"].waitForExistence(timeout: 30))
-        guard app.windows.firstMatch.frame.width >= 768 else {
-          throw XCTSkip("Below 768pt the pane shell renders the phone LibraryGrid.")
+        let sidebar = app.buttons["browse-sidebar-toggle"]
+        if app.windows.firstMatch.frame.width < 768 {
+          try assertNarrowWindow(app, sidebar: sidebar, folder: directory.lastPathComponent)
+          app.terminate()
+          continue
         }
         try assertHead(app, folder: directory.lastPathComponent)
 
-        let sidebar = app.buttons["browse-sidebar-toggle"]
         sidebar.tap()
         try assertHead(app, folder: directory.lastPathComponent)
         sidebar.tap()
         app.terminate()
       }
+    }
+
+    /// The photos have the whole width until the camera opens the folder list (#6941).
+    private func assertNarrowWindow(
+      _ app: XCUIApplication, sidebar: XCUIElement, folder: String
+    ) throws {
+      let addFolder = app.buttons["Add folder"].firstMatch
+      XCTAssertFalse(addFolder.isHittable, "The folder list starts hidden")
+      try assertHead(app, folder: folder)
+      sidebar.tap()
+      XCTAssertTrue(addFolder.waitForExistence(timeout: 10), "The camera opens the folder list")
+      XCTAssertTrue(addFolder.isHittable)
+      sidebar.tap()
+      try assertHead(app, folder: folder)
     }
 
     private func assertHead(_ app: XCUIApplication, folder: String) throws {
