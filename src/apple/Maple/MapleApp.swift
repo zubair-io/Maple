@@ -26,6 +26,7 @@ struct MapleApp: App {
     Self.installMemoryPressureObserver()
     // #5555: panorama scratch a killed run left behind.
     Task.detached(priority: .utility) { RustPanoStitcher.sweepLeftoverScratch() }
+    Task.detached(priority: .utility) { RetiredThumbnailPack.remove() }
     // #1338 — MUST run on the main thread, before any GpuLiveSession
     // actor could read CanvasColorSpace.current: this is the one-time
     // UIScreen/NSScreen probe that seeds the P3-vs-sRGB default for an
@@ -113,7 +114,6 @@ struct MapleApp: App {
     .commands { CanvasZoomCommands() }
     .onChange(of: scenePhase) { _, phase in
       StallWatchdog.shared.setForeground(phase != .background)
-      if phase == .background { ThumbnailDiskCache.shared.saveHotTierIndex() }
     }
     #if os(macOS)
       // Full-bleed editor (#4 follow-up): a HIDDEN title bar keeps the macOS

@@ -11,7 +11,7 @@ BrowseCullingHydrationTests
 BrowseLoadingPerformanceTests
 CellFrameIndexTests
 GridLoadingRankTests
-HotThumbTierTests
+RetiredThumbnailPackTests
 PinnedImageCacheTests
 RenderSchedulingBackpressureTests
 RenderRequestIdentityTests
