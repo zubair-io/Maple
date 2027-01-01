@@ -2,11 +2,7 @@ use crate::atlas::AtlasShape;
 use crate::grid::*;
 
 fn small_shape() -> AtlasShape {
-    AtlasShape {
-        cell: 4,
-        cells_per_side: 8,
-        layers: 1,
-    }
+    AtlasShape::squares(4, 8, 1)
 }
 
 fn instances(grid: &GridModel) -> Vec<TileInstance> {
@@ -112,11 +108,7 @@ fn an_atlas_sized_for_the_screen_loads_every_visible_tile() {
     let (width, height) = (5_120.0, 2_880.0);
     let cells_per_layer = 64;
     let layers = slots_needed(width, height).div_ceil(cells_per_layer);
-    let shape = AtlasShape {
-        cell: 4,
-        cells_per_side: 8,
-        layers,
-    };
+    let shape = AtlasShape::squares(4, 8, layers);
     let mut grid = GridModel::new(shape);
     grid.set_viewport(width, height, 1.0);
     grid.set_items(0, 100_000);

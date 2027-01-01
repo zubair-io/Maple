@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use super::GridModel;
 use super::SPARE_SLOTS;
 use crate::atlas::Slot;
+use crate::atlas::Tile;
 use crate::wholes::Whole;
 
 impl GridModel {
@@ -35,14 +36,19 @@ impl GridModel {
         self.failed = remap(&before.failed);
         self.selection = before.selection.and_then(|id| moved.get(&id).copied());
         self.slots = before.slots;
-        for (id, slot) in before.slot_of.drain() {
+        for (id, tile) in before.tile_of.drain() {
             match moved.get(&id) {
                 Some(new) => {
-                    self.slot_of.insert(*new, slot);
+                    self.tile_of.insert(*new, tile);
                 }
-                None => self.slots.give_back(slot),
+                None => self.slots.give_back(tile.slot),
             }
         }
+        self.looks = before
+            .looks
+            .iter()
+            .filter_map(|(id, look)| moved.get(id).map(|new| (*new, *look)))
+            .collect();
         let pinched = moved
             .get(&(before.folders + before.zoom.photo))
             .and_then(|id| id.checked_sub(self.folders));
@@ -81,8 +87,8 @@ impl GridModel {
             && !self.waiting.contains(&id)
     }
 
-    fn has_final(&self, id: u32) -> bool {
-        self.slot_of.contains_key(&id) && !self.previews.contains(&id)
+    pub(super) fn has_final(&self, id: u32) -> bool {
+        self.tile_of.contains_key(&id) && !self.previews.contains(&id)
     }
 
     /// Frees the slot of the loaded tile furthest outside the wanted span.
@@ -95,14 +101,14 @@ impl GridModel {
             }
         };
         let victim = self
-            .slot_of
+            .tile_of
             .keys()
             .copied()
             .filter(|id| !self.keep.contains(id))
             .max_by_key(|id| distance(*id))?;
         self.stats.evicted += 1;
         self.previews.remove(&victim);
-        self.slot_of.remove(&victim)
+        self.tile_of.remove(&victim).map(|tile| tile.slot)
     }
 
     /// The next item the host should decode, best first. The host calls this
@@ -158,8 +164,8 @@ impl GridModel {
 
     /// The pixels for `id` changed (its photo was edited); it is loaded again.
     pub fn reload(&mut self, id: u32) {
-        if let Some(slot) = self.slot_of.remove(&id) {
-            self.slots.give_back(slot);
+        if let Some(tile) = self.tile_of.remove(&id) {
+            self.slots.give_back(tile.slot);
         }
         self.previews.remove(&id);
         self.failed.remove(&id);
@@ -174,44 +180,67 @@ impl GridModel {
     /// pixels into, or `None` when it is no longer needed or nothing can be
     /// evicted to make room.
     pub fn deliver(&mut self, id: u32) -> Option<Slot> {
-        self.in_flight.remove(&id);
-        self.waiting.remove(&id);
-        if self.has_final(id) {
+        let (width, height) = (self.shape.cell, self.shape.cell_height);
+        self.deliver_photo(id, width, height, true)
+            .map(|tile| tile.slot)
+    }
+
+    /// A whole photo of `width` × `height` pixels for `id` arrived: the sharp
+    /// one, or a quick stand-in ahead of it. Returns where to upload it, or
+    /// `None` when it is no longer needed or larger than a cell.
+    pub fn deliver_photo(
+        &mut self,
+        id: u32,
+        width: u32,
+        height: u32,
+        is_sharp: bool,
+    ) -> Option<Tile> {
+        if is_sharp {
+            self.in_flight.remove(&id);
+            self.waiting.remove(&id);
+        }
+        if self.has_final(id) || !self.shape.fits(width, height) {
             return None;
         }
-        let slot = self.place(id)?;
-        self.previews.remove(&id);
-        self.failed.remove(&id);
-        self.stats.delivered += 1;
-        Some(slot)
+        let tile = self.place(id, width, height)?;
+        if is_sharp {
+            self.previews.remove(&id);
+            self.failed.remove(&id);
+            self.stats.delivered += 1;
+        } else {
+            self.previews.insert(id);
+        }
+        Some(tile)
     }
 
     /// A quick stand-in for `id` arrived ahead of its sharp tile, whose load
     /// goes on. Returns the slot to upload it into, or `None` when it is no
     /// longer needed.
     pub fn deliver_preview(&mut self, id: u32) -> Option<Slot> {
-        if self.has_final(id) {
-            return None;
-        }
-        let slot = self.place(id)?;
-        self.previews.insert(id);
-        Some(slot)
+        let (width, height) = (self.shape.cell, self.shape.cell_height);
+        self.deliver_photo(id, width, height, false)
+            .map(|tile| tile.slot)
     }
 
-    /// The slot of a wanted tile: the one it has, else a free one.
-    fn place(&mut self, id: u32) -> Option<Slot> {
+    /// Puts a wanted tile in the slot it has, else in a free one.
+    fn place(&mut self, id: u32, width: u32, height: u32) -> Option<Tile> {
         if !self.keep.contains(&id) {
             return None;
         }
-        let slot = match self.slot_of.get(&id) {
-            Some(slot) => *slot,
+        let slot = match self.tile_of.get(&id) {
+            Some(tile) => tile.slot,
             None => self.slots.take().or_else(|| self.evict_one())?,
         };
-        self.slot_of.insert(id, slot);
+        let tile = Tile {
+            slot,
+            width,
+            height,
+        };
+        self.tile_of.insert(id, tile);
         if self.is_zooming() || self.shown_items().contains(&id) {
             self.dirty = true;
         }
-        Some(slot)
+        Some(tile)
     }
 
     /// Decoding `id` failed; it shows as failed, or keeps its stand-in, until

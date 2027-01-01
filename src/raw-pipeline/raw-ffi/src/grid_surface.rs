@@ -45,11 +45,7 @@ fn atlas_shape(adapter: &wgpu::Adapter, screen_width: f32, screen_height: f32) -
         .div_ceil(cells_per_side * cells_per_side)
         .max(MIN_LAYERS)
         .min(limits.max_texture_array_layers);
-    AtlasShape {
-        cell: CELL,
-        cells_per_side,
-        layers,
-    }
+    AtlasShape::squares(CELL, cells_per_side, layers)
 }
 
 /// # Safety

@@ -13,6 +13,8 @@
 pub mod atlas;
 pub mod grid;
 pub mod layout;
+pub mod marks;
+pub mod places;
 pub mod render;
 pub mod theme;
 pub mod wholes;

@@ -3,9 +3,13 @@
 //! 8 pt of padding, rounded corners), or a host's own [`Spacing`] such as the
 //! phone's fixed columns with hairline gaps. Folders come first, as the apps'
 //! `FolderTile` rows: 180 × 64 pt tiles 4 pt apart, packed from the left,
-//! with a 12 pt gap above the photos.
+//! with a 12 pt gap above the photos. A host may also place the photos itself:
+//! see [`crate::places`].
 
 use std::ops::Range;
+use std::sync::Arc;
+
+use crate::places::Places;
 
 pub const MIN_COLUMN: f32 = 180.0;
 pub const GAP: f32 = 4.0;
@@ -63,6 +67,13 @@ impl WholeRows {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+enum Arrangement {
+    Squares,
+    Whole(WholeRows),
+    Placed(Arc<Places>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct Layout {
     pub columns: u32,
     pub tile: f32,
@@ -77,7 +88,9 @@ pub struct Layout {
     /// Places the first photo row leaves empty, so a pinched photo can land
     /// in the column under the fingers.
     pub skip: u32,
-    whole: Option<WholeRows>,
+    /// Room above the first row for what the host scrolls with the grid.
+    pub head: f32,
+    arrangement: Arrangement,
 }
 
 impl Layout {
@@ -111,7 +124,8 @@ impl Layout {
             spacing,
             folder_columns,
             skip: 0,
-            whole: None,
+            head: 0.0,
+            arrangement: Arrangement::Squares,
         }
     }
 
@@ -130,23 +144,38 @@ impl Layout {
         });
         Self {
             tile: width.max(1.0),
-            whole: Some(WholeRows {
+            arrangement: Arrangement::Whole(WholeRows {
                 tops: std::iter::once(0.0).chain(ends).collect(),
             }),
             ..Self::with_spacing(width, height, single)
         }
     }
 
+    /// The photos where the host put them.
+    #[must_use]
+    pub fn placed(width: f32, height: f32, spacing: Spacing, places: Arc<Places>) -> Self {
+        Self {
+            tile: places.typical(),
+            arrangement: Arrangement::Placed(places),
+            ..Self::with_spacing(width, height, spacing)
+        }
+    }
+
     #[must_use]
     pub fn is_whole(&self) -> bool {
-        self.whole.is_some()
+        matches!(self.arrangement, Arrangement::Whole(_))
+    }
+
+    #[must_use]
+    pub fn is_placed(&self) -> bool {
+        matches!(self.arrangement, Arrangement::Placed(_))
     }
 
     /// Gives a photo in a whole layout its real shape. Returns how far the
     /// photos after it moved down.
     pub(crate) fn set_aspect(&mut self, photo: u32, aspect: f32) -> f32 {
         let (width, gap) = (self.width, self.spacing.gap);
-        let Some(whole) = &mut self.whole else {
+        let Arrangement::Whole(whole) = &mut self.arrangement else {
             return 0.0;
         };
         let moved = width / aspect - whole.height(photo, gap);
@@ -175,6 +204,14 @@ impl Layout {
     }
 
     #[must_use]
+    pub fn with_head(self, head: f32) -> Self {
+        Self {
+            head: head.max(0.0),
+            ..self
+        }
+    }
+
+    #[must_use]
     pub fn pitch(&self) -> f32 {
         self.tile + self.spacing.gap
     }
@@ -197,10 +234,13 @@ impl Layout {
 
     /// Where the first photo row starts in content coordinates.
     pub(crate) fn photo_top(&self, count: u32) -> f32 {
+        if self.is_placed() {
+            return self.head;
+        }
         match self.folder_rows(count) {
-            0 => self.padding(),
+            0 => self.head + self.padding(),
             rows => {
-                self.padding() + rows as f32 * Self::folder_pitch() - FOLDER_GAP
+                self.head + self.padding() + rows as f32 * Self::folder_pitch() - FOLDER_GAP
                     + FOLDER_SECTION_GAP
             }
         }
@@ -212,6 +252,9 @@ impl Layout {
 
     #[must_use]
     pub fn rows(&self, count: u32) -> u32 {
+        if let Arrangement::Placed(places) = &self.arrangement {
+            return places.line_count();
+        }
         match self.photos(count) {
             0 => self.folder_rows(count),
             photos => self.folder_rows(count) + (photos + self.skip).div_ceil(self.columns),
@@ -221,23 +264,25 @@ impl Layout {
     fn row_top(&self, row: u32, count: u32) -> f32 {
         let folder_rows = self.folder_rows(count);
         if row < folder_rows {
-            self.padding() + row as f32 * Self::folder_pitch()
+            self.head + self.padding() + row as f32 * Self::folder_pitch()
         } else {
             let row = row - folder_rows;
             self.photo_top(count)
-                + match &self.whole {
-                    Some(whole) => whole.tops[row as usize] as f32,
-                    None => row as f32 * self.pitch(),
+                + match &self.arrangement {
+                    Arrangement::Whole(whole) => whole.tops[row as usize] as f32,
+                    Arrangement::Placed(places) => places.line_top(row),
+                    Arrangement::Squares => row as f32 * self.pitch(),
                 }
         }
     }
 
     fn row_height(&self, row: u32, count: u32) -> f32 {
         let folder_rows = self.folder_rows(count);
-        match &self.whole {
+        match &self.arrangement {
             _ if row < folder_rows => FOLDER_HEIGHT,
-            Some(whole) => whole.height(row - folder_rows, self.spacing.gap),
-            None => self.tile,
+            Arrangement::Whole(whole) => whole.height(row - folder_rows, self.spacing.gap),
+            Arrangement::Placed(places) => places.line_height(row),
+            Arrangement::Squares => self.tile,
         }
     }
 
@@ -246,26 +291,31 @@ impl Layout {
         let folder_rows = self.folder_rows(count);
         let photo_top = self.photo_top(count);
         if y < photo_top {
-            let row = ((y - self.padding()) / Self::folder_pitch())
+            let row = ((y - self.head - self.padding()) / Self::folder_pitch())
                 .floor()
                 .max(0.0) as u32;
             row.min(folder_rows.saturating_sub(1))
         } else {
             let below = y - photo_top;
             folder_rows
-                + match &self.whole {
-                    Some(whole) => {
+                + match &self.arrangement {
+                    Arrangement::Whole(whole) => {
                         let started = whole.tops.partition_point(|top| *top <= f64::from(below));
                         started.saturating_sub(1) as u32
                     }
-                    None => (below / self.pitch()).floor() as u32,
+                    Arrangement::Placed(places) => places.line_at(below),
+                    Arrangement::Squares => (below / self.pitch()).floor() as u32,
                 }
         }
     }
 
     #[must_use]
     pub fn content_height(&self, count: u32) -> f32 {
+        if let Arrangement::Placed(places) = &self.arrangement {
+            return self.head + places.height() + self.bottom_inset;
+        }
         match self.rows(count) {
+            0 if self.head > 0.0 => self.head + self.bottom_inset,
             0 => 0.0,
             rows => {
                 let last = rows - 1;
@@ -298,6 +348,9 @@ impl Layout {
         if self.is_whole() {
             return ((self.height / (self.width / TYPICAL_ASPECT)).ceil() as u32).max(1);
         }
+        if let Arrangement::Placed(places) = &self.arrangement {
+            return ((self.height / places.typical()).ceil() as u32).max(1);
+        }
         self.page_rows_with(self.folders)
     }
 
@@ -320,6 +373,9 @@ impl Layout {
 
     #[must_use]
     pub fn items_in_rows(&self, rows: Range<u32>, count: u32) -> Range<u32> {
+        if let Arrangement::Placed(places) = &self.arrangement {
+            return places.line_start(rows.start)..places.line_start(rows.end);
+        }
         let item_at = |row: u32| {
             let folder_rows = self.folder_rows(count);
             let folders = self.folders.min(count);
@@ -334,7 +390,10 @@ impl Layout {
 
     fn row_of(&self, index: u32, count: u32) -> (u32, u32) {
         let folders = self.folders.min(count);
-        if index < folders {
+        if let Arrangement::Placed(places) = &self.arrangement {
+            let line = places.line_of(index);
+            (line, index - places.line_start(line))
+        } else if index < folders {
             (index / self.folder_columns, index % self.folder_columns)
         } else {
             let place = index - folders + self.skip;
@@ -348,6 +407,10 @@ impl Layout {
     /// Top-left of `index` in content coordinates.
     #[must_use]
     pub fn origin(&self, index: u32, count: u32) -> (f32, f32) {
+        if let Arrangement::Placed(places) = &self.arrangement {
+            let rect = places.rect(index).unwrap_or_default();
+            return (rect.x, self.head + rect.y);
+        }
         let (row, column) = self.row_of(index, count);
         let left = if index < self.folders.min(count) {
             self.padding() + column as f32 * (self.folder_width() + FOLDER_GAP)
@@ -362,6 +425,10 @@ impl Layout {
     /// Width and height of `index`.
     #[must_use]
     pub fn size(&self, index: u32, count: u32) -> (f32, f32) {
+        if let Arrangement::Placed(places) = &self.arrangement {
+            let rect = places.rect(index).unwrap_or_default();
+            return (rect.width, rect.height);
+        }
         if index < self.folders.min(count) {
             (self.folder_width(), FOLDER_HEIGHT)
         } else {
@@ -374,6 +441,9 @@ impl Layout {
     #[must_use]
     pub fn nearest_photo(&self, x: f32, y: f32, count: u32) -> Option<u32> {
         let photos = self.photos(count).checked_sub(1)?;
+        if let Arrangement::Placed(places) = &self.arrangement {
+            return places.nearest_on_line(places.line_at(y - self.head), x);
+        }
         let row = self.row_at(y.max(self.photo_top(count)), count) - self.folder_rows(count);
         let column = ((x - self.padding()) / self.pitch()).max(0.0) as u32;
         let place = row * self.columns + column.min(self.columns - 1);
@@ -392,6 +462,13 @@ impl Layout {
         let (row, column) = self.row_of(index.min(count.saturating_sub(1)), count);
         let last_row = i64::from(self.rows(count).saturating_sub(1));
         let target = (i64::from(row) + i64::from(rows)).clamp(0, last_row) as u32;
+        if let Arrangement::Placed(places) = &self.arrangement {
+            let (left, _) = self.origin(index, count);
+            let (width, _) = self.size(index, count);
+            return places
+                .nearest_on_line(target, left + width / 2.0)
+                .unwrap_or(index);
+        }
         let items = self.items_in_rows(target..target + 1, count);
         let skipped = if target == self.folder_rows(count) {
             self.skip
@@ -404,7 +481,7 @@ impl Layout {
     /// The item under a point in content coordinates, if any.
     #[must_use]
     pub fn hit(&self, x: f32, y: f32, count: u32) -> Option<u32> {
-        if y < self.padding() || count == 0 {
+        if y < self.head || count == 0 {
             return None;
         }
         let row = self.row_at(y, count);

@@ -67,11 +67,7 @@ pub async fn create_grid(
         .div_ceil(cells_per_side * cells_per_side)
         .max(MIN_LAYERS)
         .min(adapter.limits().max_texture_array_layers);
-    let shape = AtlasShape {
-        cell: CELL,
-        cells_per_side,
-        layers,
-    };
+    let shape = AtlasShape::squares(CELL, cells_per_side, layers);
     let limits = if info.backend == wgpu::Backend::Gl {
         wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())
     } else {

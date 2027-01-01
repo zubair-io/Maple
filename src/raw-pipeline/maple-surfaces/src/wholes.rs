@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
 
+use crate::atlas::without_cube;
+
 const MIN_SIDE: u32 = 1280;
 const MAX_SIDE: u32 = 2048;
 const SIDE_STEP: u32 = 256;
@@ -28,9 +30,7 @@ impl WholeShape {
         let layers = (MEMORY / layer).clamp(MIN_LAYERS, MAX_LAYERS) as u32;
         Self {
             side,
-            // On OpenGL, wgpu takes a square texture of 6, 12, … layers for a
-            // cube map, which can't be drawn from as an array.
-            layers: layers - u32::from(layers % 6 == 0),
+            layers: without_cube(layers, layers),
         }
     }
 

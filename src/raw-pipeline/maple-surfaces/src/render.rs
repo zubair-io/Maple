@@ -5,7 +5,11 @@ use bytemuck::Zeroable;
 
 use crate::atlas::AtlasShape;
 use crate::atlas::Slot;
+use crate::atlas::Tile;
 use crate::grid::TileInstance;
+use crate::marks::Mark;
+use crate::marks::MARKS_SIZE;
+use crate::marks::MOST_MARKS;
 use crate::theme::GridColours;
 use crate::wholes::Whole;
 use crate::wholes::WholeShape;
@@ -34,6 +38,11 @@ pub struct GridRenderer {
     shape: AtlasShape,
     atlas: wgpu::Texture,
     wholes: WholeTexture,
+    /// Made when the first mark arrives.
+    marks: Option<wgpu::Texture>,
+    nothing: wgpu::Texture,
+    /// Where a photo is laid on its side; kept, so a load allocates nothing.
+    turned: Vec<u8>,
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -52,11 +61,12 @@ impl GridRenderer {
     #[must_use]
     pub fn new(device: &wgpu::Device, target: wgpu::TextureFormat, shape: AtlasShape) -> Self {
         let srgb = target.is_srgb();
-        let atlas = Self::texture(device, "grid atlas", srgb, shape.side(), shape.layers);
+        let atlas = Self::texture(device, "grid atlas", srgb, shape.size(), shape.layers);
         let wholes = WholeTexture {
             shape: None,
-            texture: Self::texture(device, "no whole photos", srgb, 1, 1),
+            texture: Self::texture(device, "no whole photos", srgb, (1, 1), 1),
         };
+        let nothing = Self::texture(device, "no marks", srgb, (1, 1), 1);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("grid atlas sampler"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -105,10 +115,21 @@ impl GridRenderer {
                     ty: photos,
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                    ty: photos,
+                    count: None,
+                },
             ],
         });
-        let bind_group =
-            Self::bind_group(device, &layout, &globals, &atlas, &sampler, &wholes.texture);
+        let bind_group = Self::bind_group(
+            device,
+            &layout,
+            &globals,
+            &sampler,
+            [&atlas, &wholes.texture, &nothing],
+        );
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("grid"),
             source: wgpu::ShaderSource::Wgsl(include_str!("grid.wgsl").into()),
@@ -120,7 +141,7 @@ impl GridRenderer {
         });
         let attributes = wgpu::vertex_attr_array![
             0 => Float32x4, 1 => Float32x4, 2 => Uint32, 3 => Uint32, 4 => Uint32, 5 => Float32,
-            6 => Float32x3
+            6 => Float32x3, 7 => Uint32
         ];
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("grid"),
@@ -156,6 +177,9 @@ impl GridRenderer {
             shape,
             atlas,
             wholes,
+            marks: None,
+            nothing,
+            turned: Vec::new(),
             pipeline,
             layout,
             sampler,
@@ -172,14 +196,14 @@ impl GridRenderer {
         device: &wgpu::Device,
         label: &str,
         srgb: bool,
-        side: u32,
+        (width, height): (u32, u32),
         layers: u32,
     ) -> wgpu::Texture {
         device.create_texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d {
-                width: side,
-                height: side,
+                width,
+                height,
                 depth_or_array_layers: layers,
             },
             mip_level_count: 1,
@@ -199,9 +223,8 @@ impl GridRenderer {
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
         globals: &wgpu::Buffer,
-        atlas: &wgpu::Texture,
         sampler: &wgpu::Sampler,
-        wholes: &wgpu::Texture,
+        [atlas, wholes, marks]: [&wgpu::Texture; 3],
     ) -> wgpu::BindGroup {
         let array = wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -221,6 +244,10 @@ impl GridRenderer {
                 entry(
                     3,
                     wgpu::BindingResource::TextureView(&wholes.create_view(&array)),
+                ),
+                entry(
+                    4,
+                    wgpu::BindingResource::TextureView(&marks.create_view(&array)),
                 ),
             ],
         })
@@ -248,19 +275,88 @@ impl GridRenderer {
         })
     }
 
-    /// Writes one tile's RGBA8 pixels (`cell` × `cell`) into its slot.
+    fn rebind(&mut self, device: &wgpu::Device) {
+        self.bind_group = Self::bind_group(
+            device,
+            &self.layout,
+            &self.globals,
+            &self.sampler,
+            [
+                &self.atlas,
+                &self.wholes.texture,
+                self.marks.as_ref().unwrap_or(&self.nothing),
+            ],
+        );
+    }
+
+    /// Writes one square tile's RGBA8 pixels (`cell` × `cell`) into its slot.
     /// Returns false when `rgba` is the wrong size.
     pub fn upload(&self, queue: &wgpu::Queue, slot: Slot, rgba: &[u8]) -> bool {
         if rgba.len() != self.shape.cell_bytes() {
             return false;
         }
-        let origin = wgpu::Origin3d {
-            x: slot.column * self.shape.cell,
-            y: slot.row * self.shape.cell,
+        let size = (self.shape.cell, self.shape.cell_height);
+        Self::write(queue, &self.atlas, self.origin(slot), size, rgba);
+        true
+    }
+
+    fn origin(&self, slot: Slot) -> wgpu::Origin3d {
+        let (x, y) = self.shape.origin(slot);
+        wgpu::Origin3d {
+            x,
+            y,
             z: slot.layer,
-        };
-        let size = (self.shape.cell, self.shape.cell);
-        Self::write(queue, &self.atlas, origin, size, rgba);
+        }
+    }
+
+    /// Writes a whole photo's RGBA8 pixels where the model's `deliver_photo`
+    /// said. Returns false when `rgba` is the wrong size.
+    pub fn upload_photo(&mut self, queue: &wgpu::Queue, tile: Tile, rgba: &[u8]) -> bool {
+        let (width, height) = (tile.width as usize, tile.height as usize);
+        if !self.shape.fits(tile.width, tile.height) || rgba.len() != width * height * 4 {
+            return false;
+        }
+        let origin = self.origin(tile.slot);
+        if tile.is_turned() {
+            self.turned.clear();
+            self.turned.extend((0..width).flat_map(|x| {
+                (0..height).flat_map(move |y| {
+                    let at = (y * width + x) * 4;
+                    [rgba[at], rgba[at + 1], rgba[at + 2], rgba[at + 3]]
+                })
+            }));
+            let size = (tile.height, tile.width);
+            Self::write(queue, &self.atlas, origin, size, &self.turned);
+        } else {
+            Self::write(queue, &self.atlas, origin, (tile.width, tile.height), rgba);
+        }
+        true
+    }
+
+    /// Writes the picture of mark `number`, as RGBA8 with the colour already
+    /// multiplied by its alpha. Returns false when `rgba` is the wrong size or
+    /// the model's `set_mark` would refuse it.
+    pub fn upload_mark(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        number: u32,
+        mark: Mark,
+        rgba: &[u8],
+    ) -> bool {
+        let bytes = mark.width as usize * mark.height as usize * 4;
+        if !(1..=MOST_MARKS).contains(&number) || !mark.fits() || rgba.len() != bytes {
+            return false;
+        }
+        if self.marks.is_none() {
+            self.marks = Some(Self::texture(device, "marks", self.srgb, MARKS_SIZE, 1));
+            self.rebind(device);
+        }
+        let (x, y) = Mark::origin(number);
+        let origin = wgpu::Origin3d { x, y, z: 0 };
+        if let Some(marks) = &self.marks {
+            Self::write(queue, marks, origin, (mark.width, mark.height), rgba);
+        }
         true
     }
 
@@ -282,16 +378,15 @@ impl GridRenderer {
         if self.wholes.shape != Some(shape) {
             self.wholes = WholeTexture {
                 shape: Some(shape),
-                texture: Self::texture(device, "whole photos", self.srgb, shape.side, shape.layers),
+                texture: Self::texture(
+                    device,
+                    "whole photos",
+                    self.srgb,
+                    (shape.side, shape.side),
+                    shape.layers,
+                ),
             };
-            self.bind_group = Self::bind_group(
-                device,
-                &self.layout,
-                &self.globals,
-                &self.atlas,
-                &self.sampler,
-                &self.wholes.texture,
-            );
+            self.rebind(device);
         }
         let origin = wgpu::Origin3d {
             x: 0,
