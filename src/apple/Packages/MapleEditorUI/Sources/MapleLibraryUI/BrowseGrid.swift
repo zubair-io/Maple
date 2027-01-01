@@ -256,7 +256,8 @@ public struct BrowseGrid: View {
     let visibleIDs = Set(visibleAssets.map(\.id))
     let head = activeHeader
     let drawsRustGrid =
-      RustGridPreference.drawsGrid(enabled: useRustGrid, in: vm)
+      RustGridPreference.drawsGrid(
+        enabled: useRustGrid, in: vm, isRenaming: assetRename?.renamingAssetID != nil)
       && !queryHidesAll(visibleAssets) && !listsRows
     let actions = vm.isSelecting ? selectionActions(shown: visibleAssets, all: filtered) : nil
     return VStack(spacing: 0) {
@@ -279,7 +280,12 @@ public struct BrowseGrid: View {
               )
               .task {
                 await Task.yield()
-                if let id = rustGridPlace.takeTopPhoto() { proxy.scrollTo(id, anchor: .top) }
+                let top = rustGridPlace.takeTopPhoto()
+                if let id = assetRename?.renamingAssetID {
+                  proxy.scrollTo(id, anchor: .center)
+                } else if let top {
+                  proxy.scrollTo(top, anchor: .top)
+                }
               }
             }
           }

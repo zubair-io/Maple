@@ -251,6 +251,12 @@ final class RustGridHeaderTests: XCTestCase {
     XCTAssertTrue(RustGridPreference.drawsGrid(enabled: true, in: vm))
   }
 
+  func testTheStandardGridStandsInWhileAPhotoIsRenamed() {
+    let vm = BrowseViewModel()
+    XCTAssertFalse(RustGridPreference.drawsGrid(enabled: true, in: vm, isRenaming: true))
+    XCTAssertTrue(RustGridPreference.drawsGrid(enabled: true, in: vm, isRenaming: false))
+  }
+
   /// A header that emptied as selecting starts would shorten the content, and
   /// the grid would leave a place the reader never saw.
   func testTheRustGridKeepsItsHeaderAsSelectingStarts() {
