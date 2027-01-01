@@ -79,7 +79,8 @@ internal enum class PreviewBarLayout(
 
 /**
  * The photo's name and camera line, the folder's filmstrip, the stars and Edit, over the foot of the photo.
- * [bleeds] carries the fade under the system bars; [fades] is off where the bar lies beside the photo.
+ * [bleeds] carries the fade under the system bars; [fades] is off where the bar lies beside the photo;
+ * [footRoom] is kept clear under it for the path line.
  */
 @Composable
 internal fun PreviewBar(
@@ -89,13 +90,14 @@ internal fun PreviewBar(
     modifier: Modifier = Modifier,
     fades: Boolean = true,
     bleeds: Boolean = false,
+    footRoom: Dp = 0.dp,
     more: (@Composable () -> Unit)? = null,
 ) {
     val photo = state.selected ?: return
     val fade = if (fades) Modifier.footFade(bleeds) else Modifier
     val strip: @Composable (Modifier) -> Unit = { if (state.showFilmstrip) PreviewStrip(model, state, photo, layout, it) }
     val meta: @Composable (Modifier) -> Unit = { PreviewMeta(model, photo, layout, it) }
-    Box(modifier.fillMaxWidth().then(fade).padding(layout.padding).testTag("preview-bar")) {
+    Box(modifier.fillMaxWidth().then(fade).padding(bottom = footRoom).padding(layout.padding).testTag("preview-bar")) {
         when (layout) {
             PreviewBarLayout.Roomy ->
                 BoxWithConstraints {

@@ -52,16 +52,16 @@ internal fun BrowsePhotoCell(
             library,
             Modifier.fillMaxSize().then(frame),
             revision = revision,
-            pick = marks.pick.coerceAtMost(0),
+            pick = marks.pick,
             rating = marks.rating,
         )
-        if (marks.pick == 1)
+        if (marks.edited)
             Box(
                 Modifier.align(Alignment.BottomEnd)
                     .padding(10.dp)
                     .size(8.dp)
                     .background(MapleColors.changed, CircleShape)
-                    .semantics { contentDescription = "Picked" }
+                    .semantics { contentDescription = "Edited" }
             )
         if (checked != null) SelectionMark(checked, Modifier.align(Alignment.TopStart).padding(8.dp))
     }

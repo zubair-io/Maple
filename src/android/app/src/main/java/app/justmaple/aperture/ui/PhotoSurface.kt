@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.justmaple.aperture.*
 
@@ -93,12 +94,13 @@ internal fun SceneCanvas(
     )
 
 @Composable
-internal fun SceneHeader(scene: PhotoScene, layout: RailLayout, modifier: Modifier, more: Boolean = true) =
+internal fun SceneHeader(scene: PhotoScene, layout: RailLayout, modifier: Modifier, more: Boolean = true) {
     if (scene.editing)
         EditorTopBar(
             scene.model, scene.state, scene.rail, layout, scene.histogram, scene.onInfo, scene.onExport, modifier, scene.zoomState,
         )
-    else PreviewTopControls(scene.model, scene.state, scene.onInfo, scene.onExport, modifier, scene.zoomState, more)
+    else if (more) PreviewTopControls(scene.model, scene.state, scene.onInfo, scene.onExport, modifier, scene.zoomState)
+}
 
 @Composable
 internal fun SceneRail(scene: PhotoScene, row: Boolean, modifier: Modifier = Modifier) =
@@ -118,15 +120,16 @@ private fun FullPhotoSurface(scene: PhotoScene) {
         val height = maxHeight
         val layout = RailLayout.of(width, height)
         val bar = PreviewBarLayout.of(width, height)
-        var barHeight by remember { mutableStateOf(0.dp) }
-        val canvasAboveControls = editing && (layout == RailLayout.Ruler || (layout == RailLayout.Stacked && scene.authoring))
+        var controlsHeight by remember { mutableStateOf(0.dp) }
+        val onControls = { size: IntSize -> controlsHeight = with(density) { size.height.toDp() } }
+        val canvasAboveControls = layout.atBottom && scene.authoring
         val sideReach = RAIL_WIDTH + 38.dp + if (scene.showsPanel(layout)) layout.panelWidth(width) + 12.dp else 0.dp
         val clearance =
             when {
-                editing && layout == RailLayout.Short ->
-                    PaddingValues(start = 12.dp, top = 12.dp, end = SHORT_COLUMN_WIDTH + 12.dp, bottom = 12.dp)
+                layout == RailLayout.Short && scene.authoring ->
+                    PaddingValues(start = 12.dp, top = 12.dp, end = SHORT_COLUMN_WIDTH + 12.dp, bottom = PATH_LINE_HEIGHT + 12.dp)
                 layout == RailLayout.Side && scene.authoring ->
-                    PaddingValues(start = 12.dp, top = 64.dp, end = sideReach, bottom = 12.dp)
+                    PaddingValues(start = 12.dp, top = 64.dp, end = sideReach, bottom = PATH_LINE_HEIGHT + 12.dp)
                 else -> PaddingValues()
             }
         CanvasOverControls(canvasAboveControls) {
@@ -135,17 +138,22 @@ private fun FullPhotoSurface(scene: PhotoScene) {
                 Modifier.fillMaxSize().padding(clearance),
                 badgeStartPadding = if (editing) 12.dp else bar.padding.calculateStartPadding(LocalLayoutDirection.current),
                 badgeBottomPadding =
-                    if (editing) 12.dp
-                    else (barHeight - bar.padding.calculateTopPadding() + 12.dp).coerceAtLeast(12.dp),
+                    when {
+                        !editing -> (controlsHeight - bar.padding.calculateTopPadding() + 12.dp).coerceAtLeast(12.dp)
+                        canvasAboveControls || clearance.calculateBottomPadding() > 0.dp -> 12.dp
+                        layout == RailLayout.Ruler -> controlsHeight + 12.dp
+                        else -> PATH_LINE_HEIGHT + 12.dp
+                    },
             )
             when {
                 editing && layout == RailLayout.Ruler ->
-                    Column(Modifier.fillMaxWidth().editorSheet()) {
+                    Column(Modifier.onSizeChanged(onControls).fillMaxWidth().editorSheet()) {
                         if (scene.showsPanel(layout)) ScenePanel(scene, layout, layout.panelMaxHeight(height))
                         SceneRail(scene, row = true, Modifier.padding(horizontal = 2.dp))
+                        PhotoPathLine(scene, width)
                     }
                 editing && layout == RailLayout.Stacked ->
-                    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = PATH_LINE_HEIGHT + 8.dp), Alignment.Center) {
                         FloatingControls(scene, layout, width, height)
                     }
                 !editing ->
@@ -153,14 +161,20 @@ private fun FullPhotoSurface(scene: PhotoScene) {
                         scene.model,
                         state,
                         bar,
-                        Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } },
+                        Modifier.onSizeChanged(onControls),
                         bleeds = true,
+                        footRoom = PATH_LINE_HEIGHT,
                         more =
                             if (bar.holdsMore) {
                                 { PhotoActionsMenu(scene.model, state, scene.onInfo, scene.onExport, scene.zoomState) }
                             } else null,
                     )
             }
+        }
+        val lineWidth = if (editing && layout == RailLayout.Short) width - SHORT_COLUMN_WIDTH else width
+        when {
+            !editing -> PhotoPathLine(scene, lineWidth, Modifier.align(Alignment.BottomStart))
+            layout != RailLayout.Ruler -> ShadedPhotoPathLine(scene, lineWidth, Modifier.align(Alignment.BottomStart))
         }
         if (editing && layout == RailLayout.Side)
             Box(Modifier.align(Alignment.TopEnd).padding(top = railSideTop(height), end = 14.dp)) {

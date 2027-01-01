@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -12,7 +11,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.justmaple.aperture.*
 
-/** The editor's pill of actions and its Close button. */
+/** The editor's pill of actions. */
 @Composable
 internal fun EditorTopBar(
     model: MapleViewModel,
@@ -35,7 +34,6 @@ internal fun EditorTopBar(
             }
         Row(
             Modifier.align(if (centered) Alignment.Center else Alignment.CenterEnd)
-                .padding(end = if (centered) 0.dp else 54.dp)
                 .height(48.dp)
                 .editorPlate(fade, CircleShape)
                 .padding(horizontal = 2.dp),
@@ -67,9 +65,6 @@ internal fun EditorTopBar(
                     onHistogram = { rail.showsHistogram = it },
                 )
             }
-        }
-        Box(Modifier.align(Alignment.CenterEnd).size(48.dp).fadingBy(fade).editorPlate(fade, CircleShape), Alignment.Center) {
-            MuiIconButton("Close", Icons.Outlined.Close, onClick = model::back)
         }
     }
 }

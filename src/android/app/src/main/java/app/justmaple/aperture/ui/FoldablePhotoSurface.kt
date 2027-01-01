@@ -30,7 +30,7 @@ internal fun BookSplitPhotoSurface(scene: PhotoScene, posture: FoldablePosture) 
             SceneCanvas(
                 scene,
                 badgeBottomPadding =
-                    if (scene.editing) 12.dp
+                    if (scene.editing) PATH_LINE_HEIGHT + 12.dp
                     else (barHeight - bar.padding.calculateTopPadding() + 12.dp).coerceAtLeast(12.dp),
             )
             if (!scene.editing)
@@ -40,7 +40,11 @@ internal fun BookSplitPhotoSurface(scene: PhotoScene, posture: FoldablePosture) 
                     bar,
                     Modifier.align(Alignment.BottomCenter)
                         .onSizeChanged { barHeight = with(density) { it.height.toDp() } },
+                    footRoom = PATH_LINE_HEIGHT,
                 )
+            val line = Modifier.align(Alignment.BottomStart)
+            if (scene.editing) ShadedPhotoPathLine(scene, posture.primaryPaneSpanDp, line)
+            else PhotoPathLine(scene, posture.primaryPaneSpanDp, line)
             SceneHeader(scene, RailLayout.Stacked, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
         }
         Spacer(
@@ -110,6 +114,7 @@ internal fun TabletopSplitPhotoSurface(scene: PhotoScene, posture: FoldablePostu
                 }
             }
             if (scene.editing) SceneRail(scene, row = true, Modifier.fillMaxWidth())
+            PhotoPathLine(scene, posture.windowWidthDp)
         }
     }
 }

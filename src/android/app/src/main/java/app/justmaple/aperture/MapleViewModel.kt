@@ -318,7 +318,11 @@ internal constructor(
         }
     }
 
-    fun back() {
+    fun back() = leavePhoto { if (it == PhotoMode.Edit) PhotoMode.Preview else PhotoMode.Browse }
+
+    fun backToPhotos() = leavePhoto { PhotoMode.Browse }
+
+    private fun leavePhoto(next: (PhotoMode) -> PhotoMode) {
         viewModelScope.launch {
             sourcesKnown.await()
             if (!flush()) return@launch
@@ -332,7 +336,7 @@ internal constructor(
             mutable.update {
                 it.copy(
                     nativeDimensionsLoading = false,
-                    mode = if (it.mode == PhotoMode.Edit) PhotoMode.Preview else PhotoMode.Browse,
+                    mode = next(it.mode),
                     comparingBefore = false,
                     autoWhiteBalanceInFlight = false,
                     rendering = false,
