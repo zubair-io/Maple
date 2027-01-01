@@ -43,6 +43,13 @@ final class RailEditorLayoutTests: XCTestCase {
     XCTAssertLessThanOrEqual(201 + RailEditorLayout.railHeight, size.height)
   }
 
+  func testTheRailFitsBetweenTheStatusIconsAndThePathLine() {
+    let size = CGSize(width: 867, height: 636 - 56)
+    let status = CGRect(x: 867, y: 0, width: 84, height: 189)
+    XCTAssertEqual(
+      RailEditorLayout.statusColumnTop(size: size, trailingInset: 84, occlusions: [status]), 201)
+  }
+
   func testTheRailKeepsItsPlaceWithoutARoomyStatusColumn() {
     let size = CGSize(width: 867, height: 636)
     let status = CGRect(x: 867, y: 0, width: 84, height: 189)
