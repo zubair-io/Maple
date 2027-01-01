@@ -132,7 +132,7 @@ pub unsafe extern "C" fn maple_android_grid_set_mark(
 
 #[no_mangle]
 pub unsafe extern "C" fn maple_android_grid_next_request(handle: *mut c_void) -> i32 {
-    guarded(-1, || Ok(or_none(grid(handle)?.model.next_request())))
+    guarded(-1, || Ok(or_none(grid(handle)?.next_request())))
 }
 
 /// A photo whose load can stop, or -1. Ask until -1 before

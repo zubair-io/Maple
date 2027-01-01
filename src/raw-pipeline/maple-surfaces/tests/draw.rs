@@ -140,6 +140,8 @@ fn photos_marks_and_frames_reach_the_screen_the_right_way_round() {
         let tile = model.deliver_photo(id, width, height, true).unwrap();
         assert!(renderer.upload_photo(&queue, tile, &quarters(width, height)));
     }
+    let grown = shape.grown(shape.capacity() + 1, 256).unwrap();
+    renderer.grow(&device, &queue, grown);
     let pixel = draw(&device, &queue, &mut renderer, &model);
     for left in [0, 140] {
         let width = if left == 0 { 136 } else { 60 };

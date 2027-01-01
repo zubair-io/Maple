@@ -5,6 +5,7 @@ use std::collections::HashSet;
 
 use super::GridModel;
 use super::SPARE_SLOTS;
+use crate::atlas::AtlasShape;
 use crate::atlas::Slot;
 use crate::atlas::Tile;
 use crate::wholes::Whole;
@@ -109,6 +110,26 @@ impl GridModel {
         self.stats.evicted += 1;
         self.previews.remove(&victim);
         self.tile_of.remove(&victim).map(|tile| tile.slot)
+    }
+
+    /// Adds layers to the atlas when more photos are on screen than it holds,
+    /// as rows of narrow ones can be; [`super::slots_needed`] counts equal
+    /// columns. Call before [`Self::next_request`], and hand the shape to the
+    /// renderer's `grow` before the next upload.
+    pub fn grow(&mut self, max_layers: u32) -> Option<AtlasShape> {
+        if self.zoom.is_pinching() {
+            return None;
+        }
+        let needed = self.shown_items().len() as u32 + SPARE_SLOTS;
+        if needed <= self.shape.capacity() {
+            return None;
+        }
+        let shape = self.shape.grown(needed, max_layers)?;
+        self.slots.grow(shape, self.shape.layers);
+        self.shape = shape;
+        self.shown_rows = 0..0;
+        self.refresh();
+        Some(shape)
     }
 
     /// The next item the host should decode, best first. The host calls this

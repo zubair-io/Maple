@@ -158,6 +158,14 @@ impl AndroidGrid {
             .set_overscroll(rubber_band(f64::from(pull), height) as f32);
     }
 
+    pub fn next_request(&mut self) -> Option<u32> {
+        let max_layers = self.ctx.device.limits().max_texture_array_layers;
+        if let Some(shape) = self.model.grow(max_layers) {
+            self.renderer.grow(&self.ctx.device, &self.ctx.queue, shape);
+        }
+        self.model.next_request()
+    }
+
     /// A picture that isn't sharp stands in while its load goes on, and
     /// leaves its loading place to the next tile.
     pub fn deliver(&mut self, id: u32, size: (u32, u32), rgba: &[u8], is_sharp: bool) -> bool {

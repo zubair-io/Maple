@@ -214,7 +214,9 @@ impl GridRenderer {
             } else {
                 wgpu::TextureFormat::Rgba8Unorm
             },
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_DST
+                | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         })
     }
@@ -287,6 +289,22 @@ impl GridRenderer {
                 self.marks.as_ref().unwrap_or(&self.nothing),
             ],
         );
+    }
+
+    /// Makes room for the layers that [`GridModel::grow`](crate::grid::GridModel::grow)
+    /// added; the tiles keep their places.
+    pub fn grow(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, shape: AtlasShape) {
+        let atlas = Self::texture(device, "grid atlas", self.srgb, shape.size(), shape.layers);
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        encoder.copy_texture_to_texture(
+            self.atlas.as_image_copy(),
+            atlas.as_image_copy(),
+            self.atlas.size(),
+        );
+        queue.submit(Some(encoder.finish()));
+        self.atlas = atlas;
+        self.shape = shape;
+        self.rebind(device);
     }
 
     /// Writes one square tile's RGBA8 pixels (`cell` × `cell`) into its slot.
