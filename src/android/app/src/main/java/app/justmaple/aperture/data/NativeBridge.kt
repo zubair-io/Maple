@@ -145,32 +145,57 @@ object NativeBridge {
 
     external fun stageBitmap(bitmap: Bitmap, destination: String, profile: FloatArray)
 
-    /** The Rust browse grid (#6599) on [surface]; sizes are in dp. See `grid_abi.rs`. */
-    external fun gridOpen(renderer: Long, surface: Surface, screenWidth: Float, screenHeight: Float): Long
+    /** The Rust browse grid; sizes are in dp. See `grid_abi.rs` and `grid_photos.rs`. */
+    external fun gridOpen(renderer: Long, screenWidth: Float, screenHeight: Float): Long
     external fun gridClose(grid: Long)
     external fun gridDetach(grid: Long)
     external fun gridAttach(grid: Long, surface: Surface)
-    external fun gridCell(grid: Long): Int
     external fun gridResize(grid: Long, width: Float, height: Float, density: Float)
-    external fun gridSetItems(grid: Long, folders: Int, photos: Int)
+    /**
+     * [rects] holds x, y, width and height for each photo. [previous] is null for the same photos in other
+     * places, or else holds each photo's index before, or -1; all -1 starts over at the top.
+     */
+    external fun gridArrange(grid: Long, rects: FloatArray, height: Float, previous: IntArray?): Boolean
+    /** Room above the photos for what the host scrolls with them. */
+    external fun gridSetHead(grid: Long, head: Float)
     external fun gridSetBottomInset(grid: Long, inset: Float)
     external fun gridSetSpacing(grid: Long, columns: Int, gap: Float, padding: Float, radius: Float)
     external fun gridContentHeight(grid: Long): Float
     /** Sets the scroll offset in dp; returns it after clamping. */
     external fun gridSetScroll(grid: Long, scroll: Float): Float
+    /** Where the grid's content is drawn: the scroll offset with any pull or zoom in it. */
+    external fun gridVisualScroll(grid: Long): Float
     /** A finger's travel in dp past the top (negative) or bottom (positive) edge; the tiles follow, resisting. */
     external fun gridSetPull(grid: Long, pull: Float)
+    /** The photo index under a point in dp, or -1. */
+    external fun gridHit(grid: Long, x: Float, y: Float): Int
+    /** Writes x, y, width and height of a photo, in dp from the top of the content, to [rect]. */
+    external fun gridRect(grid: Long, id: Int, rect: FloatArray): Boolean
+    /** The photos on screen: the first in the upper half, the one after the last in the lower. */
+    external fun gridShown(grid: Long): Long
+    /** Photos on screen that are still without their picture. */
+    external fun gridMissing(grid: Long): Int
+    /** Whether the photos rest where [gridArrange] put them. */
+    external fun gridIsPlaced(grid: Long): Boolean
+    /** [looks] are six bits for each corner's mark, one for the outline and seven for the opacity. */
+    external fun gridSetLooks(grid: Long, ids: IntArray, looks: IntArray)
+    /** How far a checked photo draws back from its outline. */
+    external fun gridSetFrameInset(grid: Long, inset: Float)
+    /** The picture of mark [number], from 1; [pixels] is a direct buffer of premultiplied RGBA. */
+    external fun gridSetMark(
+        grid: Long, number: Int, width: Int, height: Int, pixels: java.nio.ByteBuffer): Boolean
     /** The next photo index to load, or -1. */
     external fun gridNextRequest(grid: Long): Int
-    /** [pixels] is a direct buffer of `cell` × `cell` RGBA bytes. */
-    external fun gridDeliver(grid: Long, id: Int, pixels: java.nio.ByteBuffer, final: Boolean): Boolean
+    /** A photo index whose load can stop, or -1. */
+    external fun gridNextDropped(grid: Long): Int
+    /** [pixels] is a direct buffer of RGBA, at most 480 by 320 either way up; not [sharp] is a stand-in. */
+    external fun gridDeliver(
+        grid: Long, id: Int, width: Int, height: Int, pixels: java.nio.ByteBuffer, sharp: Boolean): Boolean
     external fun gridFail(grid: Long, id: Int)
     external fun gridReload(grid: Long, id: Int)
-    /** The photo index under a point in dp, or -1. */
-    external fun gridClick(grid: Long, x: Float, y: Float): Int
     external fun gridRender(grid: Long)
 
-    /** Pinch to zoom on the Rust grid (#6876): points in dp, times in seconds. See `grid_zoom.rs`. */
+    /** Pinch to zoom on the grid (#6876): points in dp, times in seconds. See `grid_zoom.rs`. */
     external fun gridPinchBegin(grid: Long, x: Float, y: Float): Boolean
     external fun gridPinchMove(grid: Long, x: Float, y: Float, scale: Float, time: Double)
     external fun gridPinchEnd(grid: Long, time: Double)

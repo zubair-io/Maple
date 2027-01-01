@@ -18,10 +18,10 @@ internal interface PinchTarget {
 }
 
 /**
- * Two fingers zoom the Rust grid (#6876). It hears of them before the scrolling and the taps do, so a second
+ * Two fingers zoom the photo grid (#6876). It hears of them before the scrolling and the taps do, so a second
  * finger turns a scroll into a pinch; what is left of the touch after that does nothing.
  */
-internal fun Modifier.rustGridPinch(target: PinchTarget, density: Float): Modifier =
+internal fun Modifier.gridPinch(target: PinchTarget, density: Float): Modifier =
     pointerInput(target, density) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

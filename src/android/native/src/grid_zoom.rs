@@ -2,12 +2,9 @@
 //! host passes the fingers in and calls `advance` once a frame.
 
 use super::abi::grid;
+use super::photos::or_none;
 use crate::guarded;
 use std::ffi::c_void;
-
-fn or_none(id: Option<u32>) -> i32 {
-    id.and_then(|id| i32::try_from(id).ok()).unwrap_or(-1)
-}
 
 /// False when there is no photo to zoom.
 #[no_mangle]

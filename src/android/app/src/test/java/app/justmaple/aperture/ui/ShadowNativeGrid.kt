@@ -1,0 +1,130 @@
+package app.justmaple.aperture.ui
+
+import app.justmaple.aperture.data.NativeBridge
+import java.nio.ByteBuffer
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.Resetter
+
+/** The Rust grid as far as the folder screen needs it: photos lie on their rects and scroll; nothing is drawn. */
+@Implements(NativeBridge::class)
+class ShadowNativeGrid {
+    @Implementation fun createRenderer() = 1L
+
+    @Implementation fun gridOpen(renderer: Long, screenWidth: Float, screenHeight: Float): Long {
+        reset()
+        return 1L
+    }
+
+    @Implementation fun gridResize(grid: Long, width: Float, height: Float, density: Float) {
+        Companion.height = height
+        clamp()
+    }
+
+    @Implementation fun gridArrange(grid: Long, next: FloatArray, height: Float, previous: IntArray?): Boolean {
+        val shown = first()
+        val offset = shown?.let { top(it) - scroll }
+        rects = next
+        tall = height
+        arrivals += previous?.toList()
+        if (previous != null) requested = previous.indices.filter { previous[it] >= 0 && previous[it] in requested }.toSet()
+        val kept = if (previous == null) shown else previous.indexOfFirst { shown != null && it == shown }.takeIf { it >= 0 }
+        if (previous != null && previous.all { it < 0 }) scroll = 0f
+        else if (kept != null && offset != null && scroll > 0f) scroll = top(kept) - offset
+        clamp()
+        return true
+    }
+
+    @Implementation fun gridSetHead(grid: Long, next: Float) { head = next }
+    @Implementation fun gridSetBottomInset(grid: Long, next: Float) { inset = next }
+    @Implementation fun gridContentHeight(grid: Long) = content()
+    @Implementation fun gridScroll(grid: Long) = scroll
+    @Implementation fun gridVisualScroll(grid: Long) = scroll
+    @Implementation fun gridIsPlaced(grid: Long) = true
+    @Implementation fun gridZoom(grid: Long) = zoom
+    @Implementation fun gridSetZoom(grid: Long, next: Float) { zoom = next }
+
+    @Implementation fun gridSetScroll(grid: Long, next: Float): Float {
+        scroll = next
+        clamp()
+        return scroll
+    }
+
+    @Implementation fun gridHit(grid: Long, x: Float, y: Float): Int =
+        photos().firstOrNull { id ->
+            x in rects[id * 4]..rects[id * 4] + rects[id * 4 + 2] && y + scroll in top(id)..top(id) + rects[id * 4 + 3]
+        } ?: -1
+
+    @Implementation fun gridRect(grid: Long, id: Int, rect: FloatArray): Boolean {
+        if (id !in photos()) return false
+        rects.copyInto(rect, 0, id * 4, id * 4 + 4)
+        rect[1] = top(id)
+        return true
+    }
+
+    @Implementation fun gridShown(grid: Long): Long {
+        val first = first() ?: return 0L
+        val last = photos().last { top(it) < scroll + height }
+        return first.toLong() shl 32 or (last + 1L)
+    }
+
+    @Implementation fun gridSetLooks(grid: Long, ids: IntArray, next: IntArray) {
+        ids.zip(next.toList()).forEach { (id, look) -> looks[id] = look }
+    }
+
+    @Implementation fun gridSetMark(grid: Long, number: Int, width: Int, height: Int, pixels: ByteBuffer): Boolean {
+        marks[number] = width to height
+        return true
+    }
+
+    @Implementation fun gridNextRequest(grid: Long): Int {
+        val id = photos().firstOrNull { it !in requested && top(it) < scroll + height } ?: return -1
+        requested = requested + id
+        return id
+    }
+
+    @Implementation fun gridNextDropped(grid: Long) = -1
+    @Implementation fun gridNextWholeRequest(grid: Long) = -1
+    @Implementation fun gridNextWholeDropped(grid: Long) = -1
+
+    @Implementation fun gridReload(grid: Long, id: Int) {
+        reloaded += id
+        requested = requested - id
+    }
+
+    companion object {
+        var rects = FloatArray(0)
+        var scroll = 0f
+        var zoom = -1f
+        private var head = 0f
+        private var inset = 0f
+        private var tall = 0f
+        private var height = 0f
+        private var requested = emptySet<Int>()
+        val arrivals = mutableListOf<List<Int>?>()
+        val looks = HashMap<Int, Int>()
+        val marks = HashMap<Int, Pair<Int, Int>>()
+        val reloaded = mutableListOf<Int>()
+
+        private fun photos() = 0 until rects.size / 4
+        private fun top(id: Int) = head + rects[id * 4 + 1]
+        private fun content() = head + tall + inset
+        private fun first() = photos().firstOrNull { top(it) + rects[it * 4 + 3] > scroll }
+        private fun clamp() { scroll = scroll.coerceIn(0f, (content() - height).coerceAtLeast(0f)) }
+
+        @JvmStatic
+        @Resetter
+        fun reset() {
+            rects = FloatArray(0)
+            scroll = 0f
+            zoom = -1f
+            head = 0f
+            inset = 0f
+            tall = 0f
+            height = 0f
+            requested = emptySet()
+            listOf(arrivals, reloaded).forEach { it.clear() }
+            listOf(looks, marks).forEach { it.clear() }
+        }
+    }
+}

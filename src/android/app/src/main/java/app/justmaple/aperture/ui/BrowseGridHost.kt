@@ -2,375 +2,407 @@ package app.justmaple.aperture.ui
 
 import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Rect
 import android.view.SurfaceHolder
-import android.view.SurfaceView
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberScrollableState
-import androidx.compose.foundation.gestures.scrollable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.viewinterop.AndroidView
-import app.justmaple.aperture.MapleViewModel
-import app.justmaple.aperture.data.Folder
+import androidx.compose.runtime.setValue
 import app.justmaple.aperture.data.NativeBridge
 import app.justmaple.aperture.data.Photo
 import app.justmaple.aperture.data.ThumbnailTiles
-import java.nio.ByteBuffer
-import kotlin.math.roundToInt
+import app.justmaple.aperture.data.wantedPhotos
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Settings switch for the experimental Rust browse grid (#6599), off by default. */
-internal object RustGridSetting {
-    private const val KEY = "rustGrid"
-    private var state: MutableState<Boolean>? = null
+internal data class GridSize(val width: Float, val height: Float, val density: Float, val fontScale: Float)
 
-    private fun preferences(context: Context) =
-        context.applicationContext.getSharedPreferences("browse-grid", Context.MODE_PRIVATE)
+/** How far down a folder the reader was: [photo] stood [offset] dp below the top of the screen. */
+internal data class GridPosition(val photo: String, val offset: Float)
 
-    fun state(context: Context): MutableState<Boolean> =
-        state ?: mutableStateOf(preferences(context).getBoolean(KEY, false)).also { state = it }
+/** Everything the grid shows. [plan] is null until the folder's photos have been looked at. */
+internal class GridContent(
+    val folder: String?,
+    val plan: BrowseGridPlan?,
+    val looks: IntArray,
+    val size: GridSize,
+    val columns: Int,
+    val gap: Float,
+    val zoom: Float,
+    /** Room above the photos for the folders. */
+    val head: Float,
+    val bottomInset: Float,
+    /** What was last saved for a photo; one that changes here is decoded again. */
+    val revisions: Map<String, String>,
+    val start: GridPosition?,
+)
 
-    fun set(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY, enabled).apply()
-        state(context).value = enabled
-    }
-}
+/** A photo on screen as the reader's touch, keyboard and screen reader find it, in dp from the content's top. */
+internal data class GridNode(
+    val photo: Photo, val x: Float, val y: Float, val width: Float, val height: Float, val failed: Boolean,
+)
 
-/** Browse's grid drawn by Rust (`maple-surfaces`) into a SurfaceView: subfolders first, then
- * photos. Compose owns scrolling and taps; Rust owns layout, which tiles to load and drawing. */
-@Composable
-internal fun RustPhotoGrid(
-    model: MapleViewModel,
-    folders: List<Folder>,
-    photos: List<Photo>,
-    columns: Int,
-    onColumns: (Int) -> Unit,
-    bottomInset: Dp,
-    opened: Photo?,
-    pastedRevisions: Map<String, String>,
-    modifier: Modifier = Modifier,
-) {
-    val density = LocalDensity.current.density
-    val configuration = LocalConfiguration.current
-    val context = LocalContext.current.applicationContext
-    val host = remember(model.library.tiles) {
-        RustGridHosts.host(context, model.library.tiles, configuration.screenWidthDp.toFloat(),
-            configuration.screenHeightDp.toFloat())
-    }
-    DisposableEffect(host) { onDispose { host.park() } }
-    LaunchedEffect(folders, photos) { host.setItems(folders, photos) }
-    val changeColumns = rememberUpdatedState(onColumns)
-    LaunchedEffect(host) { host.onZoom = { changeColumns.value(rustGridColumns(it)) } }
-    LaunchedEffect(columns) { host.setZoom(rustGridZoom(columns)) }
-    LaunchedEffect(bottomInset) { host.setBottomInset(bottomInset.value) }
-    LaunchedEffect(opened, pastedRevisions) { host.setEdits(opened, pastedRevisions) }
-    LaunchedEffect(host) {
-        while (true) {
-            val now = withFrameNanos { it }
-            host.frame(this, now)
-        }
-    }
-    val elastic = remember(host, density) { ElasticOverscroll { pull -> host.pull(-pull / density) } }
-    val scrolling = rememberScrollableState { delta -> host.scrollBy(-delta / density) * -density }
-    Box(modifier.onSizeChanged { host.resize(it.width / density, it.height / density, density) }) {
-        AndroidView(
-            factory = { context -> SurfaceView(context).apply { holder.addCallback(host) } },
-            modifier = Modifier.fillMaxSize(),
-        )
-        Box(
-            Modifier.fillMaxSize()
-                .rustGridPinch(host, density)
-                .scrollable(scrolling, Orientation.Vertical, overscrollEffect = elastic)
-                .pointerInput(folders, photos) {
-                    detectTapGestures { offset ->
-                        val id = host.click(offset.x / density, offset.y / density)
-                        val folder = folders.getOrNull(id)
-                        if (folder != null) model.browse(folder)
-                        else photos.getOrNull(id - folders.size)?.let { model.openFromBrowse(it, photos) }
-                    }
-                }
-                .testTag("browse-rust-grid")
-                .semantics { contentDescription = "Photos" }
-        )
-    }
-}
+/** One grid for the app's life: a return to the folder redraws the pictures it kept. */
+internal object BrowseGridHosts {
+    var current: BrowseGridHost? = null
+        private set
 
-/** Columns at the grid's own level; a pinch goes from whole photos to 13 across. */
-private const val OWN_COLUMNS = 3
-
-/** The regular grid's column count as the Rust grid's zoom: 0 is whole photos, negative its own columns. */
-internal fun rustGridZoom(columns: Int): Float = when (columns) {
-    1 -> 0f
-    OWN_COLUMNS -> -1f
-    else -> columns.toFloat()
-}
-
-internal fun rustGridColumns(zoom: Float): Int = when {
-    zoom == 0f -> 1
-    zoom < 0f -> OWN_COLUMNS
-    else -> zoom.roundToInt()
-}
-
-private const val PHOTO_GAP = 3f
-private const val PHOTO_PADDING = 4f
-
-// One grid for the app's life: a return to Browse redraws the tiles it kept instead of a black surface.
-private object RustGridHosts {
-    private var current: RustGridHost? = null
-
-    fun host(context: Context, tiles: ThumbnailTiles, screenWidth: Float, screenHeight: Float): RustGridHost =
+    fun host(context: Context, tiles: ThumbnailTiles, screenWidth: Float, screenHeight: Float): BrowseGridHost =
         current?.takeIf { it.tiles === tiles }
-            ?: RustGridHost(context, tiles, screenWidth, screenHeight).also {
+            ?: BrowseGridHost(context, tiles, screenWidth, screenHeight).also {
                 current?.close()
                 current = it
             }
 }
 
-internal class RustGridHost(
+/** Runs the Rust grid (`maple-surfaces`), which places nothing but the photos and draws them into a surface. */
+internal class BrowseGridHost(
     private val context: Context,
     val tiles: ThumbnailTiles,
     private val screenWidth: Float,
     private val screenHeight: Float,
 ) : SurfaceHolder.Callback, PinchTarget {
     private var grid = 0L
-    private var folders: List<Folder> = emptyList()
-    private var photos: List<Photo> = emptyList()
-    private var size = Triple(0f, 0f, 1f)
-    private var zoom = -1f
+    private var content: GridContent? = null
+    private var plan = BrowseGridPlan.EMPTY
+    private var looks = IntArray(0)
+    private val revisions = HashMap<String, String>()
+    private val loads = GridLoads()
+    private val wholes = BrowseGridWholes(tiles, ::wake)
+    private val failed = HashSet<String>()
+    private var zoomed = BASE_ZOOM
     private var zooming = false
     private var lastFrame = 0L
-    private val wholes = RustGridWholes(tiles)
+    private var wanted = IntRange.EMPTY
+    private var quietFrames = 0
+    private val wakes = Channel<Unit>(Channel.CONFLATED)
+
     /** Told of the reader's new level once the grid rests there. */
     var onZoom: (Float) -> Unit = {}
-    private var bottomInset = 0f
-    private var scroll = 0f
-    private var generation = 0
-    private val loads = HashMap<Int, Job>()
-    private var revisions: Map<String, String> = emptyMap()
-    private var opened: Photo? = null
-    private val stale = HashSet<Int>()
+    /** Told where the reader is once the grid rests. */
+    var onPosition: (GridPosition?) -> Unit = {}
 
-    fun setItems(nextFolders: List<Folder>, nextPhotos: List<Photo>) {
-        if (nextFolders == folders && nextPhotos == photos) return
-        folders = nextFolders
-        photos = nextPhotos
-        scroll = 0f
-        reset()
-    }
+    /** How far down the content is drawn, in dp. */
+    var scroll by mutableFloatStateOf(0f)
+        private set
+    /** Whether the photos are on the plan's lines, with its headings between them. */
+    var placed by mutableStateOf(true)
+        private set
+    var nodes by mutableStateOf(emptyList<GridNode>())
+        private set
 
-    /** The level the reader pinched to before, unless the grid is there already. */
-    fun setZoom(next: Float) {
-        if (next == zoom) return
-        zoom = next
-        if (grid != 0L) NativeBridge.gridSetZoom(grid, zoom)
-    }
+    /** Why this device can't draw photos, if it can't. */
+    var failure by mutableStateOf<String?>(null)
+        private set
+    private var position: GridPosition? = null
 
-    override fun pinchBegin(x: Float, y: Float): Boolean {
-        if (grid == 0L) return false
-        pull(0f)
-        NativeBridge.gridSetCalm(grid, !ValueAnimator.areAnimatorsEnabled())
-        return NativeBridge.gridPinchBegin(grid, x, y)
-    }
+    val photos get() = plan.photos
+    val offset get() = if (grid == 0L) 0f else NativeBridge.gridScroll(grid)
+    val furthest get() =
+        if (grid == 0L) 0f else (NativeBridge.gridContentHeight(grid) - (content?.size?.height ?: 0f)).coerceAtLeast(0f)
+    /** Photos on screen that are still without their picture. */
+    val missing get() = if (grid == 0L) 0 else NativeBridge.gridMissing(grid)
 
-    override fun pinchMove(x: Float, y: Float, scale: Float, seconds: Double) {
-        if (grid != 0L) NativeBridge.gridPinchMove(grid, x, y, scale, seconds)
-    }
-
-    override fun pinchEnd(seconds: Double) {
-        if (grid != 0L) NativeBridge.gridPinchEnd(grid, seconds)
-    }
-
-    /** Moves a zoom on and reports its level once it rests. */
-    private fun advance(now: Long) {
-        val moving = NativeBridge.gridAdvance(grid, (now - lastFrame) / 1e9f)
-        lastFrame = now
-        val rested = zooming && !moving
-        zooming = moving
-        val next = NativeBridge.gridZoom(grid)
-        if (!rested || next == zoom) return
-        zoom = next
-        onZoom(next)
-    }
-
-    /** Room under the floating tab bar, in dp, so the last row scrolls clear of it. */
-    fun setBottomInset(next: Float) {
-        bottomInset = next
-        if (grid != 0L) NativeBridge.gridSetBottomInset(grid, bottomInset)
-    }
-
-    fun resize(width: Float, height: Float, density: Float) {
-        size = Triple(width, height, density)
-        if (grid != 0L) NativeBridge.gridResize(grid, width, height, density)
-    }
-
-    fun scrollBy(delta: Float): Float {
-        if (grid == 0L) return 0f
-        val before = NativeBridge.gridScroll(grid)
-        scroll = NativeBridge.gridSetScroll(grid, before + delta)
-        return scroll - before
-    }
-
-    fun pull(travel: Float) {
-        if (grid != 0L) NativeBridge.gridSetPull(grid, travel)
-    }
-
-    fun click(x: Float, y: Float): Int = if (grid == 0L) -1 else NativeBridge.gridClick(grid, x, y)
-
-    fun frame(scope: CoroutineScope, now: Long) {
-        if (grid == 0L) return
-        advance(now)
-        scroll = NativeBridge.gridScroll(grid)
-        val handle = grid
-        val cell = NativeBridge.gridCell(handle)
-        val started = generation
-        generateSequence { NativeBridge.gridNextRequest(handle).takeIf { it >= 0 } }.forEach { id ->
-            val folder = folders.getOrNull(id)
-            val photo = photos.getOrNull(id - folders.size)
-            when {
-                folder != null -> loads[id] = scope.launch { drawFolder(handle, started, id, folder, cell) }
-                photo == null -> NativeBridge.gridFail(handle, id)
-                else -> loads[id] = scope.launch { load(handle, started, id, photo, cell) }
-            }
+    fun show(next: GridContent) {
+        val before = content
+        if (grid == 0L && !open()) return
+        content = next
+        if (next.size != before?.size) {
+            NativeBridge.gridResize(grid, next.size.width, next.size.height, next.size.density)
+            if (next.size.density != before?.size?.density || next.size.fontScale != before.size.fontScale)
+                GridMarks.upload(grid, context, next.size.density, next.size.fontScale)
         }
-        wholes.update(handle, scope, stale) { id -> photos.getOrNull(id - folders.size) }
-        NativeBridge.gridRender(handle)
+        if (next.columns != before?.columns || next.gap != before.gap)
+            NativeBridge.gridSetSpacing(grid, next.columns, next.gap, 0f, 0f)
+        if (next.head != before?.head) NativeBridge.gridSetHead(grid, next.head)
+        if (next.bottomInset != before?.bottomInset) NativeBridge.gridSetBottomInset(grid, next.bottomInset)
+        val isSameFolder = before != null && before.folder == next.folder
+        val planned = next.plan ?: if (isSameFolder) plan else BrowseGridPlan.EMPTY
+        val isReplanned = planned !== plan || !isSameFolder
+        if (isReplanned) place(planned, isSameFolder, next.start)
+        if (next.zoom != zoomed) {
+            zoomed = next.zoom
+            NativeBridge.gridSetZoom(grid, zoomed)
+        }
+        if (next.plan != null) draw(next.looks)
+        revise(next.revisions)
+        publish()
+        if (isReplanned || next.size != before?.size || next.head != before.head) settle()
+        wake()
     }
 
-    /**
-     * The photo last opened (it may have been edited) and batch-paste revisions. Their tiles decode
-     * again, past the cache, as the regular grid's do when it comes back.
-     */
-    fun setEdits(nextOpened: Photo?, nextRevisions: Map<String, String>) {
-        val changed = nextRevisions.filter { (uri, revision) -> revisions[uri] != revision }.keys
-        revisions = nextRevisions
-        opened = nextOpened
-        reload(changed)
+    private fun open(): Boolean {
+        if (failure != null) return false
+        try {
+            grid = NativeBridge.gridOpen(GridRenderer.handle(), screenWidth, screenHeight)
+        } catch (error: IllegalStateException) {
+            failure = error.message ?: "The graphics processor can't be used."
+        }
+        if (grid == 0L) return false
+        NativeBridge.gridSetFrameInset(grid, FRAME_INSET)
+        return true
     }
 
-    private fun reload(uris: Set<String>) {
-        if (uris.isEmpty() || grid == 0L) return
-        photos.forEachIndexed { index, photo ->
-            if (photo.uri.toString() in uris) {
-                val id = folders.size + index
-                loads.remove(id)?.cancel()
-                stale += id
+    private fun place(next: BrowseGridPlan, isSameFolder: Boolean, start: GridPosition?) {
+        val before = plan
+        plan = next
+        wanted = IntRange.EMPTY
+        if (isSameFolder && before.photos == next.photos) {
+            NativeBridge.gridArrange(grid, next.rects, next.height, null)
+            return
+        }
+        val old = if (isSameFolder) before.photos.withIndex().associate { it.value.key to it.index } else emptyMap()
+        val previous = IntArray(next.photos.size) { old[next.photos[it].key] ?: -1 }
+        val renumbered = previous.withIndex().filter { it.value >= 0 }.associate { it.value to it.index }
+        loads.renumber(renumbered)
+        wholes.renumber(renumbered)
+        NativeBridge.gridArrange(grid, next.rects, next.height, previous)
+        looks = IntArray(previous.size) { looks.getOrElse(previous[it]) { GridMarks.PLAIN } }
+        if (!isSameFolder) (start ?: position?.takeIf { before === BrowseGridPlan.EMPTY })?.let(::returnTo)
+    }
+
+    private fun returnTo(position: GridPosition) {
+        val id = plan.photos.indexOfFirst { it.uri.toString() == position.photo }
+        rect(id)?.let { NativeBridge.gridSetScroll(grid, it[1] - position.offset) }
+    }
+
+    private fun draw(next: IntArray) {
+        val changed = next.indices.filter { looks.getOrNull(it) != next[it] }
+        if (changed.isEmpty()) return
+        NativeBridge.gridSetLooks(grid, changed.toIntArray(), IntArray(changed.size) { next[changed[it]] })
+        looks = next
+    }
+
+    private fun revise(next: Map<String, String>) {
+        val changed = next.filter { (uri, revision) -> revisions.put(uri, revision) != revision }.keys
+        if (changed.isEmpty()) return
+        plan.photos.forEachIndexed { id, photo ->
+            if (photo.uri.toString() in changed) {
+                loads.stop(id)
                 wholes.stop(id)
                 NativeBridge.gridReload(grid, id)
             }
         }
     }
 
-    private suspend fun drawFolder(handle: Long, started: Int, id: Int, folder: Folder, cell: Int) {
-        val pixels = withContext(Dispatchers.Default) { folderTilePixels(context, folder.name, cell) }
-        loads.remove(id)
-        if (handle == grid && started == generation) NativeBridge.gridDeliver(handle, id, pixels, true)
+    override fun pinchBegin(x: Float, y: Float): Boolean {
+        if (grid == 0L) return false
+        pull(0f)
+        NativeBridge.gridSetCalm(grid, !ValueAnimator.areAnimatorsEnabled())
+        val began = NativeBridge.gridPinchBegin(grid, x, y)
+        if (began) nodes = emptyList()
+        wake()
+        return began
     }
 
-    private suspend fun load(handle: Long, started: Int, id: Int, photo: Photo, cell: Int) {
-        val edited = id in stale
-        val caller = currentCoroutineContext().minusKey(Job)
-        val tile = runCatching {
-            withContext(Dispatchers.Default) {
-                (tiles.cached(photo, null).takeIf { !edited }
-                    ?: tiles.load(photo, ThumbnailTiles.TILE_EDGE, null) { early ->
-                        val ready = gridTile(early, cell)
-                        withContext(caller) { draw(handle, started, id, ready, false) }
-                    })
-                    ?.let { gridTile(it, cell) }
-            }
-        }.getOrNull()
-        if (!currentCoroutineContext().isActive) return
-        loads.remove(id)
-        stale -= id
-        if (tile != null) draw(handle, started, id, tile, true)
-        else if (handle == grid && started == generation) NativeBridge.gridFail(handle, id)
-    }
-
-    private fun gridTile(bitmap: Bitmap, cell: Int) =
-        centreSquare(bitmap, cell) to bitmap.width.toFloat() / bitmap.height
-
-    private fun draw(handle: Long, started: Int, id: Int, tile: Pair<ByteBuffer, Float>, final: Boolean) {
-        if (handle != grid || started != generation) return
-        val (pixels, aspect) = tile
-        NativeBridge.gridSetAspect(handle, id, aspect)
-        NativeBridge.gridDeliver(handle, id, pixels, final)
-    }
-
-    private fun reset() {
-        generation += 1
-        loads.values.forEach { it.cancel() }
-        loads.clear()
-        wholes.stopAll()
+    override fun pinchMove(x: Float, y: Float, scale: Float, seconds: Double) {
         if (grid == 0L) return
-        NativeBridge.gridSetItems(grid, folders.size, photos.size)
-        scroll = NativeBridge.gridSetScroll(grid, scroll)
+        NativeBridge.gridPinchMove(grid, x, y, scale, seconds)
+        wake()
     }
+
+    override fun pinchEnd(seconds: Double) {
+        if (grid == 0L) return
+        NativeBridge.gridPinchEnd(grid, seconds)
+        wake()
+    }
+
+    fun scrollBy(delta: Float): Float {
+        if (grid == 0L) return 0f
+        val before = NativeBridge.gridScroll(grid)
+        val after = NativeBridge.gridSetScroll(grid, before + delta)
+        publish()
+        wake()
+        return after - before
+    }
+
+    fun scrollToPhoto(id: Int): Boolean {
+        val top = rect(id)?.get(1) ?: return false
+        scrollBy(top - offset)
+        return true
+    }
+
+    fun pull(travel: Float) {
+        if (grid == 0L) return
+        NativeBridge.gridSetPull(grid, travel)
+        publish()
+        wake()
+    }
+
+    fun photoAt(x: Float, y: Float): Photo? =
+        if (grid == 0L) null else plan.photos.getOrNull(NativeBridge.gridHit(grid, x, y))
+
+    private fun rect(id: Int): FloatArray? = FloatArray(4).takeIf { id >= 0 && NativeBridge.gridRect(grid, id, it) }
+
+    /** Runs the grid while anything in it changes, and sleeps otherwise. */
+    suspend fun run(scope: CoroutineScope, nextFrame: suspend () -> Long) {
+        while (true) {
+            frame(scope, nextFrame())
+            if (quietFrames >= QUIET_FRAMES) {
+                settle()
+                wakes.receive()
+                quietFrames = 0
+            }
+        }
+    }
+
+    private fun wake() {
+        quietFrames = 0
+        wakes.trySend(Unit)
+    }
+
+    private fun frame(scope: CoroutineScope, now: Long) {
+        quietFrames += 1
+        if (grid == 0L) return
+        advance(now)
+        want()
+        generateSequence { NativeBridge.gridNextDropped(grid).takeIf { it >= 0 } }.forEach(loads::stop)
+        generateSequence { NativeBridge.gridNextRequest(grid).takeIf { it >= 0 } }.forEach { id ->
+            val photo = plan.photos.getOrNull(id)
+            if (photo == null) NativeBridge.gridFail(grid, id)
+            else loads.start(scope, id) { load(it, photo) }
+        }
+        wholes.update(grid, scope, plan.photos::getOrNull) { revisions[it.uri.toString()] }
+        if (wholes.isWaiting) quietFrames = 0
+        NativeBridge.gridRender(grid)
+        publish()
+    }
+
+    /** Moves a zoom on and reports its level once it rests. */
+    private fun advance(now: Long) {
+        val moving = NativeBridge.gridAdvance(grid, (now - lastFrame) / 1e9f)
+        lastFrame = now
+        if (moving) quietFrames = 0
+        val rested = zooming && !moving
+        zooming = moving
+        val next = NativeBridge.gridZoom(grid)
+        if (!rested || next == zoomed) return
+        zoomed = next
+        onZoom(next)
+    }
+
+    /** What the loads start with next, and what the memory of decoded photos holds on to. */
+    private fun want() {
+        val next = shown()
+        if (next == wanted) return
+        wanted = next
+        tiles.want(wantedPhotos(next, plan.photos.size).map { plan.photos[it].uri.toString() })
+    }
+
+    private fun shown(): IntRange {
+        val range = NativeBridge.gridShown(grid)
+        return (range ushr 32).toInt() until range.toInt()
+    }
+
+    private suspend fun load(load: GridLoad, photo: Photo) {
+        val uri = photo.uri.toString()
+        val revision = revisions[uri]
+        val caller = currentCoroutineContext().minusKey(Job)
+        tiles.cached(photo, revision)?.let { held ->
+            deliver(load, withContext(Dispatchers.Default) { runCatching { tilePixels(held) }.getOrNull() }, sharp = false)
+        }
+        val fresh = withContext(Dispatchers.Default) {
+            runCatching {
+                tiles.load(photo, ThumbnailTiles.TILE_EDGE, revision) { early ->
+                    val ready = tilePixels(early)
+                    withContext(caller) { deliver(load, ready, sharp = false) }
+                }?.let(::tilePixels)
+            }.getOrNull()
+        }
+        if (!currentCoroutineContext().isActive) return
+        if (fresh != null) failed -= uri
+        else {
+            failed += uri
+            NativeBridge.gridFail(grid, load.id)
+        }
+        deliver(load, fresh, sharp = true)
+        wake()
+    }
+
+    private fun deliver(load: GridLoad, pixels: GridPixels?, sharp: Boolean) {
+        if (pixels == null) return
+        NativeBridge.gridDeliver(grid, load.id, pixels.width, pixels.height, pixels.rgba, sharp)
+        wake()
+    }
+
+    private fun publish() {
+        scroll = NativeBridge.gridVisualScroll(grid)
+        placed = NativeBridge.gridIsPlaced(grid)
+    }
+
+    /** At rest, the photos on screen get what touch, keyboard and screen readers need, and the place is kept. */
+    private fun settle() {
+        if (grid == 0L) return
+        val shown = shown()
+        val around = (shown.first - NODE_MARGIN).coerceAtLeast(0)..(shown.last + NODE_MARGIN).coerceAtMost(plan.photos.lastIndex)
+        nodes = if (shown.isEmpty() || shown.count() > MOST_NODES && !isReadAloud()) emptyList()
+            else around.mapNotNull { id ->
+                val photo = plan.photos[id]
+                rect(id)?.let { GridNode(photo, it[0], it[1], it[2], it[3], photo.uri.toString() in failed) }
+            }
+        val top = NativeBridge.gridScroll(grid)
+        val first = if (top > 0f) shown.firstOrNull { id -> rect(id)?.let { it[1] + it[3] > top } == true } else null
+        position = first?.let { GridPosition(plan.photos[it].uri.toString(), checkNotNull(rect(it))[1] - top) }
+        onPosition(position)
+    }
+
+    private fun isReadAloud() =
+        (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager).isEnabled
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        val reattached = grid != 0L && runCatching { NativeBridge.gridAttach(grid, holder.surface) }.isSuccess
-        if (!reattached) {
+        if (grid == 0L) return
+        try {
+            NativeBridge.gridAttach(grid, holder.surface)
+        } catch (_: IllegalStateException) {
+            // The graphics driver may have gone away while Maple was in the background.
+            val shown = content
             close()
-            grid = NativeBridge.gridOpen(GridRenderer.handle(), holder.surface, screenWidth, screenHeight)
+            GridRenderer.renew()
+            shown?.let(::show)
+            if (grid == 0L) return
+            NativeBridge.gridAttach(grid, holder.surface)
         }
-        val (width, height, density) = size
-        if (width > 0f) NativeBridge.gridResize(grid, width, height, density)
-        if (!reattached) {
-            NativeBridge.gridSetSpacing(grid, OWN_COLUMNS, PHOTO_GAP, PHOTO_PADDING, 0f)
-            NativeBridge.gridSetZoom(grid, zoom)
-            setBottomInset(bottomInset)
-            reset()
-        }
-        if (reattached) reload(setOfNotNull(opened?.uri?.toString()))
         NativeBridge.gridRender(grid)
+        wake()
     }
 
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = wake()
 
     override fun surfaceDestroyed(holder: SurfaceHolder) = park()
 
-    /** Off screen: loads stop and the surface goes, the tiles stay. */
+    /** Off screen: loads stop and the surface goes, the pictures stay. */
     fun park() {
-        pull(0f)
-        generation += 1
-        loads.values.forEach { it.cancel() }
-        loads.clear()
+        loads.stopAll()
         wholes.stopAll()
-        if (grid != 0L) NativeBridge.gridDetach(grid)
+        tiles.want(emptyList())
+        wanted = IntRange.EMPTY
+        if (grid == 0L) return
+        NativeBridge.gridSetPull(grid, 0f)
+        NativeBridge.gridDetach(grid)
     }
 
     fun close() {
         park()
         if (grid != 0L) NativeBridge.gridClose(grid)
         grid = 0L
+        content = null
+        plan = BrowseGridPlan.EMPTY
+        looks = IntArray(0)
+        zoomed = BASE_ZOOM
+    }
+
+    companion object {
+        /** The level at which the photos lie on the plan's lines. */
+        const val BASE_ZOOM = -1f
+        private const val FRAME_INSET = 5f
+        private const val QUIET_FRAMES = 6
+        private const val NODE_MARGIN = 8
+        private const val MOST_NODES = 120
     }
 }
 
@@ -382,20 +414,9 @@ private object GridRenderer {
         if (renderer == 0L) renderer = NativeBridge.createRenderer()
         return renderer
     }
-}
 
-private fun centreSquare(source: Bitmap, cell: Int): ByteBuffer {
-    val software = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
-    val side = minOf(software.width, software.height)
-    val left = (software.width - side) / 2
-    val top = (software.height - side) / 2
-    val tile = Bitmap.createBitmap(cell, cell, Bitmap.Config.ARGB_8888)
-    Canvas(tile).drawBitmap(software, Rect(left, top, left + side, top + side), Rect(0, 0, cell, cell),
-        Paint(Paint.FILTER_BITMAP_FLAG))
-    val pixels = ByteBuffer.allocateDirect(cell * cell * 4)
-    tile.copyPixelsToBuffer(pixels)
-    tile.recycle()
-    if (software !== source) software.recycle()
-    pixels.rewind()
-    return pixels
+    fun renew() {
+        if (renderer != 0L) NativeBridge.closeRenderer(renderer)
+        renderer = 0L
+    }
 }

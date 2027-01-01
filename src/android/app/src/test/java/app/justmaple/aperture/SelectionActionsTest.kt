@@ -12,6 +12,7 @@ import app.justmaple.aperture.data.XmpDocument
 import app.justmaple.aperture.ui.BrowseGrid
 import app.justmaple.aperture.ui.ExportOptions
 import app.justmaple.aperture.ui.MaskTestRenderer
+import app.justmaple.aperture.ui.ShadowNativeGrid
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -39,7 +40,7 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(instrumentedPackages = [NATIVE_BRIDGE])
+@Config(instrumentedPackages = [NATIVE_BRIDGE], shadows = [ShadowNativeGrid::class])
 class SelectionActionsTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val temporary = TemporaryFolder()

@@ -1,48 +1,165 @@
 package app.justmaple.aperture.ui
 
 import android.net.Uri
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
+import app.justmaple.aperture.MapleState
+import app.justmaple.aperture.MapleViewModel
+import app.justmaple.aperture.data.Folder
+import app.justmaple.aperture.data.NATIVE_BRIDGE
+import app.justmaple.aperture.data.Photo
+import app.justmaple.aperture.data.PhotoLibrary
+import app.justmaple.aperture.data.XmpDocument
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-class FolderGridScrollTest {
+@Config(sdk = [36], qualifiers = "w360dp-h640dp-mdpi", instrumentedPackages = [NATIVE_BRIDGE], shadows = [ShadowNativeGrid::class])
+class PhotoGridTest {
     @get:Rule val compose = createComposeRule()
+    private lateinit var model: MapleViewModel
+    private var state by mutableStateOf(MapleState())
+    private var mounted by mutableStateOf(true)
+
+    private fun photos(folder: String, count: Int) =
+        (0 until count).map { "%03d.dng".format(it) }
+            .map { Photo(Uri.parse("file:///none/$folder/$it"), it, 1, 1, null) }
+
+    private fun folder(name: String, count: Int, folders: List<Folder> = emptyList()) =
+        MapleState(folder = Folder(Uri.parse("file:///none/$name"), name), photos = photos(name, count), folders = folders)
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        model = MapleViewModel(
+            RuntimeEnvironment.getApplication(), PhotoLibrary(RuntimeEnvironment.getApplication()), MaskTestRenderer())
+    }
+
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    private fun show(first: MapleState) {
+        state = first
+        compose.setContent { if (mounted) BrowseGrid(model, state, state.photos, state.folders, {}) }
+        awaitPhoto("000.dng")
+    }
+
+    private fun awaitPhoto(name: String) =
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("browse-photo-$name").fetchSemanticsNodes().isNotEmpty() }
+
+    private fun awaitCount(photos: Int) =
+        compose.waitUntil(10_000) { compose.runOnIdle { ShadowNativeGrid.rects.size == photos * 4 } }
+
+    private fun scrollTo(photo: Int) {
+        compose.onNodeWithTag("browse-grid").performSemanticsAction(SemanticsActions.ScrollToIndex) { it(photo) }
+        compose.waitForIdle()
+    }
 
     @Test
-    fun changingFolderStartsAtTopWhileSameFolderKeepsOffset() {
-        val folder = mutableStateOf(Uri.parse("content://maple/tree/Portfolio"))
-        val photos = mutableStateOf((0 until 200).toList())
-        lateinit var grid: LazyGridState
-        compose.setContent {
-            grid = rememberFolderGridState(folder.value)
-            LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(), state = grid) {
-                items(photos.value, key = { "${folder.value}:$it" }) {
-                    Text("$it", Modifier.height(100.dp))
-                }
-            }
-        }
-        compose.runOnIdle { runBlocking { grid.scrollToItem(90) } }
-        compose.runOnIdle { photos.value = (0 until 300).toList() }
-        compose.runOnIdle { assertEquals(90, grid.firstVisibleItemIndex) }
-        compose.runOnIdle { folder.value = Uri.parse("content://maple/tree/Iceland") }
-        compose.runOnIdle {
-            assertEquals(0, grid.firstVisibleItemIndex)
-            assertEquals(0, grid.firstVisibleItemScrollOffset)
-        }
+    fun anotherFolderStartsAtTheTopWhileTheSameOneKeepsItsPlace() {
+        show(folder("Portfolio", 200))
+        scrollTo(90)
+        val place = ShadowNativeGrid.scroll
+        assertTrue(place > 0f)
+
+        compose.runOnIdle { state = folder("Portfolio", 300) }
+        awaitCount(300)
+        assertEquals(place, ShadowNativeGrid.scroll, .5f)
+
+        compose.runOnIdle { mounted = false }
+        compose.runOnIdle { mounted = true }
+        compose.waitForIdle()
+        assertEquals("back from a photo", place, ShadowNativeGrid.scroll, .5f)
+
+        compose.runOnIdle { state = folder("Iceland", 200) }
+        awaitCount(200)
+        assertEquals(0f, ShadowNativeGrid.scroll, 0f)
+    }
+
+    @Test
+    fun photosPastTheScreenHaveNoNodesAndScrollingBringsThem() {
+        show(folder("Portfolio", 200))
+        compose.onNodeWithTag("browse-photo-150.dng").assertDoesNotExist()
+        scrollTo(150)
+        compose.onNodeWithTag("browse-photo-150.dng").assertIsDisplayed()
+        compose.onNodeWithTag("browse-photo-000.dng").assertDoesNotExist()
+    }
+
+    @Test
+    fun aDragScrollsThePhotosAndTheFoldersWithThem() {
+        show(folder("Portfolio", 200, listOf(Folder(Uri.parse("file:///none/Portfolio/Trip"), "Trip"))))
+        val tile = compose.onNodeWithTag("folder-tile:file:///none/Portfolio/Trip")
+        val before = tile.fetchSemanticsNode().positionInRoot.y
+        compose.onNodeWithTag("browse-grid").performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(0f, -60f)) }
+        compose.waitForIdle()
+
+        val scrolled = ShadowNativeGrid.scroll
+        assertTrue(scrolled > 0f)
+        assertEquals(before - scrolled, tile.fetchSemanticsNode().positionInRoot.y, 1f)
+        val first = compose.onNodeWithTag("browse-photo-000.dng").fetchSemanticsNode().positionInRoot.y
+        assertTrue("photos lie below the folders", first > tile.fetchSemanticsNode().positionInRoot.y)
+    }
+
+    @Test
+    fun aTapOpensALongPressChecksAndTheGridDrawsTheCheck() {
+        show(folder("Portfolio", 3))
+        compose.onNodeWithTag("browse-photo-001.dng").performTouchInput { longClick() }
+        compose.waitForIdle()
+        assertEquals(setOf("file:///none/Portfolio/001.dng"), model.browseSelection.state.value.ids)
+        compose.onNodeWithTag("browse-photo-001.dng").assertIsSelected().assertIsOn()
+        compose.onNodeWithTag("browse-photo-000.dng").assertIsNotSelected().assertIsOff()
+        assertEquals(listOf(GridMarks.UNCHECKED, GridMarks.CHECKED), listOf(0, 1).map { ShadowNativeGrid.looks.getValue(it) and 0x3f })
+
+        compose.onNodeWithTag("browse-photo-000.dng").performClick()
+        compose.waitForIdle()
+        assertEquals(2, model.browseSelection.state.value.ids.size)
+        compose.onNodeWithTag("browse-photo-000.dng").performClick()
+        compose.onNodeWithTag("browse-photo-001.dng").performClick()
+        compose.runOnIdle { model.browseSelection.cancel() }
+        compose.waitForIdle()
+        assertEquals(GridMarks.PLAIN, ShadowNativeGrid.looks.getValue(1))
+    }
+
+    @Test
+    fun aPhotoThatCannotBeReadShowsItsKind() {
+        show(folder("Portfolio", 1))
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("DNG", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun aPhotoIsDecodedAgainOnceItsEditIsSaved() {
+        show(folder("Portfolio", 3))
+        ShadowNativeGrid.reloaded.clear()
+        val edited = XmpDocument(XmpDocument().withAttribute("crs:Exposure2012", "1").serialize())
+        compose.runOnIdle { state = state.copy(selected = state.photos[2], document = edited, documentLoaded = true) }
+        compose.waitForIdle()
+        assertEquals(listOf(2), ShadowNativeGrid.reloaded)
+    }
+
+    @Test
+    fun aLevelTheReaderPinchedToIsKept() {
+        show(folder("Portfolio", 3))
+        val preferences = RuntimeEnvironment.getApplication().getSharedPreferences("browse-grid", 0)
+        assertEquals(-1f, preferences.getFloat("zoom", 0f), 0f)
+        compose.runOnIdle { mounted = false; preferences.edit().putFloat("zoom", 9f).commit() }
+        compose.runOnIdle { mounted = true }
+        compose.waitForIdle()
+        assertEquals(9f, ShadowNativeGrid.zoom, 0f)
     }
 }

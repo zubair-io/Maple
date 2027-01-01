@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class RustGridPinchTest {
+class GridPinchTest {
     @get:Rule val compose = createComposeRule()
 
     private class Zoomed : PinchTarget {
@@ -59,7 +59,7 @@ class RustGridPinchTest {
             val state = rememberScrollableState { delta -> scrolled += delta; delta }
             Box(
                 Modifier.size(400.dp)
-                    .rustGridPinch(zoomed, 1f)
+                    .gridPinch(zoomed, 1f)
                     .scrollable(state, Orientation.Vertical)
                     .pointerInput(Unit) { detectTapGestures { taps += 1 } }
                     .testTag("grid")
@@ -112,13 +112,5 @@ class RustGridPinchTest {
         compose.waitForIdle()
         assertEquals(before, scrolled)
         assertEquals(1, zoomed.ends)
-    }
-
-    @Test
-    fun theRegularGridsColumnsAreTheRustGridsLevels() {
-        for (columns in listOf(1, 3, 5, 9, MOST_GRID_COLUMNS))
-            assertEquals(columns, rustGridColumns(rustGridZoom(columns)))
-        assertEquals(0f, rustGridZoom(1))
-        assertTrue(rustGridZoom(3) < 0f)
     }
 }
