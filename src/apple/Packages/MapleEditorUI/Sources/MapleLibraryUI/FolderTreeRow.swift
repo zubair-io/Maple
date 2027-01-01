@@ -6,15 +6,16 @@
 // shell.
 //
 // Recursive tree view of saved folders and their descendants. Sub-folder
-// rows are enumerated lazily: the chevron toggles expansion; children are
-// loaded on demand via `enumerateChildren`. Auto-expands along the ancestor
-// path of the currently-selected folder so the tree always shows where the
-// grid is.
+// rows list their own folders when they appear, so only a folder that holds
+// folders has a chevron; the chevron toggles expansion. Auto-expands along
+// the ancestor path of the currently-selected folder so the tree always shows
+// where the grid is.
 //
 // Security scope is claimed at every depth (not just the root) — the claim
 // is cheap and scoped to a single directory read, so SwiftUI lifecycle
 // cannot drop the claim mid-enumeration.
 
+import MapleFormats
 import MapleLibrary
 import MapleTheme
 import MapleUI
@@ -78,6 +79,7 @@ struct FolderTreeRow: View {
   @State private var expanded = false
   @State private var children: [URL] = []
   @State private var didEnumerate = false
+  @State private var didNotAnswer = false
   @State private var enumerationGeneration = 0
   @State private var showNewFolderAlert = false
   @State private var newFolderDraft = ""
@@ -98,11 +100,9 @@ struct FolderTreeRow: View {
     FilenameValidation.isValidPathComponent(
       renameDraft.trimmingCharacters(in: .whitespacesAndNewlines))
   }
-  /// Optimistic chevron rule:
-  /// shows a chevron until enumeration proves the folder is a leaf.
-  private var hasChildren: Bool {
-    !(didEnumerate && children.isEmpty)
-  }
+  /// An arrow only on a folder that holds folders, or on one that didn't
+  /// answer, where it asks again.
+  private var hasChildren: Bool { !children.isEmpty || didNotAnswer }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -301,14 +301,14 @@ struct FolderTreeRow: View {
     }
     .accessibilityLabel(displayName)
     .onChange(of: refreshGeneration) { _, _ in
-      if expanded { enumerateChildren() }
+      if didEnumerate { enumerateChildren() }
     }
     .task {
+      if !didEnumerate { enumerateChildren() }
       // Auto-expand if this row is on the ancestor path of the
       // currently-selected folder — keeps the tree in sync with the
       // grid without any user-facing enumeration cost.
       if !expanded && isAncestorOfSelection {
-        if !didEnumerate { enumerateChildren() }
         expanded = true
       }
     }
@@ -329,22 +329,23 @@ struct FolderTreeRow: View {
   }
 
   /// List immediate sub-folders inside `url`, off the main actor: bookmark
-  /// resolution and a NAS directory listing can each take seconds, and the
-  /// restored folder's ancestors all run this at launch (#6010).
+  /// resolution and a NAS directory listing can each take seconds, and every
+  /// row on screen runs this (#6010).
   private func enumerateChildren() {
     let url = url
     let rootBookmark = rootBookmark
     enumerationGeneration &+= 1
     let generation = enumerationGeneration
     Task {
-      let found = await Task.detached(priority: .userInitiated) {
+      let found = try? await FileReads.run(url, qos: .utility) {
         Self.childFolders(of: url, rootBookmark: rootBookmark)
-      }.value
+      }
       // A refresh started after this one owns the listing; a slow, older
       // walk must not overwrite it.
       guard generation == enumerationGeneration else { return }
-      children = found
-      didEnumerate = true
+      children = found ?? children
+      didEnumerate = found != nil
+      didNotAnswer = found == nil
     }
   }
 

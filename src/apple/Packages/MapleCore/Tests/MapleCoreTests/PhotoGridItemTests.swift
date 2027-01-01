@@ -193,6 +193,9 @@ final class PhotoGridItemTests: XCTestCase {
         XCTAssertEqual(
             item(GridCellOverlays()).accessibilityLabel(multiSelectChecked: true), "IMG_1, selected")
         XCTAssertEqual(
+            item(GridCellOverlays(edited: true)).accessibilityLabel(multiSelectChecked: nil),
+            "IMG_1, edited")
+        XCTAssertEqual(
             item(GridCellOverlays(livePhoto: .still))
                 .accessibilityLabel(multiSelectChecked: false),
             "IMG_1, Live Photo, not selected")

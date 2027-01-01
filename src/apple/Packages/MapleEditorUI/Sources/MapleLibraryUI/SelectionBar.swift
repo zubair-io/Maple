@@ -59,6 +59,15 @@ struct SelectionBar: View {
           Button("No flag") { cull { $0.flag = .none } }
         }
       }
+      if let onMove = actions.onMove, width >= BrowseHead.narrow {
+        Button {
+          onMove(actions.selected.map(\.id))
+        } label: {
+          word("Move to", isEnabled: actions.canRenameOrMove)
+        }
+        .disabled(!actions.canRenameOrMove)
+        .accessibilityIdentifier("selection-move")
+      }
       if let onExport = actions.onExport {
         Button {
           onExport(actions.selected)
@@ -81,14 +90,7 @@ struct SelectionBar: View {
       Button {
         actions.vm.exitSelectMode()
       } label: {
-        Text("Done")
-          .font(MuiTokens.transitFont(TransitTokens.Typography.label))
-          .foregroundStyle(MuiTokens.textMain)
-          .lineLimit(1)
-          .fixedSize()
-          .padding(.horizontal, TransitTokens.space[2])
-          .frame(minWidth: TransitTokens.target, minHeight: TransitTokens.target)
-          .contentShape(Rectangle())
+        word("Done", isEnabled: true)
       }
       .accessibilityLabel("Done selecting")
       .accessibilityIdentifier("selection-done")
@@ -141,6 +143,17 @@ struct SelectionBar: View {
       .disabled(!isEnabled)
       .accessibilityLabel(label)
       .accessibilityIdentifier(id)
+  }
+
+  private func word(_ text: String, isEnabled: Bool) -> some View {
+    Text(text)
+      .font(MuiTokens.transitFont(TransitTokens.Typography.label))
+      .foregroundStyle(MuiTokens.textMain.opacity(isEnabled ? 1 : TransitTokens.ink4))
+      .lineLimit(1)
+      .fixedSize()
+      .padding(.horizontal, TransitTokens.space[2])
+      .frame(minWidth: TransitTokens.target, minHeight: TransitTokens.target)
+      .contentShape(Rectangle())
   }
 
   private func mark(_ icon: String, isEnabled: Bool) -> some View {

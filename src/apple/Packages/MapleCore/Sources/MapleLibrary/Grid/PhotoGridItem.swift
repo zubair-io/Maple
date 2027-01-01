@@ -62,6 +62,8 @@ public struct GridCellOverlays: Sendable, Hashable {
     public var livePhoto: LivePhotoLink.Role? = nil
     /// The host's own badge, or `nil` for none.
     public var badge: GridCellBadge? = nil
+    /// True once the photo has a sidecar.
+    public var edited: Bool = false
 
     public init(
         rating: Int = 0,
@@ -70,7 +72,8 @@ public struct GridCellOverlays: Sendable, Hashable {
         style: OverlayStyle = .phone,
         hidden: Bool = false,
         livePhoto: LivePhotoLink.Role? = nil,
-        badge: GridCellBadge? = nil
+        badge: GridCellBadge? = nil,
+        edited: Bool = false
     ) {
         self.rating = rating
         self.flag = flag
@@ -79,6 +82,7 @@ public struct GridCellOverlays: Sendable, Hashable {
         self.hidden = hidden
         self.livePhoto = livePhoto
         self.badge = badge
+        self.edited = edited
     }
 }
 
@@ -137,6 +141,7 @@ extension PhotoGridItem {
             overlays.livePhoto == nil ? nil : "Live Photo",
             overlays.flag == .pick ? "picked" : overlays.flag == .reject ? "rejected" : nil,
             overlays.rating > 0 ? "\(overlays.rating) \(overlays.rating == 1 ? "star" : "stars")" : nil,
+            overlays.edited ? "edited" : nil,
             overlays.badge?.accessibilityLabel,
             multiSelectChecked.map { $0 ? "selected" : "not selected" },
         ]

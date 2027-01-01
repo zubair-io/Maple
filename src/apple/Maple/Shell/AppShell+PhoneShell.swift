@@ -41,7 +41,7 @@ extension AppShell {
         // #2653: grid Delete-key/context-menu trash.
         onTrashAssets: { ids in trashSelectedAssets(ids: Set(ids)) },
         onExport: { assets in beginPhoneBatchExport(assets) },
-        onMove: canOfferPhoneMove ? { ids in beginPhoneAssetMove(ids) } : nil,
+        onMove: browseMoveAction,
         clipboard: adjustmentClipboard
       )
       // Folder stack (#5674): see AppShell+PhoneFolderStack.swift.
@@ -77,15 +77,7 @@ extension AppShell {
       .sheet(item: $phoneBatchExport) { request in
         batchExportPanel(for: request)
       }
-      .sheet(item: $phoneMoveRequest) { request in
-        PhoneAssetMovePicker(
-          assets: request.assets,
-          source: request.source,
-          onConfirm: { ids, destination in
-            handleAssetDrop(ids: Set(ids), destination: destination, copy: false)
-          }
-        )
-      }
+      .modifier(photoMoveSheet)
       // #2646: same collision ask-flow + end-of-batch report as Mac/iPad,
       // reachable here via a source-tree row's "Move/Copy Selected Here"
       // menu item (drag itself is Mac/iPad only per the ticket). Same

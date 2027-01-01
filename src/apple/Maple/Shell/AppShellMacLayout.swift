@@ -96,6 +96,8 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   var onExportRecipes: (() -> Void)? = nil
   /// iPad: exports the checked photos.
   var onExport: (([AssetRef]) -> Void)? = nil
+  /// iPad: asks where to move the checked photos.
+  var onMove: (([AssetRef.ID]) -> Void)? = nil
   /// The folder head and path line (#6791), which also own the sidebar toggle.
   var browseHeader: BrowseHeaderModel? = nil
   /// #2653: Delete key / "Move to Trash" context-menu item, forwarded
@@ -245,6 +247,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
       browseHeader: browseHeader,
       onTrashAssets: onTrashAssets,
       onExport: onExport,
+      onMove: onMove,
       clipboard: clipboard
     )
   }

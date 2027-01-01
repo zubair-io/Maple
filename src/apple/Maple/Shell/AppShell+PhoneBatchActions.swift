@@ -3,6 +3,7 @@ import MapleLibraryUI
 #if os(iOS)
   import Foundation
   import MapleCore
+  import MapleTheme
   import SwiftUI
 
   struct PhoneAssetMoveRequest: Identifiable {
@@ -26,11 +27,11 @@ import MapleLibraryUI
   extension AppShell {
     var canOfferPhoneMove: Bool {
       guard case .folder = librarySelection else { return false }
-      return activeScopeURL != nil && currentRootBookmark != nil
+      return phoneLocalScopeRoot != nil && currentRootBookmark != nil
     }
 
     private func phoneMoveSource() -> PhoneAssetMoveSource? {
-      guard case .folder = librarySelection, let root = activeScopeURL,
+      guard case .folder = librarySelection, let root = phoneLocalScopeRoot,
         let bookmark = currentRootBookmark
       else { return nil }
       return .local(rootURL: root, rootBookmark: bookmark)
@@ -56,6 +57,17 @@ import MapleLibraryUI
       phoneBatchExport = PhoneBatchExportRequest(assets: assets)
     }
 
+    var browseMoveAction: (([AssetRef.ID]) -> Void)? {
+      canOfferPhoneMove ? { ids in beginPhoneAssetMove(ids) } : nil
+    }
+
+    /// Asks where the checked photos go, on iPhone and iPad.
+    var photoMoveSheet: PhotoMoveSheet {
+      PhotoMoveSheet(request: $phoneMoveRequest) { ids, destination in
+        handleAssetDrop(ids: Set(ids), destination: destination, copy: false)
+      }
+    }
+
     func beginPhoneAssetMove(_ ids: [AssetRef.ID]) {
       guard let source = phoneMoveSource() else {
         browseVM.loadError = FileOperationError.unsupportedSource(
@@ -73,5 +85,25 @@ import MapleLibraryUI
       }
       phoneMoveRequest = PhoneAssetMoveRequest(assets: assets, source: source)
     }
+  }
+
+  struct PhotoMoveSheet: ViewModifier {
+    @Binding var request: PhoneAssetMoveRequest?
+    let onConfirm: ([AssetRef.ID], AssetDropDestination) -> Void
+
+    func body(content: Content) -> some View {
+      content.sheet(item: $request) { request in
+        PhoneAssetMovePicker(
+          assets: request.assets, source: request.source, onConfirm: onConfirm)
+          .tint(MapleTokens.primary)
+      }
+    }
+  }
+#else
+  import MapleCore
+
+  extension AppShell {
+    /// The Mac moves photos by dragging them.
+    var browseMoveAction: (([AssetRef.ID]) -> Void)? { nil }
   }
 #endif

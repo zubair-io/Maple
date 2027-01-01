@@ -82,6 +82,11 @@ extension BrowseViewModel {
     setListColumns(BrowseColumn.defaults)
   }
 
+  /// Whether `asset` has a sidecar, from the facts already read.
+  public func isEdited(_ asset: AssetRef) -> Bool {
+    gridFilterMetadata[asset.id]?.hasEdits == true || listingFileFacts[asset.id]?.changed != nil
+  }
+
   /// `asset`'s row, from the open session's culling when it has one and the
   /// facts already read otherwise; it touches no file, since every visible
   /// row is read on each redraw.
@@ -98,7 +103,7 @@ extension BrowseViewModel {
       flag: culling.flag,
       stars: culling.stars,
       label: culling.colorLabel?.rawValue.capitalized,
-      edited: (metadata?.hasEdits ?? false) || changed != nil,
+      edited: isEdited(asset),
       changed: changed.map(Self.changedDay) ?? "",
       camera: exif?.camera,
       lens: exif?.lens,
@@ -133,13 +138,13 @@ extension BrowseViewModel {
   }
 
   /// Moves when an open photo is rated, flagged or given a sidecar, so the
-  /// List knows to read its saved date again.
+  /// folder screen knows to read its saved date again.
   public func openPhotosSaveKey(_ sessions: [AssetRef.ID: EditSession]) -> Int {
     Self.cullingSignature(of: sessions)
   }
 
   /// Reads the open photos' sidecar dates off the main actor, once their
-  /// debounced saves have landed, into the facts the List shows.
+  /// debounced saves have landed, into the facts the List and the tiles show.
   public func refreshChangedDates(of ids: some Sequence<AssetRef.ID>) async {
     let open = Set(ids)
     let targets = assets.filter { open.contains($0.id) && listingFileFacts[$0.id] != nil }

@@ -171,6 +171,7 @@ extension AppShell {
       onBatchRename: { openBatchRename() },
       onExportRecipes: browseExportRecipesAction,
       onExport: browseExportAction,
+      onMove: browseMoveAction,
       browseHeader: browseHeaderModel,
       // #2653: grid Delete-key/context-menu trash.
       onTrashAssets: { ids in trashSelectedAssets(ids: Set(ids)) },
@@ -202,6 +203,7 @@ extension AppShell {
       .sheet(item: $phoneBatchExport) { request in
         batchExportPanel(for: request)
       }
+      .modifier(photoMoveSheet)
     #endif
     .sheet(item: $batchMetadataVM) { vm in
       BatchMetadataSheet(vm: vm, onDismiss: { batchMetadataVM = nil })

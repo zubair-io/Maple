@@ -57,7 +57,7 @@ struct SelectionActions {
         })
   }
 
-  private var canRenameOrMove: Bool {
+  var canRenameOrMove: Bool {
     SelectionFileCapability.canRenameOrMove(selected, from: vm.currentSource)
   }
 
