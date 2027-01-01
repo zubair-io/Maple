@@ -210,6 +210,9 @@ public final class EditSession {
   /// The long edge, in pixels, of the image the last GPU present drew (#5768).
   public internal(set) var gpuFrameLongEdgePixels: CGFloat = 0
 
+  /// What the last larger develop of a cropped photo ended with (#6936).
+  @ObservationIgnored var cropDevelopAttempt: CropDevelopAttempt?
+
   /// What Preview or the editor left for the other to open with (#5764).
   @ObservationIgnored public var canvasHandoff: CanvasZoomHandoff?
 

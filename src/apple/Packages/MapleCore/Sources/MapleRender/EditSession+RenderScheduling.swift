@@ -129,6 +129,11 @@ extension EditSession {
       fast == nil ? 0 : 1, MapleCanvasSize(fast ?? .zero),
       refine == nil ? 0 : 1, MapleCanvasSize(refine ?? .zero))
     if refineMatchesFast != 0 {
+      if await cropNeedsLargerDecode() {
+        await decodeAndRender(targetSize: refine, phase: .refine, gen: gen)
+        if !Task.isCancelled { await recordCropDevelopAttempt() }
+        return
+      }
       if await canPublishDerivedPixels() {
         persistCurrentPreviewToCache()
       }
