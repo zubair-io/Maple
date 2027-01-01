@@ -1,15 +1,16 @@
 package app.justmaple.aperture
 
 import android.app.Application
+import android.graphics.Rect
 import android.net.Uri
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
 import androidx.lifecycle.viewModelScope
 import androidx.test.platform.app.InstrumentationRegistry
 import app.justmaple.aperture.data.*
 import app.justmaple.aperture.generated.AdjustmentTransfer
 import app.justmaple.aperture.ui.BrowseGrid
+import app.justmaple.aperture.ui.BrowseGridHosts
 import app.justmaple.aperture.ui.MapleTheme
 import java.io.File
 import kotlinx.coroutines.cancel
@@ -34,12 +35,18 @@ class BrowseBatchThumbnailTest {
         val model = MapleViewModel(context.applicationContext as Application, library, null, batch)
         val tile = compose.onNodeWithTag("browse-photo-${photo.name}")
         fun brightness(): Float {
-            val pixels = tile.captureToImage().toPixelMap()
+            compose.waitForIdle()
+            val grid = compose.onNodeWithTag("browse-grid").fetchSemanticsNode().positionInRoot
+            val bounds = tile.fetchSemanticsNode().boundsInRoot.translate(-grid)
+            val pixels = renderedPixels(compose.activity) {
+                Rect(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt())
+            }
             var total = 0f
             for (y in 1..8) for (x in 1..8) {
-                val color = pixels[pixels.width * x / 9, pixels.height * y / 9]
-                total += color.red + color.green + color.blue
+                val color = pixels.getColor(pixels.width * x / 9, pixels.height * y / 9)
+                total += color.red() + color.green() + color.blue()
             }
+            pixels.recycle()
             return total / (64 * 3)
         }
         try {
@@ -51,7 +58,8 @@ class BrowseBatchThumbnailTest {
                 }
             }
             compose.waitUntil(30_000) {
-                compose.onAllNodes(hasContentDescription(photo.name), useUnmergedTree = true).fetchSemanticsNodes().size >= 2
+                compose.onAllNodesWithTag("browse-photo-${photo.name}").fetchSemanticsNodes().isNotEmpty() &&
+                    compose.runOnIdle { BrowseGridHosts.current?.missing == 0 }
             }
             val before = brightness()
             runBlocking {

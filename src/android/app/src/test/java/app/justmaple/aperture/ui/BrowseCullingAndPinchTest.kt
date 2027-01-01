@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import app.justmaple.aperture.MapleState
 import app.justmaple.aperture.MapleViewModel
 import app.justmaple.aperture.data.EditorRenderer
+import app.justmaple.aperture.data.NATIVE_BRIDGE
 import app.justmaple.aperture.data.Photo
 import app.justmaple.aperture.data.PhotoLibrary
 import app.justmaple.aperture.data.PreviewRenderer
@@ -39,6 +40,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class BrowseCullingAndPinchTest {
@@ -47,42 +49,6 @@ class BrowseCullingAndPinchTest {
     @Test
     fun columnTiersCoverOneTwoThreeFourFiveAndSeven() {
         assertEquals(listOf(1, 2, 3, 4, 5, 7), GRID_COLUMN_TIERS)
-    }
-
-    @Test
-    fun pinchOutZoomsInToFewerColumns() {
-        assertEquals(2, nextGridColumnsForPinch(3, 1.3f))
-        assertEquals(1, nextGridColumnsForPinch(2, 1.5f))
-        assertEquals(1, nextGridColumnsForPinch(1, 2f))
-    }
-
-    @Test
-    fun pinchInZoomsOutToMoreColumns() {
-        assertEquals(4, nextGridColumnsForPinch(3, 0.7f))
-        assertEquals(7, nextGridColumnsForPinch(5, 0.5f))
-        assertEquals(7, nextGridColumnsForPinch(7, 0.5f))
-    }
-
-    @Test
-    fun smallZoomJitterKeepsTheCurrentTier() {
-        assertEquals(3, nextGridColumnsForPinch(3, 1f))
-        assertEquals(4, nextGridColumnsForPinch(4, 1.1f))
-        assertEquals(4, nextGridColumnsForPinch(4, 0.9f))
-        assertEquals(3, nextGridColumnsForPinch(3, 1.19f))
-        assertEquals(3, nextGridColumnsForPinch(3, 0.86f))
-    }
-
-    @Test
-    fun thresholdsStepExactlyOneTier() {
-        assertEquals(2, nextGridColumnsForPinch(3, 1.2f))
-        assertEquals(4, nextGridColumnsForPinch(3, 0.85f))
-    }
-
-    @Test
-    fun offTierCountsStepToTheNeighbouringTier() {
-        assertEquals(5, nextGridColumnsForPinch(6, 1.3f))
-        assertEquals(7, nextGridColumnsForPinch(6, 0.7f))
-        assertEquals(6, nextGridColumnsForPinch(6, 1f))
     }
 
     @Test
@@ -238,6 +204,7 @@ class BrowseFilterBarTest {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
+@Config(instrumentedPackages = [NATIVE_BRIDGE], shadows = [ShadowNativeGrid::class])
 class RejectButtonTest {
     private class IdleRenderer : PreviewRenderer {
         override val hasPresented = false
@@ -291,7 +258,7 @@ class RejectButtonTest {
     @Test
     fun thumbnailColumnsSurviveLeavingTheBrowserAndReadTheSavedPreference() {
         val preferences = application.getSharedPreferences("browse-grid", android.content.Context.MODE_PRIVATE)
-        preferences.edit().putInt("columns", 2).commit()
+        preferences.edit().putInt("columns", 2).putFloat("zoom", 9f).commit()
         var mounted by mutableStateOf(true)
         compose.setContent {
             if (mounted) BrowseGrid(model, MapleState(), listOf(photo), emptyList(), {})
@@ -300,6 +267,7 @@ class RejectButtonTest {
         compose.onNodeWithContentDescription("Larger thumbnails").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(1, preferences.getInt("columns", 0))
+        assertEquals("A size from the menu ends a pinch's", -1f, preferences.getFloat("zoom", 0f))
         compose.runOnIdle { mounted = false }
         compose.waitForIdle()
         preferences.edit().putInt("columns", 4).commit()

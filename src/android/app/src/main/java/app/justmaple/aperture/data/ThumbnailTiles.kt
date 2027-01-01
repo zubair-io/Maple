@@ -68,15 +68,16 @@ internal class ThumbnailTiles(
 }
 
 /**
- * The photo URIs a grid wants, best first: [onScreen] in order, then as many again after the last one,
- * then as many again before the first (nearest first). [ordered] is the grid's photo order.
+ * The photos a grid wants, best first: those on [screen], then as many again after them, then as many again
+ * before them (nearest first), out of [count] in all. A screen of very small photos wants only the first
+ * [MOST_WANTED]; the rest load once those have.
  */
-internal fun wantedTileUris(onScreen: List<String>, ordered: List<String>, indexOf: Map<String, Int>): List<String> {
-    val positions = onScreen.mapNotNull(indexOf::get)
-    val first = positions.minOrNull() ?: return emptyList()
-    val last = positions.max()
-    val page = last - first + 1
-    val ahead = ordered.subList(last + 1, minOf(ordered.size, last + 1 + page))
-    val behind = ordered.subList(maxOf(0, first - page), first).asReversed()
-    return ordered.subList(first, last + 1) + ahead + behind
+internal fun wantedPhotos(screen: IntRange, count: Int): List<Int> {
+    if (screen.isEmpty()) return emptyList()
+    val page = screen.count()
+    val ahead = screen.last + 1..minOf(count - 1, screen.last + page)
+    val behind = maxOf(0, screen.first - page)..<screen.first
+    return (screen + ahead + behind.reversed()).take(MOST_WANTED)
 }
+
+private const val MOST_WANTED = 180

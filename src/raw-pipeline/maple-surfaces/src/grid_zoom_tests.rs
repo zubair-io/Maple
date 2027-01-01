@@ -392,7 +392,7 @@ fn a_broken_touch_is_ignored() {
 #[test]
 fn a_larger_stand_in_replaces_a_smaller_one_until_the_sharp_photo_arrives() {
     let mut grid = phone(0, 900);
-    let under = grid.click(200.0, 400.0).unwrap();
+    let under = grid.hit(200.0, 400.0).unwrap();
     grid.pinch_begin(200.0, 400.0);
     grid.pinch_move(200.0, 400.0, 1.5, 0.2);
     assert_eq!(grid.next_whole_request(), Some(under));

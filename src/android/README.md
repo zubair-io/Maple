@@ -114,17 +114,25 @@ so visible previews reload the saved sidecar without leaving the folder.
 
 ## Folder screen
 
-`BrowseGrid` (`ui/FolderBrowser.kt`) is one fixed head over one lazy grid. The head
+`BrowseGrid` (`ui/FolderBrowser.kt`) is one fixed head over one grid. The head
 (`ui/BrowseHead.kt`) holds the folder's name, a filter by name whose chips narrow by flag
 and rating, Select and More; More holds the grouping (day, camera, nothing), the sort and
-the thumbnail size. Each folder keeps its own grouping and sort on the device. The grid's
-cells come from `browseCells`: folder tiles, then each section's heading and its photos on
-justified lines at their own shapes. Dates, cameras and shapes come from the files' headers
+the thumbnail size. Each folder keeps its own grouping and sort on the device. `planBrowseGrid`
+says where each section's heading and its photos lie, on justified lines at the photos' own
+shapes. Dates, cameras and shapes come from the files' headers
 through `PhotoFactsReader`; photos not read yet wait in a last group. From 560 dp the days
 stand in a gutter beside their photos. The path along the foot leads back up, and its camera
 opens the sources, which stay pinned from 760 dp. An amber dot on a photo means it has edits
-or marks saved. The Rust grid option draws its square tiles
-under the same head, without sections.
+or marks saved. 
+The photos are drawn by the grid every Maple app shares, `maple-surfaces`
+(`src/raw-pipeline/maple-surfaces`), into a `SurfaceView` (`ui/BrowseGridHost.kt`,
+`native/src/grid*.rs`). It takes the plan's places, decides which photos to load, scrolls,
+and zooms under two fingers, from whole photos across the width to small squares. Compose
+draws what lies over the surface and scrolls with it (`ui/BrowsePhotoGrid.kt`): the folder
+tiles, the headings, and a node for each photo on screen, which is what touch, the keyboard,
+TalkBack and the tests find. The marks in a photo's corners (`ui/BrowseGridMarks.kt`) are
+drawn once each and handed to the grid as small pictures. The size in More sets how tall the
+lines are; a pinch keeps its own level until the next size is picked there.
 
 **Move to** asks for a folder with the system picker and moves the checked photos there
 (`data/PhotoMove.kt`). Both folders must be on the same storage, because the move is the

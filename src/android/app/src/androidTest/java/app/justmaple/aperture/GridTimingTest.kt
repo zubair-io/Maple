@@ -12,6 +12,7 @@ import androidx.compose.ui.test.*
 import androidx.test.platform.app.InstrumentationRegistry
 import app.justmaple.aperture.data.*
 import app.justmaple.aperture.ui.BrowseGrid
+import app.justmaple.aperture.ui.BrowseGridHosts
 import app.justmaple.aperture.ui.MapleTheme
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -21,33 +22,27 @@ import org.junit.Test
 /**
  * The real `BrowseGrid` over a warm folder of 2,000 photos, each with a rated sidecar: how fast tiles and
  * culling badges appear on first view, on returning to the grid, and for tiles that scroll back in.
- * A tile shows its image when its subtree holds a second node described by the photo name (the image
- * beside the tile itself); a placeholder is a tile without one.
+ * The grid itself says how many photos on screen are still without their picture, and a tile is described by
+ * its rating once the grid has it.
  */
 @TimingBenchmark
 class GridTimingTest {
     @get:Rule val compose = mainThreadComposeRule<ComponentActivity>()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private val named =
-        SemanticsMatcher("described by a photo name") {
-            it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.startsWith("IMG_") == true
-        }
     private val tile = SemanticsMatcher("grid tile") { node ->
         node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("browse-photo-IMG_") == true
     }
     private val badge =
         SemanticsMatcher("rating badge") {
-            it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text?.startsWith("★") == true
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("3 stars") == true
         }
 
     private fun tiles() = compose.onAllNodes(tile, useUnmergedTree = true).fetchSemanticsNodes().size
 
-    private fun described() = compose.onAllNodes(named, useUnmergedTree = true).fetchSemanticsNodes().size
-
     private fun badges() = compose.onAllNodes(badge, useUnmergedTree = true).fetchSemanticsNodes().size
 
-    private fun placeholders() = 2 * tiles() - described()
+    private fun placeholders() = compose.runOnIdle { checkNotNull(BrowseGridHosts.current).missing }
 
     private fun millisUntil(limit: Long = 120_000, done: () -> Boolean): Double {
         val start = System.nanoTime()
@@ -125,7 +120,7 @@ class GridTimingTest {
                 start = System.nanoTime()
                 showGrid()
                 compose.waitForIdle()
-                check(tiles() > 0) { "The grid composed no tile on return" }
+                check(tiles() > 0) { "The grid had no tile on return" }
                 millisUntil { placeholders() == 0 }
                 returnTiles += sinceMillis(start)
                 millisUntil { badges() >= tiles() }
