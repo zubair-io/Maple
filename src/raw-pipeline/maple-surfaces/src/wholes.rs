@@ -146,7 +146,7 @@ impl Wholes {
         height: u32,
         is_sharp: bool,
     ) -> Option<Whole> {
-        let is_wanted = self.wanted.contains(&id) && self.needs_sharper(id, is_sharp);
+        let is_wanted = self.wanted.contains(&id) && self.improves(id, width, is_sharp);
         if is_sharp {
             self.finish(id);
         }
@@ -167,10 +167,10 @@ impl Wholes {
         Some(whole)
     }
 
-    fn needs_sharper(&self, id: u32, is_sharp: bool) -> bool {
+    fn improves(&self, id: u32, width: u32, is_sharp: bool) -> bool {
         self.held
             .get(&id)
-            .is_none_or(|whole| is_sharp && !whole.is_sharp)
+            .is_none_or(|whole| !whole.is_sharp && (is_sharp || width > whole.width))
     }
 
     fn evict_one(&mut self) -> Option<u32> {

@@ -292,43 +292,37 @@ internal class RustGridHost(
     private suspend fun drawFolder(handle: Long, started: Int, id: Int, folder: Folder, cell: Int) {
         val pixels = withContext(Dispatchers.Default) { folderTilePixels(context, folder.name, cell) }
         loads.remove(id)
-        if (handle == grid && started == generation) NativeBridge.gridDeliver(handle, id, pixels)
+        if (handle == grid && started == generation) NativeBridge.gridDeliver(handle, id, pixels, true)
     }
 
     private suspend fun load(handle: Long, started: Int, id: Int, photo: Photo, cell: Int) {
         val edited = id in stale
         val caller = currentCoroutineContext().minusKey(Job)
-        var delivered = false
         val tile = runCatching {
             withContext(Dispatchers.Default) {
                 (tiles.cached(photo, null).takeIf { !edited }
                     ?: tiles.load(photo, ThumbnailTiles.TILE_EDGE, null) { early ->
                         val ready = gridTile(early, cell)
-                        withContext(caller) { deliver(handle, started, id, ready) }
-                        delivered = true
+                        withContext(caller) { draw(handle, started, id, ready, false) }
                     })
-                    ?.takeIf { !delivered }
                     ?.let { gridTile(it, cell) }
             }
         }.getOrNull()
-        if (delivered || !currentCoroutineContext().isActive) return
-        deliver(handle, started, id, tile)
+        if (!currentCoroutineContext().isActive) return
+        loads.remove(id)
+        stale -= id
+        if (tile != null) draw(handle, started, id, tile, true)
+        else if (handle == grid && started == generation) NativeBridge.gridFail(handle, id)
     }
 
     private fun gridTile(bitmap: Bitmap, cell: Int) =
         centreSquare(bitmap, cell) to bitmap.width.toFloat() / bitmap.height
 
-    private fun deliver(handle: Long, started: Int, id: Int, tile: Pair<ByteBuffer, Float>?) {
-        loads.remove(id)
-        stale -= id
+    private fun draw(handle: Long, started: Int, id: Int, tile: Pair<ByteBuffer, Float>, final: Boolean) {
         if (handle != grid || started != generation) return
-        if (tile == null) {
-            NativeBridge.gridFail(handle, id)
-            return
-        }
         val (pixels, aspect) = tile
         NativeBridge.gridSetAspect(handle, id, aspect)
-        NativeBridge.gridDeliver(handle, id, pixels)
+        NativeBridge.gridDeliver(handle, id, pixels, final)
     }
 
     private fun reset() {
