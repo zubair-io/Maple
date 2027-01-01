@@ -42,9 +42,9 @@ mod glide;
 mod grid;
 mod grid_groups;
 mod grid_lines;
+pub mod grid_thumbs;
 #[cfg(feature = "headless")]
 pub mod headless;
-pub mod hot_tier;
 pub mod icons;
 mod info;
 mod info_keywords;

@@ -78,8 +78,6 @@ jobs:
         shell: pwsh
         run: ./src/desktop/scripts/verify-native-architecture.ps1 -Architecture '${{ matrix.arch }}' -Paths 'src/desktop/target/release/maple-desktop.exe'
       - name: Open the folder in a window and record the benchmark row
-        env:
-          MAPLE_THUMB_CACHE: ${{ runner.temp }}/thumbs
         run: |
           app=src/desktop/target/release/maple-desktop
           for row in cold warm; do
@@ -90,8 +88,6 @@ jobs:
             python3 -c 'import json, sys; share = json.load(open(sys.argv[1]))["failed_tile_share"]; sys.exit(f"{sys.argv[1]}: {share:.0%} of tiles failed" if share else 0)' "$RUNNER_TEMP/bench-$row.json"
           done
       - name: Open a folder of damaged and unsupported files and stay open
-        env:
-          MAPLE_THUMB_CACHE: ${{ runner.temp }}/mixed-thumbs
         run: src/desktop/target/release/maple-desktop "$RUNNER_TEMP/mixed" --bench "$RUNNER_TEMP/mixed.json" --scroll-speed 3000
       # Unsigned: checks the installer script on every change and gives a build to try.
       # release.yml builds the signed one.

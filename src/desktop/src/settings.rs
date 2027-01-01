@@ -96,7 +96,8 @@ pub fn settings_folder() -> Option<PathBuf> {
     base.map(|base| base.join("Maple"))
 }
 
-/// Maple's per-user cache folder: thumbnails and the diagnostic log live here.
+/// Maple's per-user folder for the diagnostic log. What is derived from photos is kept in
+/// the `.maple` folder beside them, never here.
 pub fn cache_folder() -> Option<PathBuf> {
     let home = || std::env::var_os("HOME").map(PathBuf::from);
     let base = if cfg!(target_os = "macos") {
@@ -111,11 +112,16 @@ pub fn cache_folder() -> Option<PathBuf> {
     base.map(|base| base.join("Maple"))
 }
 
-/// `MAPLE_THUMB_CACHE` overrides the per-user cache folder, so a benchmark can start cold.
-pub(crate) fn thumbnail_cache() -> Option<PathBuf> {
-    std::env::var_os("MAPLE_THUMB_CACHE")
-        .map(PathBuf::from)
-        .or_else(|| cache_folder().map(|folder| folder.join("desktop-thumbs")))
+/// Deletes the thumbnails and rename indexes earlier versions kept per user (#6969).
+pub fn remove_retired_caches(cache: &Path) {
+    for name in ["desktop-thumbs", "desktop-folders"] {
+        match std::fs::remove_dir_all(cache.join(name)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                crate::diag::log(format!("retired cache {name}: {error}"));
+            }
+            _ => {}
+        }
+    }
 }
 
 impl SettingsStore {
@@ -123,10 +129,6 @@ impl SettingsStore {
         Self {
             path: folder.join(FILE_NAME),
         }
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.path
     }
 
     /// A missing or unreadable file reads as the defaults; the next update rewrites it.
@@ -231,6 +233,22 @@ mod tests {
         fs::write(folder.join(FILE_NAME), r#"{"future_field": 3}"#).unwrap();
         assert_eq!(store.load(), Settings::default());
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn only_the_retired_caches_are_removed() {
+        let cache = tempfile::tempdir().unwrap();
+        for name in ["desktop-thumbs", "desktop-folders", "Presets"] {
+            fs::create_dir_all(cache.path().join(name)).unwrap();
+            fs::write(cache.path().join(name).join("kept"), "x").unwrap();
+        }
+        remove_retired_caches(cache.path());
+        remove_retired_caches(cache.path());
+        let left: Vec<_> = fs::read_dir(cache.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(left, ["Presets"]);
     }
 
     #[test]

@@ -118,8 +118,6 @@ jobs:
           path: src/desktop/target/release/maple-desktop
           if-no-files-found: error
       - name: Open the folder in a window and record the benchmark row
-        env:
-          MAPLE_THUMB_CACHE: ${{ runner.temp }}/thumbs
         run: |
           app=src/desktop/target/release/maple-desktop
           run() { "$app" "$RUNNER_TEMP/fixture" --bench "$RUNNER_TEMP/bench-$1.json" --scroll-speed 3000; }
@@ -133,8 +131,6 @@ jobs:
             python3 -c 'import json, sys; share = json.load(open(sys.argv[1]))["failed_tile_share"]; sys.exit(f"{sys.argv[1]}: {share:.0%} of tiles failed" if share else 0)' "$RUNNER_TEMP/bench-$row.json"
           done
       - name: Open a folder of damaged and unsupported files and stay open
-        env:
-          MAPLE_THUMB_CACHE: ${{ runner.temp }}/mixed-thumbs
         run: |
           open=(src/desktop/target/release/maple-desktop "$RUNNER_TEMP/mixed" --bench "$RUNNER_TEMP/mixed.json" --scroll-speed 3000)
           if [ "$RUNNER_OS" = Linux ]; then
@@ -143,8 +139,6 @@ jobs:
             "${open[@]}"
           fi
       - name: Walk the app headless (no display)
-        env:
-          MAPLE_THUMB_CACHE: ${{ runner.temp }}/thumbs
         run: |
           cargo +1.100.1 build --locked --release --manifest-path "$MANIFEST" --bin maple-desktop --features headless
           mkdir -p "$RUNNER_TEMP/headless"

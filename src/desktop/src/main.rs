@@ -119,7 +119,11 @@ fn main() {
     diagnose_if_asked();
     let launched = Instant::now();
     env_logger::init();
-    diag::start(maple_desktop::settings::cache_folder());
+    let cache = maple_desktop::settings::cache_folder();
+    diag::start(cache.clone());
+    if let Some(cache) = cache {
+        std::thread::spawn(move || maple_desktop::settings::remove_retired_caches(&cache));
+    }
     maple_desktop::crash::start();
     let arguments = match arguments() {
         Ok(arguments) => arguments,
