@@ -123,7 +123,7 @@ shapes. Dates, cameras and shapes come from the files' headers
 through `PhotoFactsReader`; photos not read yet wait in a last group. From 560 dp the days
 stand in a gutter beside their photos. The path along the foot leads back up, and its camera
 opens the sources, which stay pinned from 760 dp. An amber dot on a photo means it has edits
-or marks saved. 
+or marks saved.
 The photos are drawn by the grid every Maple app shares, `maple-surfaces`
 (`src/raw-pipeline/maple-surfaces`), into a `SurfaceView` (`ui/BrowseGridHost.kt`,
 `native/src/grid*.rs`). It takes the plan's places, decides which photos to load, scrolls,
