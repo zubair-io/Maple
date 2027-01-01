@@ -16,9 +16,12 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.justmaple.aperture.generated.TransitTokens
 
-/** "sat 7" in Light with "March · 2 · 1 pick" under it in the gutter, or beside it on a phone. A tap folds the day. */
+/**
+ * "sat 7" in Light with "March · 2 · 1 pick" under it in the gutter, or beside it on a phone.
+ * A [slim] gutter takes smaller type, so "wed 30" fits. A tap folds the day.
+ */
 @Composable
-internal fun BrowseSectionHeading(section: BrowseSection, beside: Boolean, folded: Boolean, onFold: () -> Unit) {
+internal fun BrowseSectionHeading(section: BrowseSection, beside: Boolean, slim: Boolean, folded: Boolean, onFold: () -> Unit) {
     val frame =
         Modifier.fillMaxWidth()
             .clickable(role = Role.Button, onClickLabel = if (folded) "Show these photos" else "Hide these photos", onClick = onFold)
@@ -31,26 +34,26 @@ internal fun BrowseSectionHeading(section: BrowseSection, beside: Boolean, folde
             .alpha(if (folded) TransitTokens.ink_3 else 1f)
     if (beside)
         Column(frame.padding(end = 12.dp)) {
-            Name(section.name, large = true)
+            Name(section.name, if (slim) 32 else 40)
             Detail(section.detail, small = true, Modifier.padding(top = 4.dp))
         }
     else
         Row(frame.padding(top = 20.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Name(section.name, large = false, Modifier.alignByBaseline())
+            Name(section.name, 28, Modifier.alignByBaseline())
             Detail(section.detail, small = false, Modifier.alignByBaseline())
         }
 }
 
 @Composable
-private fun Name(text: String, large: Boolean, modifier: Modifier = Modifier) =
+private fun Name(text: String, size: Int, modifier: Modifier = Modifier) =
     Text(
         text,
         modifier,
         color = MapleColors.ink,
         fontFamily = Lato,
         fontWeight = FontWeight.Light,
-        fontSize = if (large) 40.sp else 28.sp,
-        lineHeight = if (large) 44.sp else 34.sp,
+        fontSize = size.sp,
+        lineHeight = (if (size > 28) size + 4 else 34).sp,
         letterSpacing = (-.01).em,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

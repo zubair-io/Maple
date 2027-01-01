@@ -89,7 +89,7 @@ private class MarkPainter(context: Context, private val density: Float, private 
         }
     }
 
-    fun dot() = picture(18f, 18f) { it.drawCircle(4f, 4f, 4f, fill(MapleColors.changed)) }
+    fun dot() = picture(19f, 19f) { it.drawCircle(5f, 5f, 4f, fill(MapleColors.changed)) }
 
     fun pair(): Bitmap {
         val text = text(MapleColors.text, 8f, regular)
@@ -105,7 +105,7 @@ private class MarkPainter(context: Context, private val density: Float, private 
         if (!rejected && stars == 0) return null
         val label = text(MapleColors.ink, 10f, regular)
         val star = text(MapleColors.star, 11f, bold).apply {
-            setShadowLayer(6f / density, 0f, 0f, Color.Black.copy(alpha = .8f).toArgb())
+            setShadowLayer(3f, 0f, 0f, Color.Black.toArgb())
         }
         val badge = if (rejected) label.measureText(REJECTED) + 12f else 0f
         val rating = if (stars > 0) "★ $stars" else ""
