@@ -88,8 +88,7 @@ impl Browser {
                     .child(div().font_weight(FontWeight::BOLD).child("Inspect:"))
                     .child(
                         div()
-                            .font_weight(FontWeight::LIGHT)
-                            .font_family(crate::theme::LIGHT_FAMILY)
+                            .map(|name| crate::fonts::light_title(name, f32::from(title.size)))
                             .text_color(theme.ink_muted)
                             .truncate()
                             .child(subject),

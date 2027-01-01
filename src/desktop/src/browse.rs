@@ -140,9 +140,12 @@ impl Browser {
             .child(icon("photo_library", 36.0, theme.ink_muted))
             .child(
                 div()
-                    .font_weight(gpui::FontWeight::LIGHT)
-                    .font_family(crate::theme::LIGHT_FAMILY)
-                    .text_size(px(f32::from(crate::theme::type_role("title").size)))
+                    .map(|title| {
+                        crate::fonts::light_title(
+                            title,
+                            f32::from(crate::theme::type_role("title").size),
+                        )
+                    })
                     .child("No photos yet"),
             )
             .child(
@@ -210,9 +213,12 @@ impl Browser {
             .unwrap_or_default();
         pane.child(
             div()
-                .font_weight(gpui::FontWeight::LIGHT)
-                .font_family(crate::theme::LIGHT_FAMILY)
-                .text_size(px(f32::from(crate::theme::type_role("title").size)))
+                .map(|title| {
+                    crate::fonts::light_title(
+                        title,
+                        f32::from(crate::theme::type_role("title").size),
+                    )
+                })
                 .child("Nothing here matches"),
         )
         .child(

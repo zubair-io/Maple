@@ -2,7 +2,7 @@
 //! name over one line of camera facts, the filmstrip, then the stars and Edit.
 use gpui::{
     accesskit::Role, div, linear_color_stop, linear_gradient, prelude::*, px, relative, AnyElement,
-    Context, FontWeight, SharedString, Window,
+    Context, SharedString, Window,
 };
 
 use crate::{
@@ -164,9 +164,7 @@ impl Browser {
                     .role(Role::Heading)
                     .aria_label(SharedString::from(name.clone()))
                     .truncate()
-                    .font_weight(FontWeight::LIGHT)
-                    .font_family(crate::theme::LIGHT_FAMILY)
-                    .text_size(px(size))
+                    .map(|title| crate::fonts::light_title(title, size))
                     .line_height(px(line))
                     .child(name),
             )

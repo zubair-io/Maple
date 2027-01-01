@@ -2,7 +2,6 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use std::{
-    borrow::Cow,
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -14,20 +13,13 @@ use gpui::{
 };
 use maple_desktop::{
     app::Browser,
-    commands, diag,
+    commands, diag, fonts,
     icons::Icons,
     open_with,
     probe::Probe,
     settings::{settings_folder, SettingsStore},
 };
 
-const FONTS: [&[u8]; 5] = [
-    include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Regular.ttf"),
-    include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Light.ttf"),
-    include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Bold.ttf"),
-    include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Black.ttf"),
-    include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"),
-];
 const DEFAULT_SCROLL_SPEED: f32 = 3000.0;
 
 struct Arguments {
@@ -231,8 +223,7 @@ fn open_library(
 
 fn start(cx: &mut App) {
     transit_gpui::init(cx);
-    let fonts = FONTS.iter().map(|font| Cow::Borrowed(*font)).collect();
-    if let Err(error) = cx.text_system().add_fonts(fonts) {
+    if let Err(error) = fonts::load(cx) {
         diag::log(format!("could not load Lato: {error}"));
     }
     commands::bind_keys(cx);
