@@ -23,7 +23,8 @@ import XCTest
       let app = XCUIApplication()
       app.launchEnvironment["MAPLE_UITEST_FIXTURE"] = fixture.lastPathComponent
       app.launchEnvironment["MAPLE_UITEST_FIXTURE_ROOT"] = directory.path
-      app.launchArguments = ["--uitest-browse"]
+      // The app keeps its filter between launches; every launch here starts without one.
+      app.launchArguments = ["--uitest-browse", "-browse.query", ""]
       defer {
         app.terminate()
         XCUIDevice.shared.orientation = .portrait
@@ -57,12 +58,18 @@ import XCTest
 
     /// P, X and the digits flag and rate a selected photo, but not while the filter has the keyboard.
     private func assertFilterKeepsItsKeys(_ app: XCUIApplication) {
+      // A tap opens the photo; coming back leaves it selected.
       app.buttons["thumb-rgb-gradient"].tap()
-      let field = app.textFields["browse-query-field"].firstMatch
+      let back = app.buttons["Back to photos"].firstMatch
+      XCTAssertTrue(back.waitForExistence(timeout: 10))
+      back.tap()
+      let field = app.descendants(matching: .any)["browse-query-field"].firstMatch
+        .textFields.firstMatch
       XCTAssertTrue(field.waitForExistence(timeout: 10))
       field.tap()
       field.typeText("px0")
-      XCTAssertEqual(field.value as? String, "px0")
+      // The iPad capitalises the first letter.
+      XCTAssertEqual((field.value as? String)?.lowercased(), "px0")
     }
 
     /// The photos have the whole width until the camera opens the folder list (#6941).
@@ -91,9 +98,15 @@ import XCTest
         XCTAssertEqual(
           app.buttons.matching(identifier: id).count, 1, "\(id) appears once, in the head")
         XCTAssertFalse(control.label.isEmpty, "\(id) has an accessibility label")
-        XCTAssertTrue(
-          (title.frame.minY...title.frame.maxY).contains(control.frame.midY),
-          "\(id) sits on the title's line")
+        // Under 600 pt of room the head puts its controls below the title.
+        if window.maxX - title.frame.minX < 564 {
+          XCTAssertGreaterThan(
+            control.frame.minY, title.frame.maxY - 1, "\(id) sits under the title")
+        } else {
+          XCTAssertTrue(
+            (title.frame.minY...title.frame.maxY).contains(control.frame.midY),
+            "\(id) sits on the title's line")
+        }
       }
       let summary = app.staticTexts["browse-summary"].firstMatch
       XCTAssertEqual(summary.label.prefix(7), "1 photo")
