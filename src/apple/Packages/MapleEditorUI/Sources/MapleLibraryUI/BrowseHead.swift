@@ -139,10 +139,10 @@ package struct BrowseHead: View {
     return layout {
       if model.showsTitle { title }
       if !isNarrow { Spacer(minLength: 0) }
-      VStack(alignment: .trailing, spacing: 0) {
+      VStack(alignment: .trailing, spacing: TransitTokens.space[2]) {
         controls
         summary(vm.summaryLine(shown: shown))
-          .padding(.trailing, TransitTokens.space[1])
+          .padding(.trailing, TransitTokens.space[2])
       }
       .frame(maxWidth: isNarrow ? .infinity : nil, alignment: .trailing)
       .fixedSize(horizontal: !isNarrow, vertical: false)
