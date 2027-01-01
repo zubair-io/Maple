@@ -407,7 +407,7 @@ The Apple xcframework is built by `src/apple/scripts/build-xcframework.sh` for `
 
 ## The WASM surface
 
-`raw-wasm` exports, via `wasm-bindgen`: `render_bytes` / `render_bytes_sized` / `render_bytes_with_film` (8-bit sRGB), `render_bytes_scene_linear[_sized]` (fp16 RGBA), `develop_non_raw` (an already-decoded scene-linear f32 RGBA buffer through the per-tick chain with AgX skipped), `export_bytes[_with_film]`, `extract_embedded_preview`, `compute_auto_tone`, `compute_auto_adjustments_from_bytes`, `compute_profile_lut`, `render_filename_template` / `validate_filename`, the streaming `FallbackIdHasher`, and — under the `gpu` feature — `render_bytes_gpu` (one-shot) and the persistent `WebLiveSession` (open → render(xmp)\* → drop, presenting straight to a transferred `OffscreenCanvas` with no CPU readback).
+`raw-wasm` exports, via `wasm-bindgen`: `render_bytes` / `render_bytes_sized` / `render_bytes_with_film` (8-bit sRGB), `render_bytes_scene_linear[_sized]` (fp16 RGBA), `develop_non_raw` (an already-decoded scene-linear f32 RGBA buffer through the per-tick chain with AgX skipped, then the export's perspective and crop), `export_bytes[_with_film]`, `extract_embedded_preview`, `compute_auto_tone`, `compute_auto_adjustments_from_bytes`, `compute_profile_lut`, `render_filename_template` / `validate_filename`, the streaming `FallbackIdHasher`, and — under the `gpu` feature — `render_bytes_gpu` (one-shot) and the persistent `WebLiveSession` (open → render(xmp)\* → drop, presenting straight to a transferred `OffscreenCanvas` with no CPU readback).
 
 Build it with `src/raw-pipeline/raw-wasm/build.sh`, never a bare `wasm-pack build`:
 
