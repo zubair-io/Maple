@@ -116,26 +116,11 @@ extension EditSession {
     // extent is actually known — see `ImageEditPipeline.cappedToDelivered`
     // for why the ceiling can't be predicted up front.)
     let gpuTargetSize = targetSize
-    // When a crop is applied the chain still develops the FULL frame and
-    // `CropImageStage` trims afterward. The incoming `targetSize` is sized
-    // for the CROPPED extent (the canvas/zoom anchor to `effectiveImageSize`),
-    // so prescaling the full frame to it would render the kept region too
-    // soft. Scale the full-frame process target up by the inverse crop
-    // fraction so the kept region lands at (about) the requested resolution.
-    // Capped so a tiny crop on a 100 MP frame can't request an absurd
-    // full-frame target (the source's own resolution is the real ceiling
-    // — `prescaleForDisplay` never upscales past it anyway).
+    // The chain develops the FULL frame and the crop is cut from it, while the
+    // incoming `targetSize` is sized for the cropped extent (#6936).
     // #5381: an iPhone develops at most its capture edge while a refinable stage is on.
     let targetSize = CaptureRefineBudget.clampedDecodeTarget(
-      model: m, isRaw: asset.isRaw,
-      target: {
-        guard applyCrop, let t = targetSize else { return targetSize }
-        let fracW = max(crop.right - crop.left, CropGeometry.minCropFraction)
-        let fracH = max(crop.bottom - crop.top, CropGeometry.minCropFraction)
-        let scaleW = CGFloat(min(1.0 / fracW, 8.0))
-        let scaleH = CGFloat(min(1.0 / fracH, 8.0))
-        return CGSize(width: t.width * scaleW, height: t.height * scaleH)
-      }())
+      model: m, isRaw: asset.isRaw, target: developTarget(for: targetSize))
     let cached = snapshot.image
     // Fast phase accepts any fresh cache (a downsampled decode is fine
     // for the viewport). Refine defers to `refineCacheSufficient` (#2039):
@@ -150,6 +135,7 @@ extension EditSession {
       || RenderActor.refineCacheSufficient(
         isFull: snapshot.isFull, rawResolution: snapshot.rawResolution, targetSize: targetSize
       )
+      || (applyCrop && targetSize.map { Self.covers(snapshot.rawResolution, $0) } == true)
     // #871: the decode buffer is profile-dependent for RAW (Auto =
     // auto_exposure Off; Neutral = On). A cache developed for a
     // different profile is a MISS — reusing it would put the Auto
