@@ -5,15 +5,14 @@ import SwiftUI
 /// The viewport's zoom readout is also the pointer/touch route through the
 /// named zoom stops: each tap advances fit → fill → 100% → fit (#5710).
 public struct CanvasZoomBadge: View {
-  /// `nil` while the photo's real size, and so its zoom, is not known yet.
-  let scale: CGFloat?
+  let scale: CGFloat
   let canvasReady: Bool
   let nextStop: CanvasZoomModel.ZoomStop
   let onAdvance: () -> Void
 
   public var body: some View {
     Button(action: onAdvance) {
-      Text(scale.map(FullImageViewVM.zoomPercentLabel(for:)) ?? "–")
+      Text(FullImageViewVM.zoomPercentLabel(for: scale))
         .font(.system(size: 10, weight: .medium))
         .foregroundStyle(.white)
         .padding(.horizontal, 8)
@@ -27,10 +26,7 @@ public struct CanvasZoomBadge: View {
     .padding(8)
     .help(Self.actionTitle(for: nextStop))
     .accessibilityLabel(Self.actionTitle(for: nextStop))
-    .accessibilityValue(
-      scale.map(FullImageViewVM.zoomAccessibilityLabel(for:))
-        ?? Self.unknownZoomAccessibilityValue
-    )
+    .accessibilityValue(FullImageViewVM.zoomAccessibilityLabel(for: scale))
     .accessibilityIdentifier("canvas-zoom-indicator")
   }
 

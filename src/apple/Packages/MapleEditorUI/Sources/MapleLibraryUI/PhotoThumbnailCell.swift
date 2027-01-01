@@ -151,8 +151,6 @@ public struct PhotoThumbnailCell: View {
     item.overlays.style == .desktop && item.overlays.flag == .reject
   }
 
-  private var marksOnPhone: Bool { style == .phone && multiSelectChecked != nil }
-
   // MARK: Body
 
   public var body: some View {
@@ -164,32 +162,16 @@ public struct PhotoThumbnailCell: View {
       aspect: aspect,
       cornerRadius: cornerRadius
     )
+    .scaleEffect(style == .pane && multiSelectChecked == true ? TileSelectMark.checkedScale : 1)
     .opacity(item.overlays.hidden ? 0.4 : (isQuietReject ? TransitTokens.ink4 : 1.0))
     .overlay {
       GridCellOverlayView(overlays: item.overlays)
     }
-    .overlay(alignment: marksOnPhone ? .topTrailing : .topLeading) {
+    .overlay(alignment: multiSelectChecked != nil ? .topTrailing : .topLeading) {
       GridCornerBadges(overlays: item.overlays)
     }
     .overlay {
-      if marksOnPhone, let checked = multiSelectChecked { PhoneSelectMark(isChecked: checked) }
-    }
-    .overlay(alignment: .topTrailing) {
-      // Multi-select badge — only present when multiSelectChecked is non-nil.
-      if !marksOnPhone, let checked = multiSelectChecked {
-        MuiIcon(
-          name: checked ? "check_circle" : "radio_button_unchecked", size: .md, filled: checked
-        )
-        .font(.system(size: 20, weight: .semibold))
-        .foregroundStyle(checked ? .white : Color.white.opacity(0.90))
-        .background(
-          Circle()
-            .fill(checked ? MuiTokens.marker : Color.black.opacity(0.45))
-            .padding(-2)
-        )
-        .padding(6)
-        .accessibilityHidden(true)
-      }
+      if let checked = multiSelectChecked { TileSelectMark(isChecked: checked) }
     }
     // Drag preview (#2779): the cell's already-decoded bitmap (or the
     // sync `cachedImage` peek used above for the tile itself) — no
@@ -336,7 +318,7 @@ private struct GridCellOverlayView: View {
 
   /// The Transit tile mark (#6699): a pick flag or reject glyph, then a
   /// star and the rating's number, in over-photo ink at the bottom-leading
-  /// corner. A tile with neither carries no mark.
+  /// corner, and an amber dot at the other one on an edited photo.
   @ViewBuilder
   private var desktopBadges: some View {
     let stars = overlays.rating
@@ -362,6 +344,18 @@ private struct GridCellOverlayView: View {
         .shadow(color: MuiTokens.overPhotoPlate, radius: 2, y: 1)
         .padding(TransitTokens.space[1])
         .accessibilityHidden(true)
+      }
+    }
+
+    if overlays.edited {
+      ZStack(alignment: .bottomTrailing) {
+        Color.clear
+        Circle()
+          .fill(MuiTokens.changed)
+          .frame(width: 8, height: 8)
+          .background(Circle().inset(by: -2).fill(Color.black.opacity(0.35)))
+          .padding(10)
+          .accessibilityHidden(true)
       }
     }
   }

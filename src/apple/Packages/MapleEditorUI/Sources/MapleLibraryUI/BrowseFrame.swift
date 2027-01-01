@@ -96,6 +96,12 @@ struct BrowseFrame: ViewModifier {
       .ignoresSafeArea(.container, edges: model == nil ? [] : .top)
     #endif
     .task(id: factsKey) { await vm.loadListingFileFacts(drawsShapes: factsKey.drawsShapes) }
+    .task(id: vm.openPhotosSaveKey(sessions)) {
+      // Waits out the sidecar write's debounce before reading its date.
+      try? await Task.sleep(for: .seconds(1))
+      guard !Task.isCancelled else { return }
+      await vm.refreshChangedDates(of: sessions.keys)
+    }
     .task(id: vm.subfolderCountKey) { await vm.loadSubfolderCounts() }
   }
 }

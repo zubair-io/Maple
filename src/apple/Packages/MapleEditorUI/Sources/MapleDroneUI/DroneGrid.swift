@@ -199,11 +199,11 @@ struct DroneTile: View {
 
   @ViewBuilder private var mark: some View {
     switch state {
-    case .open(let isChosen, _): PhoneSelectMark(isChecked: isChosen)
+    case .open(let isChosen, _): TileSelectMark(isChecked: isChosen)
     case .finished:
       Circle().fill(MuiTokens.successText)
         .overlay { MuiIcon(name: "check", size: .sm, color: MuiTokens.bg) }
-        .frame(width: PhoneSelectMark.size, height: PhoneSelectMark.size)
+        .frame(width: TileSelectMark.size, height: TileSelectMark.size)
         .padding(TransitTokens.space[1])
     case .current(let fraction, _, _):
       Rectangle().fill(MuiTokens.active)

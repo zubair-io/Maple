@@ -171,7 +171,7 @@ public struct BrowseGrid: View {
   }
 
   private var showsFolderTiles: Bool {
-    (!vm.isSelecting || isPhone) && !vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm)
+    !vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm)
   }
 
   /// With folder tiles on screen the message sits under them, as the design
@@ -441,9 +441,8 @@ public struct BrowseGrid: View {
     VStack(alignment: .leading, spacing: 0) {
       hostSlots.header(in: vm).modifier(scrollsWithPinch)
       // Sub-folders first — Finder-style — in their own tile section
-      // above the images (#3099). Hidden during multi-select so only
-      // image tiles can be checked; the phone keeps them, so the photos
-      // don't jump when selecting starts.
+      // above the images (#3099). They stay while selecting, so the photos
+      // don't jump, but only photos can be checked.
       if showsFolderTiles {
         FolderTileSection(spacing: header == nil ? FolderTile.spacing : TransitTokens.space[1]) {
           ForEach(isPhone ? vm.subfoldersLastFirst : vm.subfolders, id: \.self) { url in
@@ -563,7 +562,8 @@ public struct BrowseGrid: View {
       isVideo: false,
       style: .desktop,
       hidden: session?.culling.hidden ?? false,
-      livePhoto: asset.livePhoto?.role
+      livePhoto: asset.livePhoto?.role,
+      edited: vm.isEdited(asset)
     )
   }
 
