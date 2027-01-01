@@ -42,6 +42,9 @@ extension AppShell {
     }
     docOpenShellLog.notice(
       "document open \(url.lastPathComponent, privacy: .private) — opening editor")
+    #if os(iOS)
+      isDrawerOpen = false
+    #endif
     nameGrid(after: url)
     openEditor(for: asset)
   }
