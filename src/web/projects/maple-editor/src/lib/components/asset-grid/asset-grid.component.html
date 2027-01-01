@@ -117,95 +117,74 @@
   <span class="sr-only" role="status">{{ filterEmptyStatus() }}</span>
 }
 
-<!-- Justified grid (cdk virtual scroll — only visible rows are rendered) -->
+<!-- The photos: Rust draws the pictures, and these elements go over them. -->
 <div
   class="flex-1 relative flex min-h-0"
   cdkDropList
   [id]="assetGridDropListId"
   cdkDropListSortingDisabled
 >
-  @if (rustGrid && arrangement() === 'strip') {
-    <maple-rust-grid
-      [folders]="showFolders() ? state.foldersInSelectedFolder() : []"
-      [assets]="state.assetsInSelectedFolder()"
-      (thumbClick)="onThumbClick($event.asset, $event.event)"
-      (folderClick)="onFolderTileClick($event.folder, $event.event)"
-    />
-  } @else {
-    <cdk-virtual-scroll-viewport
-      class="grid-scroll flex-1"
-      [class.own-scroll]="arrangement() === 'strip'"
-      [class.bg-bg]="arrangement() === 'strip'"
-      #gridContainer
-      [mapleRowHeights]="rowBoxHeights()"
-      [mapleThumbPriority]="gridRows()"
-      [mapleThumbRowHeights]="rowBoxHeights()"
-      [minBufferPx]="600"
-      [maxBufferPx]="900"
-    >
-      <!-- Spacing lives INSIDE the row box (padding, not margin) so each row's
-           rendered height equals the box height the scroll strategy was told
-           about (#3103). -->
-      <div
-        *cdkVirtualFor="let row of gridRows(); trackBy: trackRow"
-        class="relative flex"
-        [style.gap.px]="row.gap"
-        [style.padding-left.px]="row.gutter"
-        [style.padding-bottom.px]="row.spacingBelow"
-      >
-        @if (row.day; as day) {
-          <app-day-label [day]="day" [beside]="!!row.gutter" />
-        }
-        @if (row.kind === 'filter-empty') {
-          <div class="flex flex-1 items-center justify-center" [style.height.px]="row.height">
-            <mui-empty-state
-              icon="filter"
-              [title]="filterEmptyTitle()"
-              [message]="filterEmptyMessage()"
-              actionLabel="Show all"
-              (actionPressed)="showAllPhotos()"
-            />
-          </div>
-        }
-        @for (item of row.items; track itemKey(item)) {
-          <div
-            class="flex-shrink-0"
-            [style.width.px]="itemWidth(item, row)"
-            [style.height.px]="row.height"
-            cdkDrag
-            [cdkDragDisabled]="!isDraggable(item)"
-            [cdkDragData]="dragDataFor(item)"
-          >
-            @if (isDraggable(item)) {
-              <div
-                *cdkDragPreview
-                class="flex items-center whitespace-nowrap rounded-md border-[0.5px] border-border bg-surface px-3 py-1.5 text-[12px] font-medium text-text-main shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
-              >
-                {{ dragPreviewLabel(item) }}
-              </div>
-            }
-            @if (item.kind === 'image') {
-              @let isSelected = state.selectedAssetIds().has(item.asset.id);
-              <maple-asset-tile
-                [asset]="item.asset"
-                [selected]="isSelected"
-                [quiet]="arrangement() === 'days'"
-                (thumbClick)="onThumbClick(item.asset, $event)"
-                (contextmenu)="tileMenu.open(item.asset, $event)"
-              />
-            } @else {
-              <maple-folder-tile
-                [folder]="item.folder"
-                [quiet]="arrangement() === 'days'"
-                [selected]="state.selectedFolderIds().has(item.folder.id)"
-                (folderClick)="onFolderTileClick(item.folder, $event)"
-              />
-            }
-          </div>
-        }
-      </div>
-    </cdk-virtual-scroll-viewport>
-  }
+  <maple-rust-grid
+    #gridContainer
+    #photos
+    [class.bg-bg]="arrangement() === 'strip'"
+    [plan]="plan()"
+    [looks]="looks()"
+    [outerScroller]="outerScroller"
+    [inset]="arrangement() === 'strip' ? 3 : 0"
+    [pieceTemplate]="pieceTemplate"
+  />
+  <ng-template #pieceTemplate let-piece>
+    @switch (piece.kind) {
+      @case ('day') {
+        <app-day-label [day]="piece.day" [beside]="piece.beside" />
+      }
+      @case ('filter-empty') {
+        <div class="flex h-full items-center justify-center">
+          <mui-empty-state
+            icon="filter"
+            [title]="filterEmptyTitle()"
+            [message]="filterEmptyMessage()"
+            actionLabel="Show all"
+            (actionPressed)="showAllPhotos()"
+          />
+        </div>
+      }
+      @case ('folder') {
+        <maple-folder-tile
+          [folder]="piece.folder"
+          [quiet]="arrangement() === 'days'"
+          [selected]="state.selectedFolderIds().has(piece.folder.id)"
+          (folderClick)="onFolderTileClick(piece.folder, $event)"
+        />
+      }
+      @case ('photo') {
+        <div
+          class="h-full w-full"
+          cdkDrag
+          [cdkDragDisabled]="!dragEnabled()"
+          [cdkDragData]="dragDataFor(piece.asset)"
+        >
+          @if (dragEnabled()) {
+            <div
+              *cdkDragPreview
+              class="flex items-center whitespace-nowrap rounded-md border-[0.5px] border-border bg-surface px-3 py-1.5 text-[12px] font-medium text-text-main shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+            >
+              {{ dragPreviewLabel(piece.asset) }}
+            </div>
+          }
+          <maple-asset-tile
+            [asset]="piece.asset"
+            [selected]="state.selectedAssetIds().has(piece.asset.id)"
+            [quiet]="arrangement() === 'days'"
+            [drawn]="photos.drawn()"
+            (thumbClick)="onThumbClick(piece.asset, $event)"
+            (contextmenu)="tileMenu.open(piece.asset, $event)"
+          />
+        </div>
+      }
+    }
+  </ng-template>
 
   @if (
     state.assetsInSelectedFolder().length === 0 &&

@@ -6,6 +6,9 @@ export interface BrowseReturnPosition {
   readonly sourceId: string;
   readonly assetId: AssetId;
   readonly scrollTop: number;
+  /** From the top of the screen to the photo. The rows above it can change
+   * before the return, as photos tell their shapes while they load. */
+  readonly photoTop?: number;
 }
 
 @Injectable({ providedIn: 'root' })

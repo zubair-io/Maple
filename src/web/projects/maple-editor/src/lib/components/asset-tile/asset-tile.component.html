@@ -11,6 +11,7 @@
   [selected]="selected()"
   [ariaLabel]="a.filename"
   [selectedLook]="selectedLook()"
+  [pictureBehind]="drawn()"
   [rating]="quiet() ? 0 : a.rating"
   [flag]="quiet() ? 'none' : mappedFlag()"
   (pressed)="thumbClick.emit($event)"

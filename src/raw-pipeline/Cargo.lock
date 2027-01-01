@@ -2442,17 +2442,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "maple-thumb-web"
-version = "0.1.0"
-dependencies = [
- "getrandom 0.4.2",
- "image",
- "raw-core",
- "uuid",
- "wasm-bindgen",
-]
-
-[[package]]
 name = "matrixmultiply"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"

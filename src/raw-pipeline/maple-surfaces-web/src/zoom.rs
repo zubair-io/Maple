@@ -5,7 +5,7 @@
 use super::WebGrid;
 use wasm_bindgen::prelude::*;
 
-fn or_none(id: Option<u32>) -> i32 {
+pub(super) fn or_none(id: Option<u32>) -> i32 {
     id.map_or(-1, |id| id as i32)
 }
 
@@ -65,16 +65,16 @@ impl WebGrid {
         self.model.set_zoom(zoom);
     }
 
-    /// Columns at the level shown now, 1 for whole photos.
-    #[wasm_bindgen(getter)]
-    pub fn columns(&self) -> u32 {
-        self.model.columns()
-    }
-
     /// The width over the height of a photo, as soon as it is known.
     #[wasm_bindgen(js_name = setAspect)]
     pub fn set_aspect(&mut self, id: u32, aspect: f32) {
         self.model.set_aspect(id, aspect);
+    }
+
+    /// How far down the content is drawn, which a zoom moves past either end.
+    #[wasm_bindgen(getter)]
+    pub fn offset(&self) -> f32 {
+        self.model.offset()
     }
 
     /// The longest edge, in pixels, of what `deliverWhole` takes.

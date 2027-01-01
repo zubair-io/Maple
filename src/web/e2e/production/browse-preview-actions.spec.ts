@@ -234,9 +234,13 @@ test('Hosted cache refreshes Browse and Preview after an external XMP change', a
   const tile = page
     .locator('app-asset-grid maple-asset-tile')
     .filter({ has: page.getByRole('button', { name: SOURCE, exact: true }) });
-  const tileImage = tile.locator('img');
-  await expect(tileImage).toBeVisible({ timeout: 60_000 });
-  const editedThumb = await tileImage.screenshot();
+  const expectDrawnTile = async (): Promise<void> => {
+    // The tile drops its own image once the grid's canvas holds every picture.
+    await expect(page.locator('app-asset-grid canvas')).toBeVisible({ timeout: 60_000 });
+    await expect(tile.locator('img')).toHaveCount(0, { timeout: 60_000 });
+  };
+  await expectDrawnTile();
+  const editedThumb = await tile.screenshot();
   await page.getByRole('button', { name: SOURCE, exact: true }).click();
   const preview = page.locator(PREVIEW_IMAGE_SELECTOR).last();
   await expectPreviewPixels(preview);
@@ -247,8 +251,8 @@ test('Hosted cache refreshes Browse and Preview after an external XMP change', a
   await chooseFromMore(page, 'Open folder…');
   await expectAssets(page);
   await expect(async () => {
-    await expect(tileImage).toBeVisible();
-    expect((await tileImage.screenshot()).equals(editedThumb)).toBe(false);
+    await expectDrawnTile();
+    expect((await tile.screenshot()).equals(editedThumb)).toBe(false);
   }).toPass({ timeout: 60_000 });
   await page.getByRole('button', { name: SOURCE, exact: true }).click();
   await expectPreviewPixels(preview);

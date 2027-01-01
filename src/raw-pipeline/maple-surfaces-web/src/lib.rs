@@ -1,11 +1,13 @@
-//! The maple-surfaces grid in a browser `<canvas>` (#6558 spike).
+//! The maple-surfaces grid in a browser `<canvas>`.
 //!
-//! The page owns everything around the grid: scrolling (a native scroller
-//! whose offset it passes in), reading files and decoding tiles in workers.
-//! This module owns layout, what to load next, the tile atlas and drawing.
+//! The page owns everything around the photos: where they go, scrolling (a
+//! native scroller whose offset it passes in), and reading and decoding them.
+//! This module owns what to load next, the tile atlas, zooming and drawing.
+//! Sizes are in CSS pixels.
 
 #![cfg(target_arch = "wasm32")]
 
+mod photos;
 mod zoom;
 
 use maple_surfaces::atlas::AtlasShape;
@@ -14,9 +16,9 @@ use maple_surfaces::grid::TileInstance;
 use maple_surfaces::render::GridRenderer;
 use wasm_bindgen::prelude::*;
 
-/// 320 px cells cover a 180 pt tile at 2x with little upscaling.
-const CELL: u32 = 320;
-const MIN_LAYERS: u32 = 3;
+const MAX_ATLAS_SIDE: u32 = 2880;
+/// Enough for a phone to pinch to eight columns.
+const MIN_SLOTS: u32 = 160;
 
 #[wasm_bindgen]
 pub struct WebGrid {
@@ -27,7 +29,6 @@ pub struct WebGrid {
     renderer: GridRenderer,
     model: GridModel,
     tiles: Vec<TileInstance>,
-    backend: String,
 }
 
 /// Opens a GPU device on `canvas` (WebGPU, else WebGL2) and returns the grid.
@@ -59,15 +60,14 @@ pub async fn create_grid(
         .await
         .ok_or_else(|| JsError::new("no GPU adapter (WebGPU and WebGL2 both unavailable)"))?;
     let info = adapter.get_info();
-    let backend = format!("{:?}", info.backend);
-    let max_side = adapter.limits().max_texture_dimension_2d;
-    let cells_per_side = (max_side.min(4096) / CELL).max(1);
-    let needed = maple_surfaces::grid::slots_needed(screen_width, screen_height);
-    let layers = needed
-        .div_ceil(cells_per_side * cells_per_side)
-        .max(MIN_LAYERS)
-        .min(adapter.limits().max_texture_array_layers);
-    let shape = AtlasShape::squares(CELL, cells_per_side, layers);
+    let shape = AtlasShape::photos(
+        maple_surfaces::grid::slots_needed(screen_width, screen_height).max(MIN_SLOTS),
+        adapter
+            .limits()
+            .max_texture_dimension_2d
+            .min(MAX_ATLAS_SIDE),
+        adapter.limits().max_texture_array_layers,
+    );
     let limits = if info.backend == wgpu::Backend::Gl {
         wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())
     } else {
@@ -100,11 +100,13 @@ pub async fn create_grid(
         height,
         present_mode: wgpu::PresentMode::Fifo,
         desired_maximum_frame_latency: 2,
-        alpha_mode: capabilities
-            .alpha_modes
-            .first()
-            .copied()
-            .unwrap_or(wgpu::CompositeAlphaMode::Auto),
+        // The page shows through between the photos. A WebGL canvas does that
+        // without being asked, and its surface lists only the opaque mode.
+        alpha_mode: if info.backend == wgpu::Backend::Gl {
+            wgpu::CompositeAlphaMode::Opaque
+        } else {
+            wgpu::CompositeAlphaMode::PreMultiplied
+        },
         view_formats: vec![],
     };
     surface.configure(&device, &config);
@@ -117,45 +119,11 @@ pub async fn create_grid(
         renderer,
         model: GridModel::new(shape),
         tiles: Vec::new(),
-        backend,
     })
-}
-
-/// Transit's dark theme as CSS custom properties for the page's chrome.
-#[wasm_bindgen(js_name = transitCss)]
-pub fn transit_css() -> String {
-    maple_surfaces::theme::css_variables()
 }
 
 #[wasm_bindgen]
 impl WebGrid {
-    /// "BrowserWebGpu" or "Gl".
-    #[wasm_bindgen(getter)]
-    pub fn backend(&self) -> String {
-        self.backend.clone()
-    }
-
-    #[wasm_bindgen(getter)]
-    pub fn cell(&self) -> u32 {
-        self.model.shape().cell
-    }
-
-    #[wasm_bindgen(getter)]
-    pub fn capacity(&self) -> u32 {
-        self.model.shape().capacity()
-    }
-
-    #[wasm_bindgen(js_name = setItems)]
-    pub fn set_items(&mut self, folders: u32, photos: u32) {
-        self.model.set_items(folders, photos);
-    }
-
-    /// Height in device pixels of the folder picture inside a `cell` square.
-    #[wasm_bindgen(js_name = folderRows)]
-    pub fn folder_rows(&self) -> u32 {
-        maple_surfaces::layout::folder_pixels(self.model.shape().cell).1
-    }
-
     /// Viewport in CSS pixels and the device pixel ratio.
     pub fn resize(&mut self, width: f32, height: f32, scale: f32) {
         self.model.set_viewport(width, height, scale);
@@ -182,35 +150,15 @@ impl WebGrid {
         self.model.scroll()
     }
 
-    /// The next item to decode, or -1 when nothing is wanted.
-    #[wasm_bindgen(js_name = nextRequest)]
-    pub fn next_request(&mut self) -> i32 {
-        self.model.next_request().map_or(-1, |id| id as i32)
+    /// Room above the photos for what the page scrolls with them.
+    #[wasm_bindgen(js_name = setHead)]
+    pub fn set_head(&mut self, head: f32) {
+        self.model.set_head(head);
     }
 
-    /// A decoded `cell` × `cell` RGBA8 tile for `id`. Returns whether it was kept.
-    pub fn deliver(&mut self, id: u32, rgba: &[u8]) -> bool {
-        match self.model.deliver(id) {
-            Some(slot) => self.renderer.upload(&self.queue, slot, rgba),
-            None => false,
-        }
-    }
-
-    pub fn fail(&mut self, id: u32) {
-        self.model.fail(id);
-    }
-
-    /// Selects the tile under a viewport point; returns it or -1.
-    pub fn click(&mut self, x: f32, y: f32) -> i32 {
-        self.model.click(x, y).map_or(-1, |id| id as i32)
-    }
-
-    /// Moves the selection; returns the new selection or -1.
-    #[wasm_bindgen(js_name = moveSelection)]
-    pub fn move_selection(&mut self, columns: i32, rows: i32) -> i32 {
-        self.model
-            .move_selection(columns, rows)
-            .map_or(-1, |id| id as i32)
+    #[wasm_bindgen(js_name = setBottomInset)]
+    pub fn set_bottom_inset(&mut self, inset: f32) {
+        self.model.set_bottom_inset(inset);
     }
 
     /// Draws if anything changed; returns whether it drew.
@@ -243,23 +191,5 @@ impl WebGrid {
         );
         frame.present();
         Ok(true)
-    }
-
-    /// Counters for the page's stats line, as JSON.
-    pub fn stats(&self) -> String {
-        let stats = self.model.stats();
-        let shown = self.model.shown_items();
-        format!(
-            "{{\"loaded\":{},\"inFlight\":{},\"failed\":{},\"delivered\":{},\"evicted\":{},\"skippedBeforeStart\":{},\"usedBytes\":{},\"shownFirst\":{},\"shownEnd\":{}}}",
-            stats.loaded,
-            stats.in_flight,
-            stats.failed,
-            stats.delivered,
-            stats.evicted,
-            stats.skipped_before_start,
-            stats.used_bytes,
-            shown.start,
-            shown.end
-        )
     }
 }

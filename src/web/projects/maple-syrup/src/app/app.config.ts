@@ -14,7 +14,6 @@ import {
   provideFolderScreen,
   provideHostedWorkspace,
   provideViewerBar,
-  rememberRustGridChoice,
 } from '@maple-editor';
 import { routes } from './app.routes';
 
@@ -42,6 +41,5 @@ export const appConfig: ApplicationConfig = {
         inject(AppUpdateService).init();
     }),
     provideAppInitializer(() => inject(UiStallLogService).start()),
-    provideAppInitializer(() => rememberRustGridChoice()),
   ],
 };

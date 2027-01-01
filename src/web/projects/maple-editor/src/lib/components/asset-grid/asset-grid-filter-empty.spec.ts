@@ -128,11 +128,11 @@ describe('AssetGridComponent — filter hides every photo (#5712)', () => {
     expect(el.textContent).not.toContain('Folder is empty');
   });
 
-  it('gives the virtual scroller the exact box height of the empty-state row', () => {
+  it('makes room for the empty-state row', () => {
     searchMatched.set([photo('a1')]);
     filter.set('picks');
 
-    expect(fixture.componentInstance.rowBoxHeights()).toEqual([FILTER_EMPTY_ROW_HEIGHT]);
+    expect(fixture.componentInstance.plan().height).toBe(FILTER_EMPTY_ROW_HEIGHT);
   });
 
   it('Show all resets the filter, persists it like the filter pill, and keeps focus', async () => {

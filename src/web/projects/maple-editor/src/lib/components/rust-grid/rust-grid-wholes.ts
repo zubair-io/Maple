@@ -4,6 +4,8 @@ import { GridPicture, wholePixels } from './rust-grid-tile';
 import { RustGrid } from './rust-grid-wasm';
 
 interface WholeLoad {
+  /** Follows the photo when the grid lists its photos anew. */
+  id: number;
   readonly started: number;
   holdsPlace: boolean;
   hasSharp: boolean;
@@ -11,7 +13,6 @@ interface WholeLoad {
 }
 
 interface ReadyPhoto {
-  readonly id: number;
   readonly load: WholeLoad;
   readonly picture: GridPicture;
   readonly isSharp: boolean;
@@ -29,11 +30,12 @@ export class RustGridWholes {
   constructor(
     private readonly state: Pick<LibraryStateService, 'subscribeThumbUrl' | 'subscribePreviewUrl'>,
     private readonly read: (url: string, side: number) => Promise<GridPicture> = wholePixels,
+    private readonly onArrival: () => void = () => undefined,
   ) {}
 
-  /** Once a frame: hands over at most one photo, each being several megabytes
-   * to copy, and starts what the grid wants next. */
-  update(grid: RustGrid, assetAt: (id: number) => Asset | undefined, now: number): void {
+  /** Hands over at most one photo, each being several megabytes to copy, and
+   * starts what the grid wants next. Returns whether to call it again soon. */
+  update(grid: RustGrid, assetAt: (id: number) => Asset | undefined, now: number): boolean {
     this.handOver(grid);
     for (const [id, load] of this.loads) {
       if (!load.holdsPlace || now - load.started <= PLACE_LIMIT_MS) continue;
@@ -46,6 +48,20 @@ export class RustGridWholes {
       if (asset) this.start(id, asset, grid.wholeSide, now);
       else grid.failWhole(id);
     }
+    return this.ready.length > 0 || [...this.loads.values()].some((load) => load.holdsPlace);
+  }
+
+  /** The photos have other indexes now; the load of one that left stops. */
+  renumber(next: (id: number) => number | undefined): void {
+    const before = [...this.loads.values()];
+    const moved = before.map((load) => ({ load, id: next(load.id) }));
+    for (const { load, id } of moved) if (id === undefined) this.stop(load.id);
+    this.loads.clear();
+    for (const { load, id } of moved) {
+      if (id === undefined) continue;
+      load.id = id;
+      this.loads.set(id, load);
+    }
   }
 
   stopAll(): void {
@@ -55,7 +71,8 @@ export class RustGridWholes {
   private handOver(grid: RustGrid): void {
     const next = this.ready.shift();
     if (!next) return;
-    const { id, picture, isSharp } = next;
+    const { picture, isSharp } = next;
+    const { id } = next.load;
     if (isSharp) this.stop(id);
     grid.setAspect(id, picture.aspect);
     grid.deliverWhole(id, picture.width, picture.height, picture.pixels, isSharp);
@@ -63,10 +80,16 @@ export class RustGridWholes {
 
   private start(id: number, asset: Asset, side: number, now: number): void {
     this.stop(id);
-    const load: WholeLoad = { started: now, holdsPlace: true, hasSharp: false, unsubscribe: [] };
+    const load: WholeLoad = {
+      id,
+      started: now,
+      holdsPlace: true,
+      hasSharp: false,
+      unsubscribe: [],
+    };
     this.loads.set(id, load);
     const show = (isSharp: boolean) => (url: string | undefined) => {
-      if (url) void this.decode(id, load, url, side, isSharp);
+      if (url) void this.decode(load, url, side, isSharp);
     };
     load.unsubscribe.push(
       this.state.subscribeThumbUrl(asset.id, show(false)),
@@ -75,7 +98,6 @@ export class RustGridWholes {
   }
 
   private async decode(
-    id: number,
     load: WholeLoad,
     url: string,
     side: number,
@@ -83,13 +105,11 @@ export class RustGridWholes {
   ): Promise<void> {
     if (load.hasSharp) return;
     const picture = await this.read(url, side).catch(() => null);
-    if (!picture || load.hasSharp || this.loads.get(id) !== load) return;
+    if (!picture || load.hasSharp || this.loads.get(load.id) !== load) return;
     load.hasSharp = isSharp;
     // A sharp photo makes a stand-in that is still waiting pointless.
-    this.ready = [
-      ...this.ready.filter((other) => other.load !== load),
-      { id, load, picture, isSharp },
-    ];
+    this.ready = [...this.ready.filter((other) => other.load !== load), { load, picture, isSharp }];
+    this.onArrival();
   }
 
   private stop(id: number): void {

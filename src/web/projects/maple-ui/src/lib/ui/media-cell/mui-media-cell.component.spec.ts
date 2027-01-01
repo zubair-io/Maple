@@ -16,6 +16,19 @@ function render(): ComponentFixture<MuiMediaCellComponent> {
 }
 
 describe('MuiMediaCellComponent', () => {
+  it('leaves its picture out when that is drawn behind it, and keeps its name', () => {
+    const fixture = render();
+    fixture.componentRef.setInput('layout', 'overlay');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mui-image')).not.toBeNull();
+    fixture.componentRef.setInput('ariaLabel', 'DSC_0003.NEF');
+    fixture.componentRef.setInput('pictureBehind', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mui-image')).toBeNull();
+    const cell = fixture.nativeElement.querySelector('.mui-media-cell') as HTMLElement;
+    expect(cell.getAttribute('aria-label')).toBe('DSC_0003.NEF');
+  });
+
   it('emits pressed on a thumbnail click, not on rename/rating interactions', () => {
     const fixture = render();
     let pressCount = 0;

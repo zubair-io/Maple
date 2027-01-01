@@ -81,3 +81,18 @@
 .overlay.is-inset.is-selected .thumb-ring {
   border: 3px solid var(--transit-marker);
 }
+
+.overlay.is-behind.is-inset.is-selected {
+  background: none;
+
+  &:not(:focus-visible) .thumb-ring {
+    border-color: transparent;
+  }
+}
+
+// Marks would cover a picture this small.
+@container (max-width: 40px) {
+  .overlay-slot {
+    display: none;
+  }
+}

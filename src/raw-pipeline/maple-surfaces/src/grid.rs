@@ -451,6 +451,11 @@ impl GridModel {
         Some(id)
     }
 
+    /// Draws again even though no photo changed, such as in other colours.
+    pub fn redraw(&mut self) {
+        self.dirty = true;
+    }
+
     /// True once after anything that changes the picture.
     pub fn take_dirty(&mut self) -> bool {
         std::mem::take(&mut self.dirty)

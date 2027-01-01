@@ -8,24 +8,20 @@ export interface GridPicture {
 
 async function draw(
   url: string,
-  place: (bitmap: ImageBitmap) => {
-    size: readonly [number, number];
-    from: readonly [number, number, number, number];
-  },
+  fit: (width: number, height: number) => number,
 ): Promise<GridPicture> {
   const blob = await (await fetch(url)).blob();
   const bitmap = await createImageBitmap(blob);
   try {
-    const {
-      size: [width, height],
-      from,
-    } = place(bitmap);
+    const scale = Math.min(1, fit(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
     const context = new OffscreenCanvas(width, height).getContext('2d', {
       willReadFrequently: true,
     });
     if (!context) throw new Error('no 2D context for the grid tile');
     context.imageSmoothingQuality = 'high';
-    context.drawImage(bitmap, ...from, 0, 0, width, height);
+    context.drawImage(bitmap, 0, 0, width, height);
     return {
       pixels: new Uint8Array(context.getImageData(0, 0, width, height).data.buffer),
       width,
@@ -37,21 +33,17 @@ async function draw(
   }
 }
 
-/** A thumbnail's centre square at `cell` × `cell`, as RGBA bytes for the grid's atlas. */
-export function tilePixels(url: string, cell: number): Promise<GridPicture> {
-  return draw(url, ({ width, height }) => {
-    const side = Math.min(width, height);
-    return { size: [cell, cell], from: [(width - side) / 2, (height - side) / 2, side, side] };
-  });
+const TILE_LONG = 480;
+const TILE_SHORT = 320;
+
+/** A whole photo small enough for one of the grid's tiles, as RGBA bytes. */
+export function tilePixels(url: string): Promise<GridPicture> {
+  return draw(url, (width, height) =>
+    Math.min(TILE_LONG / Math.max(width, height), TILE_SHORT / Math.min(width, height)),
+  );
 }
 
 /** A whole photo as RGBA bytes, no longer than `side` on its long edge. */
 export function wholePixels(url: string, side: number): Promise<GridPicture> {
-  return draw(url, ({ width, height }) => {
-    const scale = Math.min(1, side / Math.max(width, height));
-    return {
-      size: [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))],
-      from: [0, 0, width, height],
-    };
-  });
+  return draw(url, (width, height) => side / Math.max(width, height));
 }

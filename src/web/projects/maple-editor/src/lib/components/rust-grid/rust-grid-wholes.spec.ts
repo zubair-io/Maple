@@ -106,4 +106,15 @@ describe('whole photos for the Rust grid', () => {
     update();
     expect(grid.deliverWhole).not.toHaveBeenCalled();
   });
+
+  it('follows a photo to its new place, and stops the load of one that left', async () => {
+    const { grid, previews, wholes, update, settled } = setUp([4, 5]);
+    update();
+    wholes.renumber((id) => (id === 4 ? 7 : undefined));
+    expect([...previews.keys()]).toEqual(['photo:4']);
+    previews.get('photo:4')?.('preview');
+    await settled();
+    update();
+    expect(grid.deliverWhole).toHaveBeenCalledExactlyOnceWith(7, 3, 2, expect.anything(), true);
+  });
 });
