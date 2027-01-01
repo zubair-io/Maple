@@ -91,6 +91,10 @@ impl WebGrid {
     /// The next photo to load, or -1 when nothing is wanted.
     #[wasm_bindgen(js_name = nextRequest)]
     pub fn next_request(&mut self) -> i32 {
+        let max_layers = self.device.limits().max_texture_array_layers;
+        if let Some(shape) = self.model.grow(max_layers) {
+            self.renderer.grow(&self.device, &self.queue, shape);
+        }
         or_none(self.model.next_request())
     }
 
