@@ -31,11 +31,21 @@ enum AppShellVM {
   /// Off an image surface no filmstrip is mounted; a tap that still
   /// arrives (a callback firing after the surface was dismissed) lands
   /// where any other open would — Preview.
-  static func filmstripLandingMode(hosting mode: AppShell.Mode) -> AppShell.Mode {
+  ///
+  /// A movie is the exception: see `editingMode(for:)`.
+  static func filmstripLandingMode(
+    hosting mode: AppShell.Mode, for asset: AssetRef
+  ) -> AppShell.Mode {
     switch mode {
-    case .editing, .preview: return mode
-    case .browse, .panoramaMerge: return .preview
+    case .editing: return editingMode(for: asset)
+    case .browse, .preview, .panoramaMerge: return .preview
     }
+  }
+
+  /// Where a request to edit `asset` lands on the pane shell. The editor
+  /// can't open a movie, so a movie gets Preview, which plays it.
+  static func editingMode(for asset: AssetRef) -> AppShell.Mode {
+    asset.isVideo ? .preview : .editing
   }
 
   // MARK: - Session bookkeeping

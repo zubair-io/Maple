@@ -84,12 +84,13 @@
             libraryPath =
               start == "preview"
               ? [.preview(asset)]
-              : start == "browse" ? [] : [.preview(asset), .edit(asset)]
+              : start == "browse"
+                ? [] : [.preview(asset), LibraryDestination.editor(for: asset)].compactMap { $0 }
           } else {
-            mode = .editing
+            mode = AppShellVM.editingMode(for: asset)
           }
         #else
-          mode = .editing
+          mode = AppShellVM.editingMode(for: asset)
         #endif
       }
       return true

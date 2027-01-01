@@ -21,6 +21,7 @@ import XCTest
 @MainActor
 final class AppShellVMTests: XCTestCase {
   private let buffer = BrowseSessionBuffer<AssetRef.ID, EditSession>()
+  private let photo = AssetRef.preview(displayName: "IMG_0001.dng")
 
   // MARK: - filmstripLandingMode (#3402)
 
@@ -30,7 +31,7 @@ final class AppShellVMTests: XCTestCase {
     // (= `.preview`), so every sibling pick dropped the user out of the
     // editor.
     XCTAssertEqual(
-      AppShellVM.filmstripLandingMode(hosting: .editing), .editing,
+      AppShellVM.filmstripLandingMode(hosting: .editing, for: photo), .editing,
       "a sibling picked from the editor's rail must stay in the editor")
   }
 
@@ -38,7 +39,7 @@ final class AppShellVMTests: XCTestCase {
     // Preview's wiring writes `browseVM.selectedID` and never touches
     // `mode`; this pins the contract the shared rail relies on.
     XCTAssertEqual(
-      AppShellVM.filmstripLandingMode(hosting: .preview), .preview,
+      AppShellVM.filmstripLandingMode(hosting: .preview, for: photo), .preview,
       "a sibling picked from Preview's rail must stay in Preview")
   }
 
@@ -46,8 +47,24 @@ final class AppShellVMTests: XCTestCase {
     // No surface hosts a filmstrip in these modes — a tap that still
     // arrives (a callback firing after the surface was dismissed) opens
     // the photo the same way a grid tap or deep link does.
-    XCTAssertEqual(AppShellVM.filmstripLandingMode(hosting: .browse), .preview)
-    XCTAssertEqual(AppShellVM.filmstripLandingMode(hosting: .panoramaMerge), .preview)
+    XCTAssertEqual(AppShellVM.filmstripLandingMode(hosting: .browse, for: photo), .preview)
+    XCTAssertEqual(
+      AppShellVM.filmstripLandingMode(hosting: .panoramaMerge, for: photo), .preview)
+  }
+
+  func testAMovieOpensInPreviewInsteadOfTheEditor() {
+    let movie = AssetRef(url: URL(fileURLWithPath: "/a/MOV_0001.MP4"))
+    XCTAssertEqual(AppShellVM.editingMode(for: movie), .preview)
+    XCTAssertEqual(
+      AppShellVM.filmstripLandingMode(hosting: .editing, for: movie), .preview,
+      "a movie picked from the editor's rail plays in Preview")
+  }
+
+  func testALivePhotoStillOpensInTheEditor() {
+    let still = AssetRef(
+      url: URL(fileURLWithPath: "/a/IMG_0001.HEIC"),
+      livePhoto: LivePhotoLink(role: .still, partner: "IMG_0001.MOV"))
+    XCTAssertEqual(AppShellVM.editingMode(for: still), .editing)
   }
 
   // MARK: - ensureSession

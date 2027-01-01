@@ -20,7 +20,8 @@ struct PreviewBar: View {
   let width: CGFloat
   let height: CGFloat
   let onSelect: (AssetRef) -> Void
-  let onEdit: () -> Void
+  /// Nil for a movie: the editor can't open one, so the bar offers no Edit.
+  let onEdit: (() -> Void)?
 
   @State private var exifLine = ""
 
@@ -128,19 +129,21 @@ struct PreviewBar: View {
     PreviewBarStars(session: session, starWidth: layout.starWidth)
   }
 
-  private var editButton: some View {
-    Button(action: onEdit) {
-      Text("Edit")
-        .font(PreviewBarLayout.editFont)
-        .foregroundStyle(MuiTokens.bg)
-        .padding(.horizontal, layout.editPadding)
-        .frame(minWidth: layout.editMinSize.width, minHeight: layout.editMinSize.height)
-        .background(Capsule().fill(MuiTokens.textMain))
-        .contentShape(Capsule())
+  @ViewBuilder private var editButton: some View {
+    if let onEdit {
+      Button(action: onEdit) {
+        Text("Edit")
+          .font(PreviewBarLayout.editFont)
+          .foregroundStyle(MuiTokens.bg)
+          .padding(.horizontal, layout.editPadding)
+          .frame(minWidth: layout.editMinSize.width, minHeight: layout.editMinSize.height)
+          .background(Capsule().fill(MuiTokens.textMain))
+          .contentShape(Capsule())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Edit photo")
+      .accessibilityIdentifier("preview-edit")
     }
-    .buttonStyle(.plain)
-    .accessibilityLabel("Edit photo")
-    .accessibilityIdentifier("preview-edit")
   }
 }
 
@@ -339,15 +342,17 @@ struct PreviewTopControls: View {
   }
 }
 
-/// Return opens the editor and Escape closes Preview. Key presses, not button
-/// shortcuts, so a focused field in the Info pane gets them first.
+/// Return opens the editor, except on a movie, and Escape closes Preview. Key
+/// presses, not button shortcuts, so a focused field in the Info pane gets
+/// them first.
 struct PreviewViewerKeys: ViewModifier {
-  let onEdit: () -> Void
+  let onEdit: (() -> Void)?
   let onClose: () -> Void
 
   func body(content: Content) -> some View {
     content
       .onKeyPress(.return) {
+        guard let onEdit else { return .ignored }
         onEdit()
         return .handled
       }
