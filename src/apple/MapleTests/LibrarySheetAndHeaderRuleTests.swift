@@ -1,5 +1,6 @@
 import MapleCore
 import SwiftUI
+import UniformTypeIdentifiers
 import XCTest
 
 @testable import MapleLibrary
@@ -10,6 +11,15 @@ import XCTest
 /// #6389: an app's own screen gets the floating browse header where the grid
 /// would have it.
 final class LibrarySheetAndHeaderRuleTests: XCTestCase {
+  func testOpenPhotoOffersCameraFilesAndPictures() {
+    for name in ["dng", "cr3", "nef", "arw", "x3f", "jpg", "heic", "png"] {
+      let type = UTType(filenameExtension: name)
+      XCTAssertTrue(SourceActions.photoTypes.contains { type == $0 }, name)
+    }
+    XCTAssertFalse(SourceActions.photoTypes.contains(.folder))
+    XCTAssertFalse(SourceActions.photoTypes.contains(.movie))
+  }
+
   func testASheetKeepsItsMinimumAtRegularWidth() {
     let minimum = SheetMinimumSize.minimum(width: 460, height: 380, isCompact: false)
     XCTAssertEqual(minimum.width, 460)

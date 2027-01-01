@@ -21,6 +21,7 @@ import SwiftUI
 
 struct AppShellSidebar: View {
   @Binding var selection: LibrarySelection
+  let onOpenPhoto: (URL) -> Void
   let onAddFolder: () -> Void
   let onPickFolder: (SavedFolder) -> Void
   let onRemoveFolder: (SavedFolder) -> Void
@@ -68,34 +69,37 @@ struct AppShellSidebar: View {
   var onDropURLs: ([URL]) -> Bool = { _ in false }
 
   var body: some View {
-    LibrarySidebar(
-      selection: $selection,
-      onAddFolder: onAddFolder,
-      onPickFolder: onPickFolder,
-      onRemoveFolder: onRemoveFolder,
-      onPickAncestor: onPickAncestor,
-      onCreateFolder: onCreateFolder,
-      onRenameFolder: onRenameFolder,
-      onTrashFolder: onTrashFolder,
-      onMoveFolder: onMoveFolder,
-      onDropAssets: onDropAssets,
-      selectedAssetCount: selectedAssetCount,
-      folderRefreshGeneration: folderRefreshGeneration,
-      onPickPhotosFilter: onPickPhotosFilter,
-      onRequestPhotosAccess: onRequestPhotosAccess,
-      photosAuthGeneration: photosAuthGeneration,
-      onAddSMB: onAddSMB,
-      onPickSMB: onPickSMB,
-      onCreateSMBFolder: onCreateSMBFolder,
-      onRenameSMBFolder: onRenameSMBFolder,
-      onTrashSMBFolder: onTrashSMBFolder,
-      onMoveSMBFolder: onMoveSMBFolder,
-      onListSMBDir: onListSMBDir,
-      onDropAssetsSMB: onDropAssetsSMB,
-      onShowLocalTrash: onShowLocalTrash,
-      onShowSMBTrash: onShowSMBTrash,
-      onPickImmich: onPickImmich,
-      onDropURLs: onDropURLs
-    )
+    VStack(spacing: 0) {
+      LibrarySidebar(
+        selection: $selection,
+        onAddFolder: onAddFolder,
+        onPickFolder: onPickFolder,
+        onRemoveFolder: onRemoveFolder,
+        onPickAncestor: onPickAncestor,
+        onCreateFolder: onCreateFolder,
+        onRenameFolder: onRenameFolder,
+        onTrashFolder: onTrashFolder,
+        onMoveFolder: onMoveFolder,
+        onDropAssets: onDropAssets,
+        selectedAssetCount: selectedAssetCount,
+        folderRefreshGeneration: folderRefreshGeneration,
+        onPickPhotosFilter: onPickPhotosFilter,
+        onRequestPhotosAccess: onRequestPhotosAccess,
+        photosAuthGeneration: photosAuthGeneration,
+        onAddSMB: onAddSMB,
+        onPickSMB: onPickSMB,
+        onCreateSMBFolder: onCreateSMBFolder,
+        onRenameSMBFolder: onRenameSMBFolder,
+        onTrashSMBFolder: onTrashSMBFolder,
+        onMoveSMBFolder: onMoveSMBFolder,
+        onListSMBDir: onListSMBDir,
+        onDropAssetsSMB: onDropAssetsSMB,
+        onShowLocalTrash: onShowLocalTrash,
+        onShowSMBTrash: onShowSMBTrash,
+        onPickImmich: onPickImmich,
+        onDropURLs: onDropURLs
+      )
+      SourceActions(onOpenPhoto: onOpenPhoto, onAddFolder: onAddFolder)
+    }
   }
 }

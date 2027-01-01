@@ -42,6 +42,17 @@ extension AppShell {
     }
     docOpenShellLog.notice(
       "document open \(url.lastPathComponent, privacy: .private) — opening editor")
+    nameGrid(after: url)
     openEditor(for: asset)
+  }
+
+  /// The grid behind an opened file holds only that photo, so on the Mac and
+  /// iPad it stops naming the folder that was there before.
+  private func nameGrid(after url: URL) {
+    #if os(iOS)
+      guard MapleShellKind.current != .phoneTab else { return }
+    #endif
+    librarySelection = .none
+    libraryTitle = url.lastPathComponent
   }
 }
