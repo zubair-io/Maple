@@ -159,8 +159,8 @@ final class RustGridHeaderTests: XCTestCase {
       let layOut = { host.layoutSubtreeIfNeeded() }
       let show = { (photos: [AssetRef]) in
         host.show(
-          folders: [], photos: photos, level: level, source: nil, selectedID: nil, listing: 1,
-          colorScheme: .dark)
+          folders: [], photos: photos, spacing: nil, level: level, source: nil, selectedID: nil,
+          listing: 1, colorScheme: .dark)
       }
     #else
       let host = RustGridHostUIView(feeder: feeder, place: RustGridPlace())
@@ -184,6 +184,37 @@ final class RustGridHeaderTests: XCTestCase {
     XCTAssertEqual(grid.click(at: CGPoint(x: 20, y: 220)), 0)
     _ = window
   }
+
+  #if os(iOS)
+    func testHoldingAPhotoOffersItsMenuAndAFolderHasNone() throws {
+      let feeder = RustGridFeeder(provider: .local())
+      let host = RustGridHostUIView(feeder: feeder, place: RustGridPlace())
+      defer { host.teardown() }
+      let window = UIWindow(frame: CGRect(origin: .zero, size: viewport))
+      host.frame = window.bounds
+      window.addSubview(host)
+      var held: [AssetRef.ID] = []
+      host.menuRows = {
+        held.append($0.id)
+        return [PhotoMenuRow(title: "Rename…", symbol: "pencil", identifier: "rename", action: {})]
+      }
+      let photos = assets(3)
+      host.showHeader(AnyView(Color.red.frame(height: 200)), environment: EnvironmentValues())
+      host.show(
+        folders: [URL(fileURLWithPath: "/tmp/rust-grid/inside")], photos: photos,
+        spacing: RustGridSpacing(columns: nil, gap: 4, padding: 24, radius: 4),
+        level: RustGridLevel(zoom: RustGridSurface.ownZoom) { _ in }, source: nil,
+        selectedID: nil, listing: 1, colorScheme: .dark)
+      host.layoutIfNeeded()
+      // The folder is 64 pt tall, 24 pt under the header; photos follow 12 pt below it.
+      XCTAssertTrue(host.menuRows(at: CGPoint(x: 40, y: 100)).isEmpty, "the header")
+      XCTAssertTrue(host.menuRows(at: CGPoint(x: 40, y: 240)).isEmpty, "the folder")
+      XCTAssertTrue(host.menuRows(at: CGPoint(x: 12, y: 320)).isEmpty, "the margin")
+      XCTAssertEqual(held, [])
+      XCTAssertEqual(host.menuRows(at: CGPoint(x: 40, y: 320)).map(\.title), ["Rename…"])
+      XCTAssertEqual(held, [photos[0].id])
+    }
+  #endif
 
   func testAPlaceIsUsedOnceAndOnlyInTheSameFolder() {
     let place = RustGridPlace()

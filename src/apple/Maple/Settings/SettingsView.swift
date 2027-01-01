@@ -288,7 +288,7 @@ struct GeneralSettingsTab: View {
       "Draws the photo grid with the shared Rust surface: folders first, then photos. No badges, section headings or context menus yet, and selecting photos switches to the standard grid. Double-click or Return opens a folder or photo."
   #else
     private static let rustGridCaption =
-      "Draws the photo grid with the shared Rust surface: folders first, then photos. No badges, section headings, context menus or pinch-to-resize yet, and selecting photos switches to the standard grid. Tap a folder or photo to open it."
+      "Draws the photo grid with the shared Rust surface: folders first, then photos. No badges or day headings yet, photos are cropped square, and selecting photos switches to the standard grid. Tap a folder or photo to open it."
   #endif
 
   var body: some View {

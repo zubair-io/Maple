@@ -48,41 +48,23 @@ struct FolderTile: View {
 
   var body: some View {
     Button(action: onNavigate) {
-      HStack(spacing: 10) {
-        MuiIcon(name: "folder", size: .md)
-          .font(.system(size: 20))
-          .foregroundStyle(MuiTokens.marker)
-        VStack(alignment: .leading, spacing: 0) {
-          Text(url.lastPathComponent)
-            .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
-            .foregroundStyle(MuiTokens.textMain)
-            .truncationMode(.tail)
-          if let holding {
-            Text(holding)
-              .font(MuiTokens.transitFont(TransitTokens.Typography.value))
-              .foregroundStyle(MuiTokens.textMuted)
+      FolderTileLabel(name: url.lastPathComponent, holding: holding)
+        .frame(width: style == .phone ? nil : Self.width)
+        .frame(minHeight: Self.height)
+        // The `surface` ground is painted by `FolderTileButtonStyle`
+        // (with the press tint layered on top of it), not here — an
+        // opaque background on the label would hide the tint.
+        .overlay {
+          if isDropTargeted {
+            RoundedRectangle(cornerRadius: Self.cornerRadius)
+              .fill(MapleTokens.primary.opacity(0.15))
+              .overlay(
+                RoundedRectangle(cornerRadius: Self.cornerRadius)
+                  .strokeBorder(MapleTokens.primary, lineWidth: 2)
+              )
           }
         }
-        .lineLimit(1)
-        Spacer(minLength: 0)
-      }
-      .padding(.horizontal, 14)
-      .frame(width: style == .phone ? nil : Self.width)
-      .frame(minHeight: Self.height)
-      // The `surface` ground is painted by `FolderTileButtonStyle`
-      // (with the press tint layered on top of it), not here — an
-      // opaque background on the label would hide the tint.
-      .overlay {
-        if isDropTargeted {
-          RoundedRectangle(cornerRadius: Self.cornerRadius)
-            .fill(MapleTokens.primary.opacity(0.15))
-            .overlay(
-              RoundedRectangle(cornerRadius: Self.cornerRadius)
-                .strokeBorder(MapleTokens.primary, lineWidth: 2)
-            )
-        }
-      }
-      .contentShape(RoundedRectangle(cornerRadius: Self.cornerRadius))
+        .contentShape(RoundedRectangle(cornerRadius: Self.cornerRadius))
     }
     .buttonStyle(FolderTileButtonStyle())
     .accessibilityLabel("Folder \(url.lastPathComponent)")
@@ -94,6 +76,34 @@ struct FolderTile: View {
         onDropAssets: onDropAssets,
         isTargeted: $isDropTargeted
       ))
+  }
+}
+
+/// What a folder tile says, in the standard grid and in the Rust one.
+struct FolderTileLabel: View {
+  let name: String
+  let holding: String?
+
+  var body: some View {
+    HStack(spacing: 10) {
+      MuiIcon(name: "folder", size: .md)
+        .font(.system(size: 20))
+        .foregroundStyle(MuiTokens.marker)
+      VStack(alignment: .leading, spacing: 0) {
+        Text(name)
+          .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
+          .foregroundStyle(MuiTokens.textMain)
+          .truncationMode(.tail)
+        if let holding {
+          Text(holding)
+            .font(MuiTokens.transitFont(TransitTokens.Typography.value))
+            .foregroundStyle(MuiTokens.textMuted)
+        }
+      }
+      .lineLimit(1)
+      Spacer(minLength: 0)
+    }
+    .padding(.horizontal, 14)
   }
 }
 

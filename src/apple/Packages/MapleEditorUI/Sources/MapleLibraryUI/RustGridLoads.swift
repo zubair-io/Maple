@@ -109,14 +109,30 @@ final class RustGridLoads {
     }
   }
 
-  /// Drawn in its own main-actor task, not in the frame callback.
-  func startFolder(_ index: Int, url: URL, side: Int, colorScheme: ColorScheme) {
+  /// Drawn in its own main-actor task, not in the frame callback. A folder
+  /// that isn't counted yet shows its name until it is started again with
+  /// what it holds.
+  func startFolder(
+    _ index: Int, url: URL, holding: String?, side: Int, colorScheme: ColorScheme
+  ) {
     let load = begin(index)
     load.task = Task { [weak self] in
-      let rgba = await RustGridFolderTile.rgba(for: url, side: side, colorScheme: colorScheme)
-      self?.report(rgba.map { .final(Tile(rgba: $0), nil) } ?? .unavailable, for: load)
+      let rgba = await RustGridFolderTile.rgba(
+        for: url, holding: holding, side: side, colorScheme: colorScheme)
+      guard let tile = rgba.map({ Tile(rgba: $0) }) else {
+        self?.report(.unavailable, for: load)
+        return
+      }
+      guard holding == nil else {
+        self?.report(.final(tile, nil), for: load)
+        return
+      }
+      self?.report(.standIn(tile), for: load)
+      self?.report(.waiting, for: load)
     }
   }
+
+  func isLoading(_ index: Int) -> Bool { loads[index] != nil }
 
   func stop(_ index: Int) {
     loadedFiles[index] = nil
