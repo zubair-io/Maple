@@ -37,6 +37,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   /// `EditorView`. Only meaningful while `isFullImage` is true.
   let usePreview: Bool
   @Binding var columnVisibility: NavigationSplitViewVisibility
+  @Binding var compactColumn: NavigationSplitViewColumn
   /// Whether the S5 editor's Info inspector is shown (#875 item 2). Only
   /// meaningful when `isFullImage` is true and `usePreview` is false —
   /// drives `.inspector(isPresented:)` on the editor's center column.
@@ -50,8 +51,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   /// Pre-built sidebar for the Browse split view.
   let sidebar: () -> SidebarContent
   /// Pre-built toolbar — wired to AppShell state in the parent.
-  /// `true` when the grid below has its own way to select photos.
-  let toolbarContent: (_ gridSelects: Bool) -> ToolbarContentT
+  let toolbarContent: () -> ToolbarContentT
 
   // Center-column callbacks — these all forward into AppShell action
   // methods (see AppShell+FolderActions / AppShell+PhotoKitActions). Centralising them here keeps the layout
@@ -147,7 +147,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
         // Preview ships its own 44pt header (back + filename), so
         // suppress the navigation title to avoid a duplicate.
         .navigationTitle("")
-        .toolbar { toolbarContent(false) }
+        .toolbar { toolbarContent() }
     }
   }
 
@@ -165,7 +165,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
         // suppress the navigation title to avoid a duplicate
         // (notably the inline title on iPad).
         .navigationTitle("")
-        .toolbar { toolbarContent(false) }
+        .toolbar { toolbarContent() }
         .inspector(isPresented: $editorDetailVisible) {
           DetailPanel(session: selectedSession)
             // `.inspectorColumnWidth` is the inspector analogue
@@ -178,28 +178,16 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
 
   #if os(iOS)
     @Environment(\.dronePanel) private var dronePanel
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   #endif
-  @Environment(\.mapleLayout) private var layout
-
-  /// Mirrors when `BrowseGrid` shows the header: regular width and not the
-  /// sub-768pt layout, which renders `LibraryGrid` instead.
-  private var showsBrowseHeader: Bool {
-    #if os(iOS)
-      browseHeader != nil && horizontalSizeClass == .regular && layout != .phone
-    #else
-      false
-    #endif
-  }
 
   private var browse: some View {
-    NavigationSplitView(columnVisibility: $columnVisibility) {
+    NavigationSplitView(
+      columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn
+    ) {
       sidebar()
         .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 280)
         #if os(iOS)
-          // The header carries the only toggle; the sidebar column itself
-          // always reports compact, so the width is decided here.
-          .toolbar(removing: showsBrowseHeader ? .sidebarToggle : nil)
+          .toolbar(removing: browseHeader == nil ? nil : .sidebarToggle)
           .accessibilityHidden(dronePanel != nil)
         #endif
     } detail: {
@@ -208,7 +196,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
           .accessibilityHidden(dronePanel != nil)
         #endif
         .navigationTitle("Library — \(libraryTitle)")
-        .toolbar { toolbarContent(layout == .phone) }
+        .toolbar { toolbarContent() }
     }
     .navigationSplitViewStyle(.balanced)
     #if os(iOS)

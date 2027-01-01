@@ -51,7 +51,10 @@ struct BrowseFrame: ViewModifier {
         BrowseHead(
           model: model, vm: vm, sessions: sessions, shown: shown, width: width,
           readMetadata: readMetadata, reload: reload,
-          isInspecting: inspector == nil ? nil : $isInspecting, selectionRows: selectionRows)
+          isInspecting: inspector == nil ? nil : $isInspecting, selectionRows: selectionRows
+        )
+        .clearsWindowButtons(model.style == .pane)
+        .background(MuiTokens.bg)
       }
       HStack(spacing: 0) {
         content

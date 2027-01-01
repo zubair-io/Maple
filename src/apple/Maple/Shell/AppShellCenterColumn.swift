@@ -20,10 +20,6 @@ import MapleLibraryUI
 import SwiftUI
 
 struct AppShellCenterColumn: View {
-  /// A narrow iPad window has the `.phone` layout and shows `LibraryGrid`;
-  /// everything else, the iPhone included, shows `BrowseGrid`.
-  @Environment(\.mapleLayout) private var layout
-
   /// True iff an image is open (either the Fast Preview surface or the S5
   /// editor). The view renders an image surface in that case; otherwise it
   /// renders the explorer grid.
@@ -45,12 +41,9 @@ struct AppShellCenterColumn: View {
   @Binding var sessions: [AssetRef.ID: EditSession]
 
   /// Full image steps through photos in the order the grid shows them, folded
-  /// days included. A narrow iPad window's grid doesn't arrange them.
+  /// days included.
   private var fullImageOrder: [AssetRef] {
-    #if os(iOS)
-      if layout == .phone { return browseVM.assets }
-    #endif
-    return browseVM.arrangedOrder(browseVM.assets, sessions: sessions, includingFolded: true)
+    browseVM.arrangedOrder(browseVM.assets, sessions: sessions, includingFolded: true)
   }
   let sessionBuffer: BrowseSessionBuffer<AssetRef.ID, EditSession>
 
@@ -184,58 +177,29 @@ struct AppShellCenterColumn: View {
         }
       }
     } else {
-      #if os(iOS)
-        if layout == .phone, phone == nil {
-          LibraryGrid(
-            vm: browseVM,
-            sessions: $sessions,
-            sessionBuffer: sessionBuffer,
-            displayMode: $browseDisplayMode,
-            onOpenEditor: { asset, _ in onOpenEditor(asset) },
-            onPrimeVisibleCell: onPrimeVisibleCell,
-            onReadGridFilterMetadata: onReadGridFilterMetadata,
-            onNavigateFolder: onNavigateFolder,
-            onGrantPhotosAccess: onGrantPhotosAccess,
-            onMergePanorama: onMergePanorama,
-            onEditMetadata: onEditMetadata,
-            onBatchRename: onBatchRename,
-            onTrashAssets: onTrashAssets,
-            onExport: onExport,
-            onMove: onMove,
-            clipboard: clipboard
-          )
-        } else {
-          browseGrid
-        }
-      #else
-        browseGrid
-      #endif
+      BrowseGrid(
+        vm: browseVM,
+        sessions: $sessions,
+        sessionBuffer: sessionBuffer,
+        displayMode: $browseDisplayMode,
+        onGrantPhotosAccess: onGrantPhotosAccess,
+        onNavigateFolder: onNavigateFolder,
+        currentRootBookmark: currentRootBookmark,
+        onDropAssetsOnFolder: onDropAssetsOnFolder,
+        onOpenEditor: onOpenEditor,
+        onPrimeVisibleCell: onPrimeVisibleCell,
+        onReadGridFilterMetadata: onReadGridFilterMetadata,
+        onMergePanorama: onMergePanorama,
+        onEditMetadata: onEditMetadata,
+        onBatchRename: onBatchRename,
+        onExportRecipes: onExportRecipes,
+        onExport: onExport,
+        onMove: onMove,
+        header: browseHeader,
+        phone: phone,
+        onTrashAssets: onTrashAssets,
+        clipboard: clipboard
+      )
     }
-  }
-
-  private var browseGrid: some View {
-    BrowseGrid(
-      vm: browseVM,
-      sessions: $sessions,
-      sessionBuffer: sessionBuffer,
-      displayMode: $browseDisplayMode,
-      onGrantPhotosAccess: onGrantPhotosAccess,
-      onNavigateFolder: onNavigateFolder,
-      currentRootBookmark: currentRootBookmark,
-      onDropAssetsOnFolder: onDropAssetsOnFolder,
-      onOpenEditor: onOpenEditor,
-      onPrimeVisibleCell: onPrimeVisibleCell,
-      onReadGridFilterMetadata: onReadGridFilterMetadata,
-      onMergePanorama: onMergePanorama,
-      onEditMetadata: onEditMetadata,
-      onBatchRename: onBatchRename,
-      onExportRecipes: onExportRecipes,
-      onExport: onExport,
-      onMove: onMove,
-      header: browseHeader,
-      phone: phone,
-      onTrashAssets: onTrashAssets,
-      clipboard: clipboard
-    )
   }
 }

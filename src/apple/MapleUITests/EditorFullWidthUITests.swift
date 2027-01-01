@@ -34,7 +34,7 @@ import XCTest
       XCTAssertTrue(photo.waitForExistence(timeout: 30))
       let window = app.windows.firstMatch.frame
       guard window.width >= 768 else {
-        throw XCTSkip("Below 768pt the pane shell renders the phone LibraryGrid.")
+        throw XCTSkip("Below 768pt Browse opens without the folder list.")
       }
       let folders = app.buttons["Add folder"].firstMatch
       XCTAssertTrue(folders.waitForExistence(timeout: 10), "Browse lists the folders")

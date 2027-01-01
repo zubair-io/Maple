@@ -45,7 +45,7 @@ extension AppShell {
   }
 
   @ToolbarContentBuilder
-  func browseToolbarContent(gridSelects: Bool) -> some ToolbarContent {
+  var browseToolbarContent: some ToolbarContent {
     AppShellToolbar(
       // `.editing` and `.preview` both own their chrome (back chevron,
       // export/share, filename), so the window toolbar suppresses every
@@ -55,10 +55,9 @@ extension AppShell {
       isEditing: mode == .editing || mode == .preview || browseTitleRowOwnsControls,
       browseDisplayMode: $browseDisplayMode,
       onSettings: { showAppSettings() },
-      // M1 multi-select (#1236): show the Select/Done toggle in browse mode only,
-      // where the grid's own filter menu doesn't hold it (#6904).
+      // M1 multi-select (#1236): show the Select/Done toggle in browse mode only.
       isSelecting: browseVM.isSelecting,
-      onToggleSelect: mode == .browse && !gridSelects
+      onToggleSelect: mode == .browse
         ? {
           if browseVM.isSelecting {
             browseVM.exitSelectMode()

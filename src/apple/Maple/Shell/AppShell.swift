@@ -98,6 +98,8 @@ struct AppShell: View {
   @State var librarySelection: LibrarySelection = .none
 
   #if os(iOS)
+    @State var narrowPane = NarrowPane()
+    @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @State var dronePanel = DronePanelState()
     @State var browseBackTarget: String?
   #endif
@@ -315,32 +317,6 @@ struct AppShell: View {
 
   var selectedSession: EditSession? {
     browseVM.selectedID.flatMap { sessions[$0] }
-  }
-
-  /// The folder screen's head and path line on the Mac and iPad (#6791).
-  var browseHeaderModel: BrowseHeaderModel? {
-    #if os(iOS)
-      let isSidebarVisible = columnVisibility == .all || columnVisibility == .doubleColumn
-      let onBack = browseParentFolderAction
-    #else
-      let isSidebarVisible = columnVisibility != .detailOnly
-      let onBack: (() -> Void)? = nil
-    #endif
-    return BrowseHeaderModel(
-      title: libraryTitle,
-      displayMode: $browseDisplayMode,
-      onBack: onBack,
-      isSidebarVisible: isSidebarVisible,
-      onSettings: { showAppSettings() },
-      onToggleSidebar: {
-        withAnimation { columnVisibility = isSidebarVisible ? .detailOnly : .all }
-      },
-      onAddFolder: { showFilePicker = true },
-      onNewFolder: currentRootBookmark.map { bookmark in
-        { createLocalFolder(name: $1, in: $0, rootBookmark: bookmark) }
-      },
-      onImport: droneImportAction
-    )
   }
 
   /// Export recipes is macOS-only; the selection bar hides it elsewhere (#5435).

@@ -58,6 +58,21 @@ final class LibrarySheetAndHeaderRuleTests: XCTestCase {
     XCTAssertFalse(hosted.showsPathLine)
   }
 
+  /// #6941: a split view with room for one column keeps its navigation bar
+  /// unless the host's sidebar button works there.
+  func testTheHeadReplacesTheBarInACompactColumnOnlyWhenTheHostSaysSo() {
+    func model(style: BrowseHeaderModel.Style = .pane, showsInCompact: Bool) -> BrowseHeaderModel {
+      BrowseHeaderModel(
+        title: "Trip", style: style, displayMode: nil, onBack: nil, isSidebarVisible: false,
+        onSettings: nil, onToggleSidebar: nil, showsInCompact: showsInCompact)
+    }
+    XCTAssertTrue(model(showsInCompact: false).replacesNavigationBar(isCompact: false))
+    XCTAssertFalse(model(showsInCompact: false).replacesNavigationBar(isCompact: true))
+    XCTAssertTrue(model(showsInCompact: true).replacesNavigationBar(isCompact: true))
+    XCTAssertTrue(
+      model(style: .phone, showsInCompact: false).replacesNavigationBar(isCompact: true))
+  }
+
   /// #6910: a host that names the folder itself gets one short row of tools.
   @MainActor func testAHostCanLeaveTheNameOutOfTheHead() throws {
     let long = "Autumn trip to the northern lakes and the old lighthouse 2026"

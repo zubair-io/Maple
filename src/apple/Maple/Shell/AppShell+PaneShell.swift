@@ -13,14 +13,31 @@ import SwiftUI
 extension AppShell {
   // MARK: - Mac / iPad
 
+  /// On iPad nothing is drawn until the window's width is known: a split view
+  /// that first appears with its sidebar open stays open in a narrow window,
+  /// whatever its binding says (#6941).
+  @ViewBuilder
+  private var measuredShell: some View {
+    #if os(iOS)
+      if narrowPane.isMeasured { macShell } else { Color.clear }
+    #else
+      macShell
+    #endif
+  }
+
   /// Pane shell (macShell) wrapped in `GeometryReader` so that the
   /// width-derived `MapleLayout` env value flows to child views.
   /// Responsive-program S0a (#581).
   @ViewBuilder
   var paneShellWithLayout: some View {
     GeometryReader { proxy in
-      macShell
+      measuredShell
         .environment(\.mapleLayout, MapleLayout.from(width: proxy.size.width))
+        #if os(iOS)
+          .onChange(of: MapleLayout.from(width: proxy.size.width) == .phone, initial: true) {
+            paneResized(isNarrow: $1)
+          }
+        #endif
     }
     #if os(macOS)
       .background(WindowRelayoutNudge())
@@ -74,7 +91,8 @@ extension AppShell {
       // otherwise (i.e. `.editing`) the S5 EditorView. iPhone never
       // gets here — `phoneShell` is the iPhone path.
       usePreview: mode == .preview,
-      columnVisibility: $columnVisibility,
+      columnVisibility: splitVisibilityBinding,
+      compactColumn: compactColumnBinding,
       editorDetailVisible: $editorDetailVisible,
       libraryTitle: libraryTitle,
       selectedSession: selectedSession,
@@ -83,7 +101,7 @@ extension AppShell {
       sessions: $sessions,
       sessionBuffer: browseSessionBuffer,
       sidebar: { sharedSidebar },
-      toolbarContent: { browseToolbarContent(gridSelects: $0) },
+      toolbarContent: { browseToolbarContent },
       onGrantPhotosAccess: { grantPhotosAccessAndLoad() },
       onNavigateFolder: { url in navigateFolder(url) },
       // #2779: folder-tile drop target in the grid, routed into the
@@ -243,7 +261,7 @@ extension AppShell {
       var noAnim = Transaction()
       noAnim.disablesAnimations = true
       withTransaction(noAnim) {
-        columnVisibility = imageOpen ? .detailOnly : .all
+        columnVisibility = imageOpen ? .detailOnly : visibilityWhileBrowsing
         if newMode == .editing { editorDetailVisible = false }
       }
     }
@@ -301,9 +319,13 @@ extension AppShell {
     AppShellSidebar(
       selection: $librarySelection,
       onAddFolder: { showFilePicker = true },
-      onPickFolder: { folder in openSavedFolder(folder) },
+      onPickFolder: { folder in
+        showPhotosInCompactPane()
+        openSavedFolder(folder)
+      },
       onRemoveFolder: { folder in SavedFolderStore.remove(path: folder.path) },
       onPickAncestor: { url, bookmark in
+        showPhotosInCompactPane()
         openSubFolder(url: url, rootBookmark: bookmark)
       },
       onCreateFolder: { url, bookmark, name in
@@ -337,6 +359,7 @@ extension AppShell {
         : browseVM.gridAssets(sessions: sessions).filter { $0.id == browseVM.selectedID }.count,
       folderRefreshGeneration: folderRefreshGeneration,
       onPickPhotosFilter: { filter in
+        showPhotosInCompactPane()
         loadPhotos(filter: filter)
         #if os(iOS)
           withAnimation(reduceMotion ? nil : MapleTokens.Motion.drawer) {
@@ -347,7 +370,10 @@ extension AppShell {
       onRequestPhotosAccess: { requestPhotosAccess() },
       photosAuthGeneration: photosAuthGeneration,
       onAddSMB: { showSMBSheet = true },
-      onPickSMB: { share in connectSavedSMB(share) },
+      onPickSMB: { share in
+        showPhotosInCompactPane()
+        connectSavedSMB(share)
+      },
       onCreateSMBFolder: { share, parentPath, name in
         createSMBFolder(name: name, share: share, parentPath: parentPath)
       },
@@ -368,7 +394,10 @@ extension AppShell {
       onShowSMBTrash: { share in
         trashBrowserContext = .smb(share)
       },
-      onPickImmich: { server, scope in openImmich(server: server, scope: scope) },
+      onPickImmich: { server, scope in
+        showPhotosInCompactPane()
+        openImmich(server: server, scope: scope)
+      },
       // OS file/folder drop-to-mount (#2649) — every sidebar row also
       // installs its OWN `URL.self` drop target (see
       // `LibrarySidebar.onDropURLs`'s doc comment for why a
