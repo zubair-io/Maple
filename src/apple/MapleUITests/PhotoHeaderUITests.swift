@@ -28,9 +28,10 @@ import XCTest
         XCTAssertTrue(app.buttons["preview-edit"].waitForExistence(timeout: 20))
         let filename = app.staticTexts["preview-filename"]
         XCTAssertTrue(filename.exists)
-        XCTAssertLessThanOrEqual(
-          app.buttons["preview-back"].frame.maxY, filename.frame.minY,
-          "Close sits at the top, the title in the bar at the foot")
+        XCTAssertGreaterThanOrEqual(
+          app.buttons["preview-back"].frame.minY, app.buttons["preview-edit"].frame.maxY,
+          "The path line lies under the bar")
+        XCTAssertFalse(app.buttons["Close"].exists)
         XCTAssertLessThanOrEqual(filename.frame.maxY, app.buttons["preview-edit"].frame.maxY)
         attach(app, name: "Native Preview \(orientation.rawValue)")
 
@@ -38,7 +39,8 @@ import XCTest
         let more = app.buttons["editor-more"]
         XCTAssertTrue(more.waitForExistence(timeout: 20))
         XCTAssertFalse(app.staticTexts["editor-filename"].exists)
-        XCTAssertTrue(app.buttons["editor-back"].isHittable)
+        XCTAssertTrue(app.buttons["editor-back"].isHittable, "The photo's name on the path line")
+        XCTAssertFalse(app.buttons["Close"].exists)
         XCTAssertTrue(more.isHittable)
         XCTAssertFalse(app.buttons["editor-auto"].isEnabled, "Auto requires a RAW")
         XCTAssertFalse(app.buttons["editor-undo"].isEnabled)

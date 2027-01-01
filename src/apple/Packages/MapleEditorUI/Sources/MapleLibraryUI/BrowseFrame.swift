@@ -231,20 +231,13 @@ package struct BrowsePathLine: View {
 
   private var crumbs: some View {
     ForEach(above, id: \.self) { folder in
-      Button {
+      PathCrumb(
+        name: folder.lastPathComponent, color: MuiTokens.textMuted,
+        minWidth: model.style == .phone ? TransitTokens.target : nil
+      ) {
         openAncestor?(folder)
-      } label: {
-        Text(folder.lastPathComponent)
-          .foregroundStyle(MuiTokens.textMuted)
-          .lineLimit(1)
-          .frame(minWidth: model.style == .phone ? TransitTokens.target : nil)
-          .frame(minHeight: TransitTokens.target)
-          .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Open \(folder.lastPathComponent)")
       .accessibilityIdentifier("browse-crumb-\(folder.lastPathComponent)")
-      MuiIcon(name: "chevron_right", size: .xs, color: MuiTokens.textMuted)
     }
   }
 
@@ -273,15 +266,7 @@ package struct BrowsePathLine: View {
 
   @ViewBuilder private var here: some View {
     if let here = place ?? trail.last?.lastPathComponent {
-      Text(here)
-        .fontWeight(.bold)
-        .foregroundStyle(MuiTokens.textMain)
-        .lineLimit(1)
-        .layoutPriority(1)
-        .frame(height: Self.height)
-        .overlay(alignment: .bottom) {
-          Rectangle().fill(MuiTokens.marker).frame(height: 2)
-        }
+      PathHere(name: here)
         .accessibilityLabel(place == nil ? "\(here), open folder" : here)
         .accessibilityIdentifier("browse-crumb-here")
     }

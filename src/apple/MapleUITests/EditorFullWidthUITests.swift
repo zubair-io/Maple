@@ -58,9 +58,9 @@ import XCTest
       add(shot)
 
       app.editorElement("editor-back").tap()
-      let close = app.buttons["preview-back"].firstMatch
-      XCTAssertTrue(close.waitForExistence(timeout: 10))
-      close.tap()
+      let folder = app.buttons["preview-back"].firstMatch
+      XCTAssertTrue(folder.waitForExistence(timeout: 10))
+      folder.tap()
       XCTAssertTrue(folders.waitForExistence(timeout: 10), "The folder list is back")
     }
   }

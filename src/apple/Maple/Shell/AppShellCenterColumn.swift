@@ -90,6 +90,9 @@ struct AppShellCenterColumn: View {
   /// per the spec's `grid → Preview → Editor` back stack). Only used when
   /// `usePreview` is true. Fast Preview §1.
   var onPreviewDismiss: () -> Void = {}
+  /// The path line under an open photo: back to the grid of the folder
+  /// pressed, nil for the photo's own, from Preview and the editor alike.
+  var onLeavePhoto: (URL?) -> Void = { _ in }
   /// Called when the user taps "Merge to Panorama…" from the BrowseGrid
   /// multi-select action bar (M2, #1236). nil suppresses the bar.
   var onMergePanorama: (() -> Void)? = nil
@@ -113,6 +116,14 @@ struct AppShellCenterColumn: View {
   /// selection bar's paste/sync buttons and disables the ⌘C/⌘V shortcuts
   /// (e.g. previews).
   var clipboard: AdjustmentClipboard? = nil
+
+  @State private var editorCloser = EditorCloser()
+
+  private func path(to photo: String, onPreview: (() -> Void)? = nil) -> PhotoPath {
+    PhotoPath(
+      folders: browseVM.folderTrail, folderTitle: browseHeader?.title ?? "Photos", photo: photo,
+      onFolder: onLeavePhoto, onPreview: onPreview)
+  }
 
   var body: some View {
     // The center column switches between the explorer grid (browse
@@ -142,6 +153,7 @@ struct AppShellCenterColumn: View {
               Task { await onPrimeSession(asset) }
             }
           )
+          .photoPathLine(path(to: previewAsset.displayName))
         } else {
           Color.clear.onAppear { onFullImageFallback() }
         }
@@ -164,6 +176,11 @@ struct AppShellCenterColumn: View {
           onSessionActive: { AgentEditService.shared.activate($0) },
           onSessionInactive: { AgentEditService.shared.deactivate($0) }
         )
+        .photoPathLine(
+          path(to: session.asset.displayName) { if !editorCloser() { onEditorDismiss() } },
+          isBusy: session.workflow.isBusy
+        )
+        .environment(\.editorCloser, editorCloser)
         .environment(\.editorArrangement, .rail)
         .environment(\.editorExportPanel) { session in AnyView(ExportPanel(session: session)) }
       } else {

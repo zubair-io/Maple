@@ -300,6 +300,24 @@ MyMapView()
 - The selection toggle belongs to the folder grid and is not shown here.
 - It shows under the same conditions as the folder grid's head (regular width, not the phone layout) and hides the navigation bar while it does. On the Mac it does nothing.
 
+### The path line under an open photo
+
+`photoPathLine(_:)` on `PreviewView` or `EditorSessionHost` runs a path line along the photo's foot in place of the Close button: a camera and the photo's folders, then its name, and **Editor** while editing. Maple's own shells use it; an app that doesn't ask for it keeps Close.
+
+```swift
+EditorSessionHost(session: session, onDismiss: showPreview, onInfo: showInfo)
+  .photoPathLine(
+    PhotoPath(
+      folders: browser.folderTrail, folderTitle: "Photos", photo: session.asset.displayName,
+      onFolder: { folder in leave(to: folder) }, onPreview: { closer() }))
+  .environment(\.editorCloser, closer)
+```
+
+- `onFolder` gets the folder pressed, or `nil` for the photo's own folder.
+- `onPreview` is the editor's way back to Preview; leave it out on Preview itself.
+- The photo fills the window beneath the line, in the same place in Preview and the editor, and the controls stand above it. Below 760 points the path starts at the photo's own folder.
+- The line fades with the other controls while a slider is dragged and during a pull-down.
+
 ### Where an edited remote photo's preview is saved
 
 While a photo is edited, Maple saves its developed display preview when the person pauses and when they leave the editor. For a local file that preview goes next to the RAW, like its sidecar. An asset with no local file has nowhere of Maple's to put it, so the app supplies the place:

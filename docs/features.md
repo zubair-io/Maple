@@ -80,6 +80,8 @@ Opening one photo lands in a fast **preview** surface (`shells/preview-shell/` o
 
 In the browser editor (mapleeditor.com) Preview is the Transit 5.4 viewer (#6820): the photo has the whole screen, under a round **Close** and one bar at its foot (`components/viewer-bar/`) with the file's name, a camera line, the folder's photos, five stars and **Edit**. A tap on the photo or Space hides both; Escape steps back one thing at a time, from a hidden bar to Info to the folder. The camera line opens Info, as does `I`; Info starts closed, and flags are set there or with `P` / `X` / `U`. A press on the photo's current star clears its rating. A host turns the viewer on with `provideViewerBar()`; Just Maple's web app keeps the header, side filmstrip and dock until it does.
 
+On the Mac, iPad and iPhone, Preview and the editor have no Close button (#6943). A path line runs along the foot of both (`PhotoPathLine.swift`): the camera and the folders go back to the grid, and in the editor the photo's name goes back to Preview. The photo fills the window in both and keeps its place between them; only Crop makes room for its controls.
+
 ### Search
 
 `/search` on Web Self Hosted (`lib/search/search.component.ts` in Just Maple's copy of `maple-common`) is the one search surface: a query box with an `@`-triggered people/places tag picker, recent queries, a result count with a sort control, and a filter panel offering a date preset (Today / Last 7 days / Last 30 days / This year) or a custom range, plus people and place facets. Scene-type and month-of-year filters are honoured and render as removable chips but have no picker — they arrive through generated-collection deep links.

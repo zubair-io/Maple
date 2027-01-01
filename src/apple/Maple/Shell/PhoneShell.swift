@@ -206,6 +206,11 @@ import MapleTheme
       LibraryDestination.presentsPreviewHero(in: libraryPath)
     }
 
+    /// The head of the folder the open photo belongs to.
+    private var topHeader: BrowseHeaderModel {
+      header(LibraryDestination.folderLevels(in: libraryPath).last)
+    }
+
     /// The Preview the hero shows once open.
     @ViewBuilder
     private func previewContent(for ref: AssetRef) -> some View {
@@ -220,6 +225,9 @@ import MapleTheme
         source: browseVM.currentSource,
         sessions: $sessions,
         onClose: { heroClose = PreviewHeroCloseRequest(fromRect: nil) },
+        folders: browseVM.folderTrail,
+        folderTitle: topHeader.title,
+        onOpenFolder: { topHeader.onOpenAncestor?($0) },
         onPullDownCommitted: { rect in heroClose = PreviewHeroCloseRequest(fromRect: rect) },
         chromeRevealed: heroPhase == .open,
         // Preview and the editor share the canvas (#5764) and the header,

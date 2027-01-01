@@ -226,6 +226,7 @@ public struct PreviewView: View {
       )
       .opacity(chromeOpacity)
     }
+    .preference(key: PhotoChromeOpacityKey.self, value: chromeOpacity)
     // After the chrome overlays, so the reveal fades them.
     .animation(MapleTokens.Motion.chromeHide, value: chromeRevealed)
     // Keyboard prev/next (desktop). `.focusable()` makes the surface a key

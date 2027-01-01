@@ -13,7 +13,7 @@ public struct BrowseHeaderModel {
     case pane, phone
   }
 
-  let title: String
+  public let title: String
   let style: Style
   /// The grid's fill or fit toggle; nil for a screen with no grid.
   let displayMode: Binding<GridDisplayMode>?
@@ -36,7 +36,7 @@ public struct BrowseHeaderModel {
   /// leaves the button out.
   let onImport: ((URL) -> Void)?
   /// Goes back to a folder above the open one; nil opens it as any folder.
-  let onOpenAncestor: ((URL) -> Void)?
+  public let onOpenAncestor: ((URL) -> Void)?
   /// Draws the path line along the foot; false for a host that shows where
   /// you are itself.
   let showsPathLine: Bool
