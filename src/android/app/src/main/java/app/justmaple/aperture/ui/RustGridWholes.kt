@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,10 +70,24 @@ internal class RustGridWholes(private val tiles: ThumbnailTiles) {
         tiles.cached(photo, null)?.takeIf { !isEdited }?.let { small ->
             show(id, withContext(Dispatchers.Default) { runCatching { wholePixels(small, side) }.getOrNull() }, false)
         }
+        val caller = currentCoroutineContext().minusKey(Job)
+        var delivered = false
         val large = withContext(Dispatchers.Default) {
-            runCatching { tiles.load(photo, PREVIEW_EDGE, null)?.let { wholePixels(it, side) } }.getOrNull()
+            runCatching {
+                tiles.load(photo, PREVIEW_EDGE, null) { early ->
+                    val ready = wholePixels(early, side)
+                    withContext(caller) {
+                        patience.cancel()
+                        show(id, ready, true)
+                    }
+                    delivered = true
+                }
+                    ?.takeIf { !delivered }
+                    ?.let { wholePixels(it, side) }
+            }.getOrNull()
         }
         patience.cancel()
+        if (delivered) return@coroutineScope
         if (large == null) {
             loads.remove(id)
             NativeBridge.gridFailWhole(grid, id)

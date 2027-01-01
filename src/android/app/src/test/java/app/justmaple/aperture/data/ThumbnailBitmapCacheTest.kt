@@ -124,7 +124,7 @@ class ThumbnailBitmapCacheTest {
         val release = CompletableDeferred<Unit>()
         val decodes = AtomicInteger()
         val tiles =
-            ThumbnailTiles(cache) { _, _ ->
+            ThumbnailTiles(cache) { _, _, _ ->
                 decodes.incrementAndGet()
                 decoded.complete(Unit)
                 withContext(NonCancellable) { release.await() }
@@ -146,7 +146,7 @@ class ThumbnailBitmapCacheTest {
     @Test
     fun aCompletedLoadIsRememberedOnlyAtTileSize() = runBlocking {
         val cache = ThumbnailBitmapCache(100_000_000)
-        val tiles = ThumbnailTiles(cache) { _, _ -> bitmap() }
+        val tiles = ThumbnailTiles(cache) { _, _, _ -> bitmap() }
         val photo = photo("a")
 
         tiles.load(photo, 2048, null)
@@ -157,9 +157,33 @@ class ThumbnailBitmapCacheTest {
     }
 
     @Test
+    fun aNewPhotoIsHandedOverAndRememberedBeforeItsDerivativeIsSaved() = runBlocking {
+        val cache = ThumbnailBitmapCache(10_000_000)
+        val saved = CompletableDeferred<Unit>()
+        val camera = bitmap(10)
+        val derivative = bitmap(20)
+        val tiles =
+            ThumbnailTiles(cache) { _, _, early ->
+                early(camera)
+                saved.await()
+                derivative
+            }
+        val photo = photo("a")
+        val shown = CompletableDeferred<Bitmap>()
+
+        val load = async { tiles.load(photo, 512, null) { shown.complete(it) } }
+
+        assertSame(camera, shown.await())
+        assertSame(camera, tiles.cached(photo, null))
+        saved.complete(Unit)
+        assertSame(derivative, load.await())
+        assertSame(derivative, tiles.cached(photo, null))
+    }
+
+    @Test
     fun tilesOfTwoFoldersWithTheSameFileNameStayApartThroughTheLoader() = runBlocking {
         val cache = ThumbnailBitmapCache(10_000_000)
-        val tiles = ThumbnailTiles(cache) { photo, _ -> bitmap(if (photo.parent.toString().endsWith("/a")) 10 else 20) }
+        val tiles = ThumbnailTiles(cache) { photo, _, _ -> bitmap(if (photo.parent.toString().endsWith("/a")) 10 else 20) }
         val inA = photo("a")
         val inB = photo("b")
 

@@ -470,7 +470,12 @@ App-private caches are reconstructible and bounded: staged originals use
 512 MiB plus the currently leased file; thumbnails/previews share 64 MiB and, when full, drop to
 90% of it. A staging lease prevents eviction during decode/export. Derived keys include
 original URI, size, mtime, requested edge, and the complete current sidecar.
-An unedited thumbnail extracts the embedded JPEG, with real develop as fallback;
+RAW originals are read through their own descriptor (`PhotoLibrary.rawInPlace`) for an unedited
+thumbnail or preview and to open the editor, so none of these stages a copy or waits for another
+photo's. Staging remains for OS-decoded formats, edited derivatives, native detail in Preview,
+export, and providers that don't serve regular files.
+An unedited thumbnail extracts the embedded JPEG, with real develop as fallback. A cold one is on
+screen as soon as it is decoded; its derivative is encoded and published afterwards.
 an edited thumbnail/preview uses the canonical develop chain. No derivative is
 written into the user's photo folder.
 

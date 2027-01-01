@@ -146,8 +146,7 @@ fn cpu_preparation_outlives_its_source_session_and_cannot_replace_a_new_photo() 
     drop(session);
     start.wait();
     let mut prepared = worker.join().unwrap();
-    let mut replacement =
-        Session::open_with_context(context, path.to_str().unwrap(), xml, 2048).unwrap();
+    let mut replacement = Session::open_path(context, path.to_str().unwrap(), xml, 2048).unwrap();
     assert!(!replacement
         .apply_preparation(&mut prepared, &CancelToken::new())
         .unwrap());

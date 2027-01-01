@@ -240,3 +240,33 @@ fn every_fixture_extracts_the_same_paged() {
         );
     }
 }
+
+#[test]
+fn a_display_preview_reads_no_more_than_the_embedded_one() {
+    let bytes = padded(dng_with_preview(640, 480, 80), 8 * EXTENT_ALIGN);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("source.dng");
+    std::fs::write(&path, &bytes).unwrap();
+    let file = paged(&path);
+    let shown = display_preview_from(RawSource::new_lazy(&file), "dng", 320).unwrap();
+    let (embedded, _) = extract_embedded_preview(&bytes, "dng").unwrap();
+    assert_eq!(shown, resize_long_edge(embedded, 320));
+    assert_eq!(
+        (file.read_calls(), file.bytes_read()),
+        (1, EXTENT_ALIGN as u64)
+    );
+}
+
+#[test]
+fn a_display_preview_is_upright_and_never_enlarged() {
+    let bytes = unknown_body_3fr();
+    let (embedded, orientation) = extract_embedded_preview(&bytes, "3fr").unwrap();
+    assert_eq!(orientation, ExifOrientation::Rotate90);
+    let shown =
+        display_preview_from(RawSource::new_from_borrowed_slice(&bytes), "3fr", 4096).unwrap();
+    assert_eq!(
+        shown.dimensions(),
+        (embedded.height(), embedded.width()),
+        "a turned preview keeps its own size"
+    );
+}

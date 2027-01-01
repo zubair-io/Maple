@@ -6,6 +6,7 @@ use raw_core::{
         model::{build_full_chain_inputs, update_chain_inputs, NoiseProfileInputs},
         prepare::{auto_will_fit, chain_inputs_with_status},
     },
+    pipeline::SensorShare,
     types::AdjustmentModel,
     ExifOrientation, RawImage,
 };
@@ -20,6 +21,9 @@ pub use preparation::Preparation;
 /// the decode's creative stage to every tick; a raster uploads its upright
 /// pixels and keeps the white-balance pass.
 pub struct Session {
+    /// The sensor decode the first frame, its Auto fit and the first refine all start from (#6551).
+    /// Declared first, so it is dropped before the RAW it is keyed by.
+    sensor: Option<SensorShare>,
     pub ctx: Rc<GpuContext>,
     pub model: AdjustmentModel,
     raw: Option<Arc<RawImage>>,
@@ -277,7 +281,18 @@ impl Session {
     }
     #[cfg(test)]
     pub fn open(path: &str, xml: &str, edge: u32) -> Result<Self, String> {
-        Self::open_with_context(Rc::new(GpuContext::new_blocking()?), path, xml, edge)
+        Self::open_path(Rc::new(GpuContext::new_blocking()?), path, xml, edge)
+    }
+    #[cfg(test)]
+    pub fn open_path(
+        ctx: Rc<GpuContext>,
+        path: &str,
+        xml: &str,
+        edge: u32,
+    ) -> Result<Self, String> {
+        let ext = path.rsplit_once('.').map_or("", |(_, ext)| ext);
+        let bytes = Arc::new(std::fs::read(path).map_err(|e| e.to_string())?);
+        Self::open_with_context(ctx, bytes, ext, xml, edge)
     }
 
     pub fn prepare_auto_white_balance(
@@ -293,19 +308,15 @@ impl Session {
 
     pub fn open_with_context(
         ctx: Rc<GpuContext>,
-        path: &str,
+        bytes: Arc<Vec<u8>>,
+        ext: &str,
         xml: &str,
         edge: u32,
     ) -> Result<Self, String> {
         let mut model = crate::xmp::parse(xml)?;
         let imported_auto = needs_resolution(&model);
         CachedEstimate::default().apply(&mut model);
-        let bytes = Arc::new(std::fs::read(path).map_err(|e| e.to_string())?);
-        let ext = std::path::Path::new(path)
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
+        let ext = ext.to_ascii_lowercase();
         let edge = edge.clamp(1, ctx.device.limits().max_texture_dimension_2d);
         let raw = if is_raw(&ext) {
             Some(
@@ -319,6 +330,7 @@ impl Session {
         } else {
             None
         };
+        let sensor = raw.as_deref().map(SensorShare::begin);
         let (live, prefix, inputs, sampling, creative) = match &raw {
             Some(raw) => {
                 let capture = develop_capture_prefix_rgba_cancellable(
@@ -379,6 +391,7 @@ impl Session {
         let auto_fit = auto_will_fit(&model, &bytes, &ext);
         let profile = model.profile;
         Ok(Self {
+            sensor,
             ctx,
             model,
             raw,

@@ -35,8 +35,9 @@ impl Session {
             && (self.model.profile != self.profile
                 || !pixel_prefix_matches(&self.model, &self.prefix, self.effective_ae()))
     }
-    pub fn preparation(&self) -> Option<Preparation> {
+    pub fn preparation(&mut self) -> Option<Preparation> {
         if !self.needs_preparation() {
+            self.sensor = None;
             return None;
         }
         Some(Preparation {
@@ -71,6 +72,7 @@ impl Session {
             return Ok(false);
         }
         let replaced = std::mem::replace(&mut self.live, live);
+        self.sensor = None;
         self.inputs = prepared.inputs;
         self.prefix = prepared.prefix;
         self.sampling = prepared.sampling;

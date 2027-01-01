@@ -91,6 +91,36 @@ pub fn extract_embedded_preview_from(
     }
 }
 
+/// The embedded preview as it goes on screen: upright sRGB, `max_px` at most on the long edge.
+///
+/// Resizing comes first, so the rotation and the Adobe RGB conversion touch only the pixels shown.
+pub fn display_preview_from(
+    source: RawSource<'_>,
+    ext: &str,
+    max_px: u32,
+) -> Result<image::RgbImage> {
+    use crate::view::auto_profile::preview as camera;
+    let source = source.with_path(format!("rawfile.{ext}"));
+    let extracted = extract_from(&source, ext);
+    let color_space = extracted
+        .is_ok()
+        .then(|| camera::detect_jpeg_color_space_from_rawsource(&source));
+    if let Some(failure) = source.failure() {
+        return Err(Error::Io {
+            path: source.path().to_owned(),
+            source: failure,
+        });
+    }
+    let (image, orientation) = extracted?;
+    let resized = image::DynamicImage::ImageRgb8(resize_long_edge(image, max_px));
+    let upright = camera::orient_preview_to_display(resized, orientation);
+    Ok(match color_space {
+        Some(camera::JpegColorSpace::AdobeRgb) => camera::convert_adobe_rgb_to_srgb(upright),
+        _ => upright,
+    }
+    .into_rgb8())
+}
+
 fn extract_from(
     source: &RawSource<'_>,
     ext: &str,
