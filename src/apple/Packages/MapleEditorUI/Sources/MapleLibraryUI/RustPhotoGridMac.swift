@@ -11,7 +11,9 @@
 
   struct RustPhotoGrid: NSViewRepresentable {
     let folders: [URL]
+    var folderHoldings: [URL: String] = [:]
     let assets: [AssetRef]
+    var spacing: RustGridSpacing? = nil
     var level = RustGridLevel.remembered
     let source: (any ImageSource)?
     let selectedID: AssetRef.ID?
@@ -33,9 +35,11 @@
       view.onOpenFolder = onOpenFolder
       view.showHeader(header, environment: context.environment)
       view.show(
-        folders: folders, photos: assets, level: level, source: source, selectedID: selectedID,
+        folders: folders, photos: assets, spacing: spacing, level: level, source: source,
+        selectedID: selectedID,
         listing: listing,
         colorScheme: context.environment.colorScheme)
+      view.showHoldings(folderHoldings)
     }
 
     static func dismantleNSView(_ view: RustGridHostView, coordinator: ()) {
@@ -216,10 +220,12 @@
     }
 
     func show(
-      folders: [URL], photos: [AssetRef], level: RustGridLevel, source: (any ImageSource)?,
+      folders: [URL], photos: [AssetRef], spacing: RustGridSpacing?, level: RustGridLevel,
+      source: (any ImageSource)?,
       selectedID: AssetRef.ID?, listing newListing: UInt64, colorScheme: ColorScheme
     ) {
       feeder.colorScheme = colorScheme
+      feeder.setSpacing(spacing)
       feeder.setLevel(level)
       scrolled()
       let isNewFolder = listing != nil && listing != newListing
@@ -240,6 +246,8 @@
         scroll(to: 0)
       }
     }
+
+    func showHoldings(_ holdings: [URL: String]) { feeder.folderHoldings = holdings }
 
     private func open(_ index: Int?) {
       switch feeder.item(at: index) {

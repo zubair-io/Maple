@@ -37,22 +37,38 @@ extension BrowseGrid {
   func trashMenuItem(for asset: AssetRef, onTrashAssets: @escaping ([AssetRef.ID]) -> Void)
     -> some View
   {
-    if vm.currentSource is PhotoKitSource || asset.thumbnailProvenance == .photoKit {
-      Text("Photos Library items can't be trashed from Maple")
-    } else {
-      Button(role: .destructive) {
-        let active = activeSelectionIDs()
-        let ids = active.contains(asset.id) && active.count > 1 ? active : [asset.id]
-        onTrashAssets(ids)
-      } label: {
+    let row = trashRow(for: asset, onTrashAssets: onTrashAssets)
+    if let action = row.action {
+      Button(role: .destructive, action: action) {
         Label {
-          Text(trashMenuTitle(for: asset))
+          Text(row.title)
         } icon: {
           MuiIcon(name: "delete", size: .sm)
         }
       }
-      .accessibilityIdentifier("browseGrid.trash.\(asset.displayName)")
+      .accessibilityIdentifier(row.identifier)
+    } else {
+      Text(row.title)
     }
+  }
+
+  func trashRow(for asset: AssetRef, onTrashAssets: @escaping ([AssetRef.ID]) -> Void)
+    -> PhotoMenuRow
+  {
+    let isInPhotos =
+      vm.currentSource is PhotoKitSource || asset.thumbnailProvenance == .photoKit
+    return PhotoMenuRow(
+      title: isInPhotos
+        ? "Photos Library items can't be trashed from Maple" : trashMenuTitle(for: asset),
+      symbol: "trash", isDestructive: true,
+      identifier: "browseGrid.trash.\(asset.displayName)",
+      action: isInPhotos
+        ? nil
+        : {
+          let active = activeSelectionIDs()
+          let ids = active.contains(asset.id) && active.count > 1 ? active : [asset.id]
+          onTrashAssets(ids)
+        })
   }
 
   private func trashMenuTitle(for asset: AssetRef) -> String {

@@ -17,6 +17,7 @@
 
   struct RustPhotoGrid: UIViewRepresentable {
     let folders: [URL]
+    var folderHoldings: [URL: String] = [:]
     /// The phone lists folders last-first (#782).
     var foldersReversed = false
     let assets: [AssetRef]
@@ -32,6 +33,8 @@
     let place: RustGridPlace
     /// The photo under a tap, with the tap point in window space.
     let onOpen: (AssetRef, CGRect) -> Void
+    /// A held photo's menu; none when empty.
+    var menuRows: (AssetRef) -> [PhotoMenuRow] = { _ in [] }
     let onOpenFolder: (URL) -> Void
 
     func makeUIView(context: Context) -> RustGridHostUIView {
@@ -40,6 +43,7 @@
 
     func updateUIView(_ view: RustGridHostUIView, context: Context) {
       view.onOpen = onOpen
+      view.menuRows = menuRows
       view.onOpenFolder = onOpenFolder
       view.showHeader(header, environment: context.environment)
       view.show(
@@ -48,6 +52,7 @@
         source: source,
         selectedID: selectedID, listing: listing,
         colorScheme: context.environment.colorScheme)
+      view.showHoldings(folderHoldings)
     }
 
     static func dismantleUIView(_ view: RustGridHostUIView, coordinator: ()) {
@@ -69,6 +74,10 @@
     private var listing: UInt64?
     private var displayLink: CADisplayLink?
     var onOpen: (AssetRef, CGRect) -> Void = { _, _ in }
+    var menuRows: (AssetRef) -> [PhotoMenuRow] = { _ in [] }
+    private let tap = UITapGestureRecognizer()
+    /// Stands for the held photo, which is drawn and not a view.
+    private let menuAnchor = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
     var onOpenFolder: (URL) -> Void = { _ in }
     private let feedback = UISelectionFeedbackGenerator()
     private var columnsFelt = 0
@@ -82,12 +91,13 @@
       scroller.contentInsetAdjustmentBehavior = .never
       scroller.alwaysBounceVertical = true
       scroller.delegate = self
-      let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+      tap.addTarget(self, action: #selector(tapped(_:)))
       tap.delegate = self
       scroller.addGestureRecognizer(tap)
       let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
       pinch.delegate = self
       scroller.addGestureRecognizer(pinch)
+      scroller.addInteraction(UIContextMenuInteraction(delegate: self))
       feeder.onMoved = { [weak self] in self?.followGrid() }
       header.onResize = { [weak self] old in self?.headerResized(from: old) }
       addSubview(canvas)
@@ -204,6 +214,8 @@
       follow()
     }
 
+    func showHoldings(_ holdings: [URL: String]) { feeder.folderHoldings = holdings }
+
     private func syncContentSize() {
       guard let grid = feeder.grid else { return }
       scroller.contentSize = CGSize(
@@ -284,6 +296,60 @@
       case nil:
         break
       }
+    }
+  }
+
+  extension RustGridHostUIView: UIContextMenuInteractionDelegate {
+    func contextMenuInteraction(
+      _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
+    ) -> UIContextMenuConfiguration? {
+      let rows = menuRows(at: interaction.location(in: canvas))
+      guard !rows.isEmpty else { return nil }
+      let menu = UIMenu(children: rows.map(\.menuAction))
+      return UIContextMenuConfiguration(actionProvider: { _ in menu })
+    }
+
+    /// The menu of the photo at a point of the canvas, which it selects.
+    func menuRows(at point: CGPoint) -> [PhotoMenuRow] {
+      guard let grid = feeder.grid, !grid.isZooming,
+        point.y >= header.layout.covered(at: offset)
+      else { return [] }
+      let index = grid.click(at: point)
+      feeder.noteSelection(index)
+      return feeder.asset(at: index).map(menuRows) ?? []
+    }
+
+    func contextMenuInteraction(
+      _ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
+      highlightPreviewForItemWithIdentifier identifier: any NSCopying
+    ) -> UITargetedPreview? {
+      anchorPreview(at: interaction.location(in: self))
+    }
+
+    func contextMenuInteraction(
+      _ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
+      dismissalPreviewForItemWithIdentifier identifier: any NSCopying
+    ) -> UITargetedPreview? {
+      anchorPreview(at: interaction.location(in: self))
+    }
+
+    private func anchorPreview(at point: CGPoint) -> UITargetedPreview {
+      let parameters = UIPreviewParameters()
+      parameters.backgroundColor = .clear
+      parameters.shadowPath = UIBezierPath()
+      return UITargetedPreview(
+        view: menuAnchor, parameters: parameters,
+        target: UIPreviewTarget(container: self, center: point))
+    }
+
+    /// Lifting the finger that opened the menu must not open the photo too.
+    func contextMenuInteraction(
+      _ interaction: UIContextMenuInteraction,
+      willDisplayMenuFor configuration: UIContextMenuConfiguration,
+      animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+      tap.isEnabled = false
+      tap.isEnabled = true
     }
   }
 #endif

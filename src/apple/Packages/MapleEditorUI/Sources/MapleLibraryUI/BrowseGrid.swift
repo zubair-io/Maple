@@ -187,7 +187,7 @@ public struct BrowseGrid: View {
   /// Thumbnail provider for normal (local) mode.
   @State var localProvider = ThumbnailProvider.local()
   @AppStorage(RustGridPreference.defaultsKey) private var useRustGrid = false
-  @State private var rustGridPlace = RustGridPlace()
+  @State var rustGridPlace = RustGridPlace()
 
   /// Drives the selective-paste sheet (#944) — a toggle per
   /// `AdjustmentGroup`, presented from the selection bar's "Paste
@@ -476,58 +476,6 @@ public struct BrowseGrid: View {
     // ScrollViewReader uses the element's `.id` as the scrollTo anchor.
     // ForEach inside PhotoGrid tags each element by `element.id` (AssetRef.ID),
     // which is the same value `vm.selectedID` holds — so scrollTo works.
-  }
-
-  /// The shared Rust grid (#6600, #6604): photos only. On the Mac a click
-  /// selects and a double-click or Return opens; on iPad a tap opens.
-  private func rustGrid(visibleAssets: [AssetRef]) -> some View {
-    let open = { (asset: AssetRef) in
-      vm.selectedID = asset.id
-      if !hostSlots.hostOpens(asset) { onOpenEditor?(asset) }
-    }
-    // The same folders, in the same order, as the SwiftUI grid's tiles.
-    let folders = hostSlots.showsSubfolders(in: vm) ? vm.subfolders : []
-    let hostHeader =
-      hostSlots.headerFolder(in: vm) == nil
-      ? nil
-      : AnyView(
-        VStack(alignment: .leading, spacing: 0) {
-          hostSlots.header(in: vm, keptWhileSelecting: true)
-        }
-        .padding(.top, 8)
-        .padding(.horizontal, header?.style.margin ?? 8))
-    #if os(macOS)
-      return RustPhotoGrid(
-        folders: folders,
-        assets: visibleAssets,
-        source: vm.currentSource,
-        selectedID: vm.selectedID,
-        provider: localProvider,
-        header: hostHeader,
-        listing: vm.listingGeneration,
-        place: rustGridPlace,
-        onSelect: { asset in vm.selectedID = asset.id },
-        onOpen: open,
-        onOpenFolder: { url in onNavigateFolder?(url) }
-      )
-    #else
-      return RustPhotoGrid(
-        folders: folders,
-        foldersReversed: isPhone,
-        assets: visibleAssets,
-        source: vm.currentSource,
-        selectedID: vm.selectedID,
-        provider: localProvider,
-        header: hostHeader,
-        listing: vm.listingGeneration,
-        place: rustGridPlace,
-        onOpen: { asset, frame in
-          guard let phone else { return open(asset) }
-          tapPhoneTile(asset, frame: frame, phone: phone)
-        },
-        onOpenFolder: { url in onNavigateFolder?(url) }
-      )
-    #endif
   }
 
   // MARK: - Overlay derivation

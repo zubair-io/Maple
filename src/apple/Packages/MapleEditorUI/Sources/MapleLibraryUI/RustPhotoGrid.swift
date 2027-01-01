@@ -6,7 +6,7 @@
 // drawing. `RustGridFeeder` keeps it fed with tiles from the same
 // ThumbnailProvider the SwiftUI grid uses; each platform's host view owns the
 // CAMetalLayer, scrolling and input. Sub-folders come first, as the
-// `FolderTile` design the host draws itself (#6628, #6688). First cut: no badges, context menus, drag,
+// `FolderTile` design the host draws itself (#6628, #6688). First cut: no badges, drag, a menu only on iOS,
 // multi-select or accessibility per tile — the SwiftUI grid stays the
 // default for those, and stands in while photos are being selected (#6858).
 
@@ -86,6 +86,10 @@ final class RustGridFeeder {
       keep(previous: folders.map { _ in nil } + photos.map { $0 })
     }
   }
+  /// What each folder holds, such as "3 photos", once counted.
+  var folderHoldings: [URL: String] = [:] {
+    didSet { if folderHoldings != oldValue { redrawFolders(heldBefore: oldValue) } }
+  }
   private(set) var selectedID: AssetRef.ID?
   private var revealPending = false
   private var staysPut = false
@@ -139,6 +143,22 @@ final class RustGridFeeder {
     wholes.stopAll()
     grid?.setItems(folders: folders.count, photos: assets.count)
     revealPending = true
+  }
+
+  private func startFolder(_ index: Int, url: URL, side: Int) {
+    loads.startFolder(
+      index, url: url, holding: folderHoldings[url], side: side, colorScheme: colorScheme)
+  }
+
+  private func redrawFolders(heldBefore: [URL: String]) {
+    guard let grid else { return }
+    for (index, url) in folders.enumerated() where heldBefore[url] != folderHoldings[url] {
+      if loads.isLoading(index) {
+        startFolder(index, url: url, side: grid.cell)
+      } else {
+        grid.reload(index)
+      }
+    }
   }
 
   private func keep(previous: [Int?]) {
@@ -329,7 +349,7 @@ final class RustGridFeeder {
     while let index = grid.nextRequest() {
       switch item(at: index) {
       case .folder(let url):
-        loads.startFolder(index, url: url, side: grid.cell, colorScheme: colorScheme)
+        startFolder(index, url: url, side: grid.cell)
       case .photo(let asset):
         let item = PhotoGridItem(local: asset, source: source, overlays: .init())
         loads.startPhoto(index, source: item.thumbnailSource, side: grid.cell)

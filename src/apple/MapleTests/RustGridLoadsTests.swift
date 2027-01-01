@@ -240,4 +240,27 @@ final class RustGridLoadsTests: XCTestCase {
     await run(feeder, "all photos") { loads.count == 0 }
     XCTAssertEqual(photos.asked.count, 40)
   }
+
+  func testAFolderShowsItsNameUntilItIsCounted() async throws {
+    let (feeder, loads) = makeGrid(try Photos(), showing: [])
+    let folders = ["one", "two"].map { URL(fileURLWithPath: "/tmp/rust-loads/\($0)") }
+    feeder.show(folders: folders, photos: [], source: nil, selectedID: nil)
+    await run(feeder, "both names") { loads.standInsShown == 2 }
+    XCTAssertEqual(loads.count, 2)
+    feeder.folderHoldings = [folders[0]: "3 photos"]
+    await run(feeder, "the counted folder") { loads.count == 1 }
+    feeder.folderHoldings = [folders[0]: "3 photos", folders[1]: "Empty"]
+    await run(feeder, "the other folder") { loads.count == 0 }
+  }
+
+  func testAFoldersTileSaysWhatItHolds() async throws {
+    let folder = URL(fileURLWithPath: "/tmp/rust-loads/one")
+    let tile = { (holding: String?) in
+      await RustGridFolderTile.rgba(for: folder, holding: holding, side: 180, colorScheme: .dark)
+    }
+    let uncounted = await tile(nil)
+    let counted = await tile("3 photos")
+    XCTAssertNotNil(counted)
+    XCTAssertNotEqual(uncounted, counted)
+  }
 }

@@ -22,15 +22,22 @@ extension BrowseGrid {
     /// active selection like the trash/reveal items do.
     @ViewBuilder
     func renameMenuItem(for asset: AssetRef, renameCtx: AssetRenameContext) -> some View {
-        if let reason = renameCtx.unsupportedReason(asset) {
-            Text(reason)
-        } else {
-            Button {
-                renameCtx.begin(asset)
-            } label: {
-                Label("Rename…", systemImage: "pencil")
+        let row = renameRow(for: asset, renameCtx: renameCtx)
+        if let action = row.action {
+            Button(action: action) {
+                Label(row.title, systemImage: row.symbol)
             }
-            .accessibilityIdentifier("browseGrid.rename.\(asset.displayName)")
+            .accessibilityIdentifier(row.identifier)
+        } else {
+            Text(row.title)
         }
+    }
+
+    func renameRow(for asset: AssetRef, renameCtx: AssetRenameContext) -> PhotoMenuRow {
+        let reason = renameCtx.unsupportedReason(asset)
+        return PhotoMenuRow(
+            title: reason ?? "Rename…", symbol: "pencil",
+            identifier: "browseGrid.rename.\(asset.displayName)",
+            action: reason == nil ? { renameCtx.begin(asset) } : nil)
     }
 }

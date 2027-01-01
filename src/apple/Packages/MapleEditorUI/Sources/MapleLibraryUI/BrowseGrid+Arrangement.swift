@@ -66,6 +66,23 @@ extension BrowseGrid {
     #endif
   }
 
+  #if os(iOS)
+    /// The same menu for the Rust grid, which opens it itself.
+    func photoMenuRows(for asset: AssetRef) -> [PhotoMenuRow] {
+      [
+        assetRename.map { renameRow(for: asset, renameCtx: $0) },
+        onTrashAssets.map { trashRow(for: asset, onTrashAssets: trashFromMenu($0)) },
+      ].compactMap { $0 }
+    }
+  #endif
+
+  /// A phone asks first.
+  private func trashFromMenu(
+    _ onTrashAssets: @escaping ([AssetRef.ID]) -> Void
+  ) -> ([AssetRef.ID]) -> Void {
+    isPhone ? { trashCandidates = $0 } : onTrashAssets
+  }
+
   /// A photo's right-click menu (#2653, #2658), shared by the grid and the
   /// List; nil when no item applies.
   func cellContextMenu(for asset: AssetRef) -> AnyView? {
@@ -96,8 +113,7 @@ extension BrowseGrid {
           renameMenuItem(for: asset, renameCtx: assetRename)
         }
         if let onTrashAssets {
-          trashMenuItem(
-            for: asset, onTrashAssets: isPhone ? { trashCandidates = $0 } : onTrashAssets)
+          trashMenuItem(for: asset, onTrashAssets: trashFromMenu(onTrashAssets))
         }
         #if os(macOS)
           if showReveal {
