@@ -51,18 +51,36 @@ import XCTest
         sidebar.tap()
         try assertHead(app, folder: directory.lastPathComponent)
         sidebar.tap()
+        assertGridTakesKeys(app)
         assertFilterKeepsItsKeys(app)
         app.terminate()
       }
     }
 
-    /// P, X and the digits flag and rate a selected photo, but not while the filter has the keyboard.
-    private func assertFilterKeepsItsKeys(_ app: XCUIApplication) {
+    /// A hardware keyboard flags and rates the photo you come back from (#6968).
+    private func assertGridTakesKeys(_ app: XCUIApplication) {
       // A tap opens the photo; coming back leaves it selected.
-      app.buttons["thumb-rgb-gradient"].tap()
+      let photo = app.buttons["thumb-rgb-gradient"]
+      photo.tap()
       let back = app.buttons["Back to photos"].firstMatch
       XCTAssertTrue(back.waitForExistence(timeout: 10))
       back.tap()
+      XCTAssertTrue(photo.waitForExistence(timeout: 10))
+      for (key, spoken) in [
+        ("p", "rgb-gradient, picked"), ("1", "rgb-gradient, picked, 1 star"),
+        ("u", "rgb-gradient, 1 star"), ("0", "rgb-gradient"),
+      ] {
+        app.typeKey(key, modifierFlags: [])
+        let marked = expectation(
+          // A saved flag or rating also reads as an edit.
+          for: NSPredicate(format: "label IN %@", [spoken, "\(spoken), edited"]),
+          evaluatedWith: photo)
+        wait(for: [marked], timeout: 10)
+      }
+    }
+
+    /// The filter keeps the letters and digits typed into it.
+    private func assertFilterKeepsItsKeys(_ app: XCUIApplication) {
       let field = app.descendants(matching: .any)["browse-query-field"].firstMatch
         .textFields.firstMatch
       XCTAssertTrue(field.waitForExistence(timeout: 10))

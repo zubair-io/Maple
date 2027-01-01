@@ -89,50 +89,16 @@ struct BrowseKeyboardShortcuts: ViewModifier {
   func body(content: Content) -> some View {
     content
       // Arrow navigation
-      .onKeyPress(.rightArrow) {
-        guard takesKeys else { return .ignored }
-        vm.selectNext(in: visibleAssets)
-        return .handled
-      }
-      .onKeyPress(.leftArrow) {
-        guard takesKeys else { return .ignored }
-        vm.selectPrev(in: visibleAssets)
-        return .handled
-      }
-      .onKeyPress(.downArrow) {
-        guard takesKeys else { return .ignored }
-        if movesByLine, vm.selectOnNextLine(forward: true, in: visibleAssets) { return .handled }
-        guard movesByRow else { return .ignored }
-        vm.selectNext(in: visibleAssets)
-        return .handled
-      }
-      .onKeyPress(.upArrow) {
-        guard takesKeys else { return .ignored }
-        if movesByLine, vm.selectOnNextLine(forward: false, in: visibleAssets) { return .handled }
-        guard movesByRow else { return .ignored }
-        vm.selectPrev(in: visibleAssets)
-        return .handled
-      }
+      .onKeyPress(.rightArrow) { selectNext() }
+      .onKeyPress(.leftArrow) { selectPrev() }
+      .onKeyPress(.downArrow) { moveDown() }
+      .onKeyPress(.upArrow) { moveUp() }
       // #2638: inline rename entry point. Single-select only — Enter
       // during multi-select has no one obvious target and multi-asset
       // rename isn't this ticket's scope (batch rename is #2639).
       // `.ignored` when there's nothing to act on so this doesn't
       // swallow Enter for some other in-focus control.
-      .onKeyPress(.return) {
-        guard takesKeys else { return .ignored }
-        if movesByRow, let onOpenSelected, !vm.isSelecting, vm.selectedID != nil {
-          onOpenSelected()
-          return .handled
-        }
-        guard !vm.isSelecting,
-          let asset = visibleAssets.first(where: { $0.id == vm.selectedID }),
-          let assetRename
-        else {
-          return .ignored
-        }
-        assetRename.begin(asset)
-        return .handled
-      }
+      .onKeyPress(.return) { pressReturn() }
       // Star ratings 1-5
       .onKeyPress("1") {
         guard takesKeys else { return .ignored }
@@ -195,6 +161,76 @@ struct BrowseKeyboardShortcuts: ViewModifier {
         onPasteAdjustments()
         return .handled
       }
+      #if os(iOS)
+        .background {
+          BrowseGridKeys(keys: takesKeys ? hardwareKeys : [], selectedID: vm.selectedID)
+        }
+      #endif
+  }
+
+  #if os(iOS)
+    private var hardwareKeys: [BrowseGridKeys.Key] {
+      var keys: [BrowseGridKeys.Key] = [
+        .init(input: UIKeyCommand.inputRightArrow) { _ = selectNext() },
+        .init(input: UIKeyCommand.inputLeftArrow) { _ = selectPrev() },
+        .init(input: UIKeyCommand.inputDownArrow) { _ = moveDown() },
+        .init(input: UIKeyCommand.inputUpArrow) { _ = moveUp() },
+        .init(input: "\r") { _ = pressReturn() },
+        .init(input: "p") { setFlag(.pick) },
+        .init(input: "x") { setFlag(.reject) },
+        .init(input: "u") { setFlag(.none) },
+      ]
+      keys += (0...5).map { stars in .init(input: "\(stars)") { setStars(stars) } }
+      if let onCopyAdjustments {
+        keys.append(.init(input: "c", modifiers: .command, action: onCopyAdjustments))
+      }
+      if let onPasteAdjustments {
+        keys.append(.init(input: "v", modifiers: .command, action: onPasteAdjustments))
+      }
+      return keys
+    }
+  #endif
+
+  private func selectNext() -> KeyPress.Result {
+    guard takesKeys else { return .ignored }
+    vm.selectNext(in: visibleAssets)
+    return .handled
+  }
+
+  private func selectPrev() -> KeyPress.Result {
+    guard takesKeys else { return .ignored }
+    vm.selectPrev(in: visibleAssets)
+    return .handled
+  }
+
+  private func moveDown() -> KeyPress.Result {
+    guard takesKeys else { return .ignored }
+    if movesByLine, vm.selectOnNextLine(forward: true, in: visibleAssets) { return .handled }
+    guard movesByRow else { return .ignored }
+    vm.selectNext(in: visibleAssets)
+    return .handled
+  }
+
+  private func moveUp() -> KeyPress.Result {
+    guard takesKeys else { return .ignored }
+    if movesByLine, vm.selectOnNextLine(forward: false, in: visibleAssets) { return .handled }
+    guard movesByRow else { return .ignored }
+    vm.selectPrev(in: visibleAssets)
+    return .handled
+  }
+
+  private func pressReturn() -> KeyPress.Result {
+    guard takesKeys else { return .ignored }
+    if movesByRow, let onOpenSelected, !vm.isSelecting, vm.selectedID != nil {
+      onOpenSelected()
+      return .handled
+    }
+    guard !vm.isSelecting,
+      let asset = visibleAssets.first(where: { $0.id == vm.selectedID }),
+      let assetRename
+    else { return .ignored }
+    assetRename.begin(asset)
+    return .handled
   }
 
   private func setStars(_ n: Int) {
