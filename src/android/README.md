@@ -27,7 +27,7 @@ SMB client and credential manager are outside the Android scope.
 - **Side** (wide windows): the panel beside a column of tools, floating over the photo.
 - **Stacked** (upright, 760 dp and wider): the panel in two columns above a row of tools.
 - **Ruler** (narrower than 760 dp): one tape ruler, a strip of slider names and the tools
-  below the photo.
+  over the photo's foot.
 - **Short** (sideways, up to 560 dp tall): the ruler and tools in a column beside the photo.
 
 A half-open foldable puts the same panel and tools on its second pane. Tone Curve, Film
@@ -35,7 +35,13 @@ Look, Geometry, Mask, Heal and Presets open from More. Pressing the open tool, o
 panel's chevron, folds the panel. While a slider moves, everything but that slider and the
 histogram fades. Changed values and edited tools are marked in amber. On the ruler,
 holding still before dragging moves four times finer and a double tap resets the value.
-The canvas makes room for the controls while Crop, Mask or Heal has handles on the photo.
+The photo fills the window and keeps its place between Preview and the editor. The canvas
+makes room for the controls only while Crop, Mask or Heal has handles on the photo.
+
+There is no Close button in Preview or the editor. The path line (`ui/PhotoPathLine.kt`)
+runs along the foot of both: the camera and the folders go back to the grid, and in the
+editor the photo's name goes back to Preview. Below 760 dp it starts at the photo's own
+folder. Back still goes one step, and leaving waits until the edits are saved.
 The design's Auto button is left out: Android has no automatic tone yet.
 
 ## Tone curves
@@ -116,7 +122,8 @@ cells come from `browseCells`: folder tiles, then each section's heading and its
 justified lines at their own shapes. Dates, cameras and shapes come from the files' headers
 through `PhotoFactsReader`; photos not read yet wait in a last group. From 560 dp the days
 stand in a gutter beside their photos. The path along the foot leads back up, and its camera
-opens the sources, which stay pinned from 760 dp. The Rust grid option draws its square tiles
+opens the sources, which stay pinned from 760 dp. An amber dot on a photo means it has edits
+or marks saved. The Rust grid option draws its square tiles
 under the same head, without sections.
 
 **Move to** asks for a folder with the system picker and moves the checked photos there

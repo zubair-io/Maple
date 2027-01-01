@@ -71,7 +71,7 @@ enum class BrowseSort(val label: String, val startsHigh: Boolean = false) {
     Changed("Changed", startsHigh = true),
 }
 
-data class PhotoCulling(val pick: Int = 0, val rating: Int = 0) {
+data class PhotoCulling(val pick: Int = 0, val rating: Int = 0, val edited: Boolean = false) {
     fun matches(filter: BrowseFilter): Boolean =
         when (filter) {
             BrowseFilter.All -> true
@@ -83,7 +83,7 @@ data class PhotoCulling(val pick: Int = 0, val rating: Int = 0) {
 }
 
 fun cullingOf(document: XmpDocument): PhotoCulling =
-    PhotoCulling(flagToPick(document.attribute("papp:Flag")), document.rating)
+    PhotoCulling(flagToPick(document.attribute("papp:Flag")), document.rating, !document.isBlank)
 
 internal fun applyBrowseCulling(
     photos: List<Photo>,

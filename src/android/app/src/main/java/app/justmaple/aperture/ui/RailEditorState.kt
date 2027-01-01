@@ -15,7 +15,7 @@ internal enum class RailLayout {
     Side,
     /** Upright tablets: the panel above a row of tools, floating over the photo. */
     Stacked,
-    /** Phones: the ruler and tools fill the bottom, and the photo ends where they begin. */
+    /** Phones: the ruler and tools lie over the photo's foot. */
     Ruler,
     /** Phones on their side: the ruler and tools in a trailing column. */
     Short;
@@ -36,7 +36,7 @@ internal enum class RailLayout {
 
     fun panelMaxHeight(height: Dp): Dp =
         when (this) {
-            Side -> min(560.dp, height - railSideTop(height) - 16.dp)
+            Side -> min(560.dp, height - railSideTop(height) - PATH_LINE_HEIGHT - 8.dp)
             Stacked -> min(460.dp, height * .46f)
             Ruler -> min(340.dp, height * .42f)
             Short -> max(height - 56.dp - RAIL_ITEM_HEIGHT, 1.dp)
@@ -61,7 +61,7 @@ internal val EDITOR_HEADER_CLEARANCE = 76.dp
 
 internal fun railSideTop(height: Dp): Dp {
     val rail = RAIL_ITEM_HEIGHT * RailTool.entries.size + RAIL_PADDING * 2
-    return max(EDITOR_HEADER_CLEARANCE, min(height / 2 - 149.dp, height - rail - 16.dp))
+    return max(EDITOR_HEADER_CLEARANCE, min(height / 2 - 149.dp, height - rail - PATH_LINE_HEIGHT - 8.dp))
 }
 
 /** What the editor shows. It outlives folding, rotation and a change of photo. */

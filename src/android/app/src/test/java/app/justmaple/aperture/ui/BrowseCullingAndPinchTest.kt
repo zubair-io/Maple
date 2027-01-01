@@ -102,9 +102,9 @@ class BrowseCullingAndPinchTest {
             cullingOf(
                 XmpDocument().withAttribute("papp:Flag", "pick").withAttribute("xmp:Rating", "4")
             )
-        assertEquals(PhotoCulling(1, 4), picked)
+        assertEquals(PhotoCulling(1, 4, edited = true), picked)
         val rejected = cullingOf(XmpDocument().withAttribute("papp:Flag", "reject"))
-        assertEquals(PhotoCulling(-1, 0), rejected)
+        assertEquals(PhotoCulling(-1, 0, edited = true), rejected)
         assertEquals(PhotoCulling(), cullingOf(XmpDocument()))
     }
 

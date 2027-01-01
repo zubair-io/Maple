@@ -32,6 +32,10 @@ private constructor(
     val original: String
         get() = source.xml
 
+    /** Nothing was ever written for the photo, and nothing is waiting to be. */
+    val isBlank: Boolean
+        get() = original == EMPTY && changes.isEmpty() && curves.isEmpty() && edits.isEmpty()
+
     // Scalar revisions share the immutable parse, including across undo/redo.
     private class ParsedSource(val xml: String) {
         private val scopes = validate(xml).let { descriptions(xml) }

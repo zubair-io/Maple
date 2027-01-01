@@ -85,7 +85,7 @@ class PreviewBarTest {
     }
 
     @Test
-    fun aWideWindowKeepsMoreInTheBarAndAPhoneBesideClose() {
+    fun aWideWindowKeepsMoreInTheBarAndAPhoneAtTheTop() {
         assertEquals(listOf(false, true, true, true),
             listOf(PreviewBarLayout.Phone, PreviewBarLayout.Short, PreviewBarLayout.Tablet, PreviewBarLayout.Roomy).map { it.holdsMore })
         val model = showSurface()
@@ -94,7 +94,7 @@ class PreviewBarTest {
         val star = compose.onNodeWithContentDescription("Rate 5 stars").fetchSemanticsNode().boundsInRoot
         assertTrue(star.right <= more.left && more.right <= edit.left)
         assertTrue(more.top < edit.bottom && more.bottom > edit.top)
-        compose.onNodeWithTag("photo-header").onChildren().assertCountEquals(1)
+        compose.onNodeWithTag("photo-header").assertDoesNotExist()
         compose.onNodeWithTag("canvas-zoom-indicator").assertDoesNotExist()
         assertEquals(PhotoMode.Preview, model.state.value.mode)
     }

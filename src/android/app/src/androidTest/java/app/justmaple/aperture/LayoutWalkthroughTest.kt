@@ -127,10 +127,10 @@ class LayoutWalkthroughTest {
         }
         compose.onNodeWithContentDescription("Undo").performClick()
         assertEquals(0f, model.state.value.values.getValue("exposure"))
-        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithContentDescription("Open ${source.name}").performClick()
         compose.waitUntil(30_000) { model.state.value.mode == PhotoMode.Preview }
         compose.onNodeWithContentDescription("Edit").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithContentDescription("Back to photos").performClick()
         compose.waitUntil(30_000) { model.state.value.mode == PhotoMode.Browse }
         compose.onNodeWithTag("browse-more").performClick()
         compose.onNodeWithTag("browse-settings").performScrollTo().performClick()

@@ -27,57 +27,69 @@ import androidx.compose.ui.unit.sp
 import app.justmaple.aperture.data.Folder
 import app.justmaple.aperture.generated.TransitTokens
 
+internal val PATH_LINE_HEIGHT = 56.dp
+
+/** A place on the path line. The last one is where you are, and isn't pressed. */
+internal class PathStep(val name: String, val onOpen: () -> Unit = {})
+
 /** The path along the foot: the camera opens or closes the sources, then each folder down to the open one. */
 @Composable
-internal fun BrowsePathLine(trail: List<Folder>, onSources: () -> Unit, onFolder: (Folder) -> Unit, modifier: Modifier = Modifier) {
-    val scroll = rememberScrollState()
-    LaunchedEffect(trail, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
-    Row(
-        modifier.fillMaxWidth()
-            .background(MapleColors.surface)
+internal fun BrowsePathLine(trail: List<Folder>, onSources: () -> Unit, onFolder: (Folder) -> Unit, modifier: Modifier = Modifier) =
+    PathLine(
+        trail.map { folder -> PathStep(folder.name) { onFolder(folder) } }.ifEmpty { listOf(PathStep("Photos")) },
+        "Sources",
+        onSources,
+        modifier.background(MapleColors.surface)
             .drawBehind { drawRect(MapleColors.border, size = Size(size.width, 1.dp.toPx())) }
-            .height(56.dp)
-            .padding(horizontal = 12.dp)
             .testTag("browse-path-line"),
+        before = TransitTokens.ink_3,
+    )
+
+@Composable
+internal fun PathLine(steps: List<PathStep>, cameraLabel: String, onCamera: () -> Unit, modifier: Modifier, before: Float) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(steps.map { it.name }, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+    Row(
+        modifier.fillMaxWidth().height(PATH_LINE_HEIGHT).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MuiIconButton("Sources", Icons.Outlined.PhotoCamera, onClick = onSources)
+        MuiIconButton(cameraLabel, Icons.Outlined.PhotoCamera, onClick = onCamera)
         Row(Modifier.horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
-            trail.dropLast(1).forEach { folder ->
+            for (step in steps.dropLast(1)) {
                 Crumb(
-                    folder.name,
-                    Modifier.clickable(role = Role.Button) { onFolder(folder) }
-                        .semantics { contentDescription = "Open ${folder.name}" },
-                    open = false,
+                    step.name,
+                    Modifier.clickable(role = Role.Button, onClick = step.onOpen)
+                        .semantics { contentDescription = "Open ${step.name}" },
+                    alpha = before,
                 )
                 Icon(
                     Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     null,
                     Modifier.size(16.dp),
-                    tint = MapleColors.ink.copy(alpha = TransitTokens.ink_3),
+                    tint = MapleColors.ink.copy(alpha = before),
                 )
             }
             Crumb(
-                trail.lastOrNull()?.name ?: "Photos",
+                steps.last().name,
                 Modifier.drawBehind {
                     val line = 2.dp.toPx()
                     drawRect(MapleColors.active, Offset(0f, size.height - line), Size(size.width, line))
                 },
-                open = true,
+                here = true,
             )
         }
     }
 }
 
 @Composable
-private fun Crumb(name: String, modifier: Modifier, open: Boolean) =
+private fun Crumb(name: String, modifier: Modifier, here: Boolean = false, alpha: Float = 1f) =
     Box(modifier.fillMaxHeight().padding(horizontal = 6.dp), Alignment.Center) {
         Text(
             name,
             letterSpacing = 0.sp,
-            color = MapleColors.ink.copy(alpha = if (open) 1f else TransitTokens.ink_3),
+            color = MapleColors.ink.copy(alpha = alpha),
             fontFamily = Lato,
-            fontWeight = if (open) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (here) FontWeight.Bold else FontWeight.Normal,
             fontSize = 15.sp,
             maxLines = 1,
         )
