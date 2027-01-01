@@ -18,11 +18,13 @@ struct RailEditorChrome: View {
 
   @State private var isFolded = false
   @State private var dragged: Tool?
+  @Environment(\.editorShadesFoot) private var shadesFoot
 
   var body: some View {
     GeometryReader { geometry in
       let layout = RailEditorLayout(size: geometry.size)
       ZStack {
+        if shadesFoot { footShade(over: geometry.safeAreaInsets.bottom) }
         // A hidden panel shows no value, so the photo does.
         if isFolded { EditorValueHUD(state: state) }
         scopes(layout)
@@ -41,8 +43,22 @@ struct RailEditorChrome: View {
       }
     }
     .tint(MuiTokens.primary)
+    .preference(key: PhotoChromeOpacityKey.self, value: dragged == nil ? 1 : 0)
     .animation(.easeOut(duration: 0.16), value: dragged)
     .onChange(of: state.armedTool) { isFolded = false }
+  }
+
+  /// Starts one line's height above the host's own line, under every control.
+  private func footShade(over foot: CGFloat) -> some View {
+    LinearGradient(
+      colors: [MuiTokens.bg.opacity(0), MuiTokens.bg.opacity(0.86)],
+      startPoint: .top, endPoint: .bottom
+    )
+    .frame(height: foot + 56)
+    .frame(maxHeight: .infinity, alignment: .bottom)
+    .ignoresSafeArea(edges: [.horizontal, .bottom])
+    .opacity(dragged == nil ? 1 : 0)
+    .allowsHitTesting(false)
   }
 
   @ViewBuilder private func controls(_ layout: RailEditorLayout, in size: CGSize) -> some View {

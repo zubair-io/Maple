@@ -81,6 +81,8 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   /// Preview's back button — returns to the browse grid (`mode = .browse`).
   /// Fast Preview §1.
   var onPreviewDismiss: () -> Void = {}
+  /// The path line's way from an open photo to a folder's grid.
+  var onLeavePhoto: (URL?) -> Void = { _ in }
   /// M2: called when the user taps "Merge to Panorama…" from BrowseGrid
   /// (forwarded from AppShellCenterColumn → BrowseGrid → More).
   var onMergePanorama: (() -> Void)? = nil
@@ -235,6 +237,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
       onEditorSelectAsset: onEditorSelectAsset,
       onPreviewEdit: onPreviewEdit,
       onPreviewDismiss: onPreviewDismiss,
+      onLeavePhoto: onLeavePhoto,
       onMergePanorama: onMergePanorama,
       onEditMetadata: onEditMetadata,
       onBatchRename: onBatchRename,

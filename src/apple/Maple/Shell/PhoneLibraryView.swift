@@ -115,10 +115,14 @@ import MapleLibraryUI
       .toolbar(.hidden, for: .navigationBar)
     }
 
+    /// The head of the folder the open photo or drone belongs to.
+    private var topHeader: BrowseHeaderModel {
+      header(LibraryDestination.folderLevels(in: libraryPath).last)
+    }
+
     private func drone(_ model: DroneImportModel) -> some View {
-      let folder = LibraryDestination.folderLevels(in: libraryPath).last
-      return DroneImportScreen(
-        model: model, header: header(folder), isPhone: true, trail: activeBrowseVM.folderTrail
+      DroneImportScreen(
+        model: model, header: topHeader, isPhone: true, trail: activeBrowseVM.folderTrail
       )
       .toolbar(.hidden, for: .navigationBar)
     }
@@ -141,6 +145,15 @@ import MapleLibraryUI
         onClose: {
           withTransaction(\.disablesAnimations, true) {
             libraryPath = LibraryDestination.closingEditor(in: libraryPath)
+          }
+        },
+        folders: activeBrowseVM.folderTrail,
+        folderTitle: topHeader.title,
+        onLeave: { folder in
+          if let folder {
+            topHeader.onOpenAncestor?(folder)
+          } else {
+            libraryPath = LibraryDestination.folderEntries(in: libraryPath)
           }
         },
         sessions: $sessions,

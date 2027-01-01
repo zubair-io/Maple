@@ -162,6 +162,7 @@ extension AppShell {
       },
       // Fast Preview §1: Preview's back returns to the browse grid.
       onPreviewDismiss: { mode = .browse },
+      onLeavePhoto: { leavePhoto(to: $0) },
       // M2 panorama merge (#1236).
       onMergePanorama: { openPanoramaMerge() },
       // M4 batch metadata editor (#1629).
@@ -307,6 +308,15 @@ extension AppShell {
         }
       #endif
     }
+  }
+
+  /// The path line's way from Preview or the editor to a folder's grid.
+  private func leavePhoto(to folder: URL?) {
+    if mode == .editing, let session = selectedSession {
+      Task { await session.persistDisplayPreviewOnExit() }
+    }
+    mode = .browse
+    if let folder { navigateFolder(folder) }
   }
 
   /// Shared between the Mac/iPad NavigationSplitView and the iPhone

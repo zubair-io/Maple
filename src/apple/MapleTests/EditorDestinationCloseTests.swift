@@ -83,6 +83,7 @@
           EditorDestination(
             asset: ref, filmstripAssets: [ref], filmstripSource: nil, onSelectAsset: { _ in },
             makeEditSession: { EditSession(asset: $0) }, onClose: {},
+            folders: [], folderTitle: "Photos", onLeave: { _ in },
             sessions: $sessions, sessionBuffer: buffer, closing: phone.closing
           )
           .id(ref.id)

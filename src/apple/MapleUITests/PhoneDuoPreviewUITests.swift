@@ -77,15 +77,15 @@ import XCTest
       XCTAssertTrue(panel.isHittable, "Info panel is covered")
     }
 
-    /// Close and the bar share the opening reveal's opacity gate, so once
-    /// Close is visible the bar is settled. Below 760 pt the stars and Edit
+    /// The path line and the bar share the opening reveal's opacity gate, so
+    /// once the line is visible the bar is settled. Below 760 pt the stars and Edit
     /// take their own row under the title.
     private func assertLayoutFollowsWidth(
       _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
     ) {
       XCTAssertTrue(
         app.buttons["preview-back"].waitForExistence(timeout: 5),
-        "Preview's Close never appeared", file: file, line: line)
+        "Preview's path line never appeared", file: file, line: line)
       XCTAssertTrue(
         app.descendants(matching: .any)["preview-filmstrip"].exists,
         "The bar's filmstrip", file: file, line: line)

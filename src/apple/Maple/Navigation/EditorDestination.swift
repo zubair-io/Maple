@@ -31,6 +31,12 @@ import MapleLibraryUI
     /// Back to the Preview beneath, which keeps the canvas and header in
     /// place, so the host closes without a stack slide.
     let onClose: () -> Void
+    /// The folders down to the photo's own, for the path line; empty where
+    /// the source has none, and then `folderTitle` names it.
+    let folders: [URL]
+    let folderTitle: String
+    /// Leaves for the grid of the folder pressed, nil for the photo's own.
+    let onLeave: (URL?) -> Void
     @Binding var sessions: [AssetRef.ID: EditSession]
     let sessionBuffer: BrowseSessionBuffer<AssetRef.ID, EditSession>
 
@@ -62,6 +68,12 @@ import MapleLibraryUI
             filmstripAssets: filmstripAssets,
             onSelectAsset: onSelectAsset,
             filmstripSource: filmstripSource
+          )
+          .photoPathLine(
+            PhotoPath(
+              folders: folders, folderTitle: folderTitle, photo: asset.displayName,
+              onFolder: onLeave, onPreview: { closeToPreview() }),
+            isBusy: state.session.workflow.isBusy
           )
           .environment(\.editorArrangement, .rail)
           .environment(\.editorIsClosing, closing.isUnderWay)
