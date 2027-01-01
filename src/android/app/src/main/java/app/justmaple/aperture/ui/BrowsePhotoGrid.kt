@@ -112,7 +112,7 @@ internal fun PhotoGrid(
     AndroidView({ SurfaceView(it).apply { holder.addCallback(host) } }, Modifier.fillMaxSize())
     GridTouch(host, open, toggle) {
         FolderRows(rows, across, counts, host, tall, layout, model::browse)
-        Headings(plan?.headings.orEmpty(), host, rows.size * FOLDER_ROW, tall, layout.margin) { id ->
+        Headings(plan?.headings.orEmpty(), host, rows.size * FOLDER_ROW, tall, layout) { id ->
             folded = if (id in folded) folded - id else folded + id
         }
         for (node in host.nodes) key(node.photo.key) {
@@ -218,7 +218,8 @@ private fun FolderRows(
 /** The headings stand between the plan's lines, so they fade while a zoom has the photos anywhere else. */
 @Composable
 private fun Headings(
-    headings: List<GridHeading>, host: BrowseGridHost, head: Float, height: Float, margin: Dp, onFold: (String) -> Unit,
+    headings: List<GridHeading>, host: BrowseGridHost, head: Float, height: Float, layout: BrowseLayout,
+    onFold: (String) -> Unit,
 ) {
     val seen by animateFloatAsState(if (host.placed) 1f else 0f)
     if (!host.placed && seen == 0f) return
@@ -227,11 +228,11 @@ private fun Headings(
         val heading = headings[index]
         key(heading.section.id) {
             Box(
-                Modifier.offset(margin, (head + heading.y).dp)
+                Modifier.offset(layout.margin, (head + heading.y).dp)
                     .size(heading.width.dp, heading.height.dp)
                     .graphicsLayer { alpha = seen }
             ) {
-                BrowseSectionHeading(heading.section, heading.beside, heading.folded) { onFold(heading.section.id) }
+                BrowseSectionHeading(heading.section, heading.beside, !layout.roomy, heading.folded) { onFold(heading.section.id) }
             }
         }
     }
