@@ -158,7 +158,7 @@ extension AppShell {
       onPreviewEdit: { asset in
         browseVM.selectedID = asset.id
         ensureSession(for: asset)
-        mode = .editing
+        mode = AppShellVM.editingMode(for: asset)
       },
       // Fast Preview §1: Preview's back returns to the browse grid.
       onPreviewDismiss: { mode = .browse },

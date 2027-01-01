@@ -45,6 +45,15 @@
         [.preview(second), .edit(second)])
     }
 
+    func testPickingAMovieInTheEditorLandsOnItsPreview() {
+      let photo = AssetRef.preview(displayName: "IMG_0001.dng")
+      let movie = AssetRef(url: URL(fileURLWithPath: "/a/MOV_0001.MP4"))
+
+      XCTAssertEqual(
+        LibraryDestination.replacingAsset(in: [.preview(photo), .edit(photo)], with: movie),
+        [.preview(movie)])
+    }
+
     func testClosingEditorLandsOnPreview() {
       let asset = AssetRef.preview(displayName: "IMG_0001.dng")
 

@@ -66,6 +66,12 @@
       path.compactMap(\.folderLevel)
     }
 
+    /// The editor for `asset`; nil for a movie, which it can't open and
+    /// Preview plays.
+    static func editor(for asset: AssetRef) -> LibraryDestination? {
+      asset.isVideo ? nil : .edit(asset)
+    }
+
     /// The path with the open photo (Preview and Editor) dropped, keeping the
     /// folder the user is in.
     static func folderEntries(in path: [LibraryDestination]) -> [LibraryDestination] {
@@ -100,13 +106,14 @@
 
     /// Switching an editor-filmstrip photo must update the Preview beneath
     /// it too, so Back shows the newly edited photo rather than the old one.
+    /// The editor can't open a movie, so picking one leaves it for Preview.
     static func replacingAsset(
       in path: [LibraryDestination], with asset: AssetRef
     ) -> [LibraryDestination] {
-      path.map { destination in
+      path.compactMap { destination in
         switch destination {
         case .preview: return .preview(asset)
-        case .edit: return .edit(asset)
+        case .edit: return editor(for: asset)
         case .folder, .drone: return destination
         }
       }

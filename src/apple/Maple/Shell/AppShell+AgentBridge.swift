@@ -15,7 +15,7 @@ extension AppShell {
     }
     agentBrowseAdapter.openPhotoHandler = { asset in
       openEditor(for: asset)
-      mode = .editing
+      mode = AppShellVM.editingMode(for: asset)
       guard let session = sessions[asset.id] else {
         throw AgentError(
           code: "session_unavailable",
@@ -28,7 +28,8 @@ extension AppShell {
         throw AgentError(
           code: "sidecar_unavailable",
           message:
-            "Couldn't read the saved edits for \(asset.displayName) (\(session.sidecarError?.localizedDescription ?? "read failed")).")
+            "Couldn't read the saved edits for \(asset.displayName) (\(session.sidecarError?.localizedDescription ?? "read failed"))."
+        )
       }
       AgentEditService.shared.activate(session)
       return session

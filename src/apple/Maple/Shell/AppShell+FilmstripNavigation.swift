@@ -34,7 +34,7 @@ extension AppShell {
   ///    `browseVM.selectedID`'s `onChange` prunes every non-active session
   ///    the moment the selection moves.
   /// 3. `mode` is resolved by `AppShellVM.filmstripLandingMode` — the
-  ///    editor stays the editor.
+  ///    editor stays the editor, except for a movie, which it can't open.
   func selectFilmstripSibling(_ asset: AssetRef) {
     let previousID = browseVM.selectedID
     guard previousID != asset.id else { return }
@@ -47,6 +47,6 @@ extension AppShell {
       remoteStore: { remoteSidecarStore(for: asset) })
     Task { await ensured.session.loadSidecar() }
     browseVM.selectedID = asset.id
-    mode = AppShellVM.filmstripLandingMode(hosting: mode)
+    mode = AppShellVM.filmstripLandingMode(hosting: mode, for: asset)
   }
 }

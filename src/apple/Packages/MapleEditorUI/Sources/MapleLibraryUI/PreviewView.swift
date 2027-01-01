@@ -307,9 +307,13 @@ public struct PreviewView: View {
     return EdgeInsets(top: 0, leading: safeArea.leading, bottom: lift, trailing: 0)
   }
 
-  private func edit() {
-    canvasOnScreen.handOff(to: sessions[asset.id])
-    onEdit(asset)
+  /// Enters the editor; nil for a movie, which the editor can't open.
+  private var edit: (() -> Void)? {
+    guard !asset.isVideo else { return nil }
+    return {
+      canvasOnScreen.handOff(to: sessions[asset.id])
+      onEdit(asset)
+    }
   }
 
   // MARK: - Image body
