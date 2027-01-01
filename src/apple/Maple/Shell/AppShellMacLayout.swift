@@ -185,27 +185,17 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   #endif
 
   private var browse: some View {
-    NavigationSplitView(
-      columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn
-    ) {
-      sidebar()
-        .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 280)
-        #if os(iOS)
-          .toolbar(removing: browseHeader == nil ? nil : .sidebarToggle)
-          .accessibilityHidden(dronePanel != nil)
-        #endif
-    } detail: {
-      centerColumn
-        #if os(iOS)
-          .accessibilityHidden(dronePanel != nil)
-        #endif
-        .navigationTitle("Library — \(libraryTitle)")
-        .toolbar { toolbarContent() }
+    VStack(spacing: 0) {
+      splitView
+      if let browseHeader {
+        BrowsePathLine(
+          model: browseHeader, trail: browseVM.folderTrail, onNavigateFolder: onNavigateFolder)
+      }
     }
-    .navigationSplitViewStyle(.balanced)
     #if os(iOS)
       // The covered folder must not answer the keyboard.
       .disabled(dronePanel != nil)
+      .accessibilityHidden(dronePanel != nil)
       .overlay {
         if let dronePanel, let browseHeader {
           DroneImportScreen(
@@ -214,6 +204,23 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
         }
       }
     #endif
+  }
+
+  private var splitView: some View {
+    NavigationSplitView(
+      columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn
+    ) {
+      sidebar()
+        .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 280)
+        #if os(iOS)
+          .toolbar(removing: browseHeader == nil ? nil : .sidebarToggle)
+        #endif
+    } detail: {
+      centerColumn
+        .navigationTitle("Library — \(libraryTitle)")
+        .toolbar { toolbarContent() }
+    }
+    .navigationSplitViewStyle(.balanced)
   }
 
   private var centerColumn: AppShellCenterColumn {

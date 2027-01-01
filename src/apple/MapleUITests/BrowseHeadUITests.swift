@@ -82,6 +82,9 @@ import XCTest
       let here = app.staticTexts["browse-crumb-here"].firstMatch
       XCTAssertTrue(here.exists)
       XCTAssertGreaterThan(here.frame.midY, window.maxY - 90, "The path line is at the foot")
+      let line = app.descendants(matching: .any)["browse-path-line"].firstMatch.frame
+      XCTAssertEqual(line.minX, window.minX, accuracy: 1, "The path line runs under the sidebar")
+      XCTAssertEqual(line.maxX, window.maxX, accuracy: 1)
       let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
       attachment.name = "iPad Browse head and path line"
       attachment.lifetime = .keepAlways

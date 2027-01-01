@@ -164,7 +164,7 @@ private struct ListingFactsKey: Equatable {
 /// is underlined. "Photos" stands beside the camera only with no folder open.
 /// On a phone a path that doesn't fit keeps the open folder and folds the
 /// rest into "…".
-package struct BrowsePathLine: View {
+public struct BrowsePathLine: View {
   let model: BrowseHeaderModel
   let trail: [URL]
   /// Where you are when that is not a folder but something opened from the
@@ -172,7 +172,7 @@ package struct BrowsePathLine: View {
   let place: String?
   let onNavigateFolder: ((URL) -> Void)?
 
-  package init(
+  public init(
     model: BrowseHeaderModel, trail: [URL], place: String? = nil,
     onNavigateFolder: ((URL) -> Void)?
   ) {
@@ -189,7 +189,7 @@ package struct BrowsePathLine: View {
   }
   private var above: ArraySlice<URL> { place == nil ? trail.dropLast() : trail[...] }
 
-  package var body: some View {
+  public var body: some View {
     HStack(spacing: TransitTokens.space[1]) {
       camera
         .padding(.trailing, model.style == .phone ? -TransitTokens.space[1] : 0)

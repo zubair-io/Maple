@@ -41,7 +41,9 @@ extension AppShell {
     #if os(iOS)
       let isCompact = horizontalSizeClass == .compact
       let isSidebarVisible =
-        !isCompact && (columnVisibility == .all || columnVisibility == .doubleColumn)
+        isCompact
+        ? narrowPane.compactColumn == .sidebar
+        : columnVisibility == .all || columnVisibility == .doubleColumn
       let onBack = browseParentFolderAction
     #else
       let isSidebarVisible = columnVisibility != .detailOnly
@@ -57,7 +59,7 @@ extension AppShell {
         withAnimation {
           #if os(iOS)
             if isCompact {
-              narrowPane.compactColumn = .sidebar
+              narrowPane.compactColumn = isSidebarVisible ? .detail : .sidebar
               return
             }
           #endif
@@ -69,6 +71,8 @@ extension AppShell {
         { createLocalFolder(name: $1, in: $0, rootBookmark: bookmark) }
       },
       onImport: droneImportAction,
+      // The shell draws it, along the foot of the sidebar too.
+      showsPathLine: false,
       showsInCompact: true
     )
   }
