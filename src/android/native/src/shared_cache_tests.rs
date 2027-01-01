@@ -21,10 +21,6 @@ fn valid(path: &Path, edge: u32, format: &str) -> Result<bool, String> {
     through_descriptor(path, |fd| cache_valid(fd, edge, format))
 }
 
-fn png(source: &Path, destination: &Path) -> Result<(), String> {
-    through_descriptor(source, |fd| cache_png(fd, destination.to_str().unwrap()))
-}
-
 #[test]
 fn shared_avif_tiers_keep_the_cache_parameters_and_reject_invalid_artifacts() {
     let folder = std::env::temp_dir().join(format!("maple-shared-cache-{}", std::process::id()));
@@ -114,12 +110,15 @@ fn transparent_rasters_cannot_publish_opaque_shared_derivatives() {
 }
 
 #[test]
-fn legacy_avif_display_bridge_preserves_decoded_pixels_and_rejects_oversize() {
+fn decoded_avifs_keep_their_pixels_and_alpha_and_reject_oversize() {
     use raw_core::raster_encode::{encode_raster_opts, RasterEncodeOptions};
-    let folder = std::env::temp_dir().join(format!("maple-cache-png-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("maple-decode-avif-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let source = folder.join("shared.avif");
-    let destination = folder.join("display.png");
+    let decode = |bytes: &[u8]| {
+        std::fs::write(&source, bytes).unwrap();
+        through_descriptor(&source, |fd| decode_avif(fd, 1280))
+    };
     let rgba = raw_core::raster::RasterImage::new_rgba(
         4,
         2,
@@ -136,29 +135,17 @@ fn legacy_avif_display_bridge_preserves_decoded_pixels_and_rejects_oversize() {
             },
         )
         .unwrap();
-        std::fs::write(&source, &original).unwrap();
-        png(&source, &destination).unwrap();
         let expected = raw_core::raster::decode_raster(&original, Some("avif")).unwrap();
-        let png = std::fs::read(&destination).unwrap();
-        let decoded = raw_core::raster::decode_raster(&png, Some("png")).unwrap();
-        assert_eq!(
-            (decoded.width, decoded.height),
-            (expected.width, expected.height)
-        );
+        let decoded = decode(&original).unwrap();
+        assert_eq!((decoded.width, decoded.height), (4, 2));
         assert_eq!(decoded.channels, 4);
         assert_eq!(decoded.data, expected.data);
         assert!(!decoded.is_opaque());
-        assert_eq!(original, std::fs::read(&source).unwrap());
-        std::fs::remove_file(&destination).unwrap();
     }
     let oversized =
         raw_core::export::encode_avif_with_speed(1281, 1, &vec![80; 1281 * 3], 55, 10).unwrap();
-    std::fs::write(&source, oversized).unwrap();
-    assert!(png(&source, &destination).is_err());
-    assert!(!destination.exists());
-    std::fs::write(&source, b"corrupt").unwrap();
-    assert!(png(&source, &destination).is_err());
-    assert!(!destination.exists());
+    assert!(decode(&oversized).is_err());
+    assert!(decode(b"corrupt").is_err());
     std::fs::remove_dir_all(folder).unwrap();
 }
 

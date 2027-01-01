@@ -136,7 +136,7 @@ object NativeBridge {
 
     external fun cacheValid(fd: Int, edge: Int, format: String): Boolean
 
-    external fun cachePng(fd: Int, destination: String)
+    external fun decodeAvif(fd: Int, edge: Int): Bitmap
 
     external fun export(path: String, xml: String, destination: String)
 

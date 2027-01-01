@@ -105,6 +105,21 @@ pub unsafe extern "C" fn maple_android_encode_derivative(
     })
 }
 
+/// The display pixels of a shared AVIF, for a system that can't decode one itself.
+#[no_mangle]
+pub extern "C" fn maple_android_decode_avif(fd: i32, edge: u32) -> *mut PatchView {
+    guarded(ptr::null_mut(), || {
+        let image = transfer::decode_avif(fd, edge)?;
+        Ok(PatchView::leak_channels(
+            image.width,
+            image.height,
+            0,
+            u32::from(image.channels),
+            image.data,
+        ))
+    })
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn maple_android_native_dimensions_at(
     fd: i32,

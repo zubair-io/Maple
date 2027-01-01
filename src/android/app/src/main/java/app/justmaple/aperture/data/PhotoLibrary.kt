@@ -63,9 +63,11 @@ class PhotoLibrary(
     private val shared = FolderDerivativeCache(context, local)
     internal val tiles =
         ThumbnailTiles(ThumbnailBitmapCache.forDevice(context)) { photo, edge, early ->
-            withThumbnail(photo, edge, early) { _, input ->
-                currentCoroutineContext().ensureActive()
-                BitmapFactory.decodeFileDescriptor(input.fd)
+            withContext(Dispatchers.IO) {
+                thumbnail(photo, edge, early).use {
+                    currentCoroutineContext().ensureActive()
+                    it.picture()
+                }
             }
         }
     internal val facts = PhotoFactsReader(this)

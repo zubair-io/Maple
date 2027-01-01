@@ -86,21 +86,9 @@ pub fn cache_valid(fd: i32, edge: u32, format: &str) -> Result<bool, String> {
     Ok(cache_raster(fd, edge, format)?.is_some())
 }
 
-/// Android 10/11 cannot display AVIF. Decode the bounded derivative, not the RAW,
-/// into an alpha-preserving, sRGB-tagged private PNG without applying edits again.
-pub fn cache_png(fd: i32, destination: &str) -> Result<(), String> {
-    let raster = cache_raster(fd, 1280, "avif")?.ok_or("Invalid shared AVIF")?;
-    let bytes = raw_core::raster_encode::encode_raster_opts(
-        &raster,
-        &raw_core::raster_encode::RasterEncodeOptions {
-            format: raw_core::export::ExportFormat::Png,
-            quality: 0,
-            avif_speed: 6,
-            primaries: TargetPrimaries::Srgb,
-        },
-    )
-    .map_err(|e| e.to_string())?;
-    std::fs::write(destination, bytes).map_err(|e| e.to_string())
+/// Android 10/11 cannot display AVIF, so the app shows the pixels decoded here.
+pub fn decode_avif(fd: i32, edge: u32) -> Result<raw_core::raster::RasterImage, String> {
+    cache_raster(fd, edge, "avif")?.ok_or_else(|| "Invalid shared AVIF".into())
 }
 
 /// A whole regular file, read at explicit positions.
