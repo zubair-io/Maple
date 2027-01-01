@@ -1264,7 +1264,13 @@
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/BrowseGrid+Rename.swift",
         "line": 31,
-        "source": "Label(\"Rename…\", systemImage: \"pencil\")",
+        "source": "Label(row.title, systemImage: row.symbol)",
+        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
+      },
+      {
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhotoMenuRow.swift",
+        "line": 31,
+        "source": "title: title, image: action == nil ? nil : UIImage(systemName: symbol),",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
