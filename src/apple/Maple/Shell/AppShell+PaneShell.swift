@@ -330,6 +330,7 @@ extension AppShell {
   var sharedSidebar: some View {
     AppShellSidebar(
       selection: $librarySelection,
+      onOpenPhoto: { url in DocumentOpenRouter.shared.handle(url) },
       onAddFolder: { showFilePicker = true },
       onPickFolder: { folder in
         showPhotosInCompactPane()

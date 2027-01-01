@@ -40,6 +40,12 @@ import XCTest
           continue
         }
         try assertHead(app, folder: directory.lastPathComponent)
+        for label in ["Open photo…", "Add folder…"] {
+          let action = app.buttons[label].firstMatch
+          XCTAssertTrue(action.isHittable, "\(label) is at the foot of the sidebar")
+          XCTAssertLessThanOrEqual(
+            action.frame.maxY, app.descendants(matching: .any)["browse-path-line"].firstMatch.frame.minY + 1)
+        }
 
         sidebar.tap()
         try assertHead(app, folder: directory.lastPathComponent)
@@ -78,7 +84,11 @@ import XCTest
           (title.frame.minY...title.frame.maxY).contains(control.frame.midY),
           "\(id) sits on the title's line")
       }
-      XCTAssertEqual(app.staticTexts["browse-summary"].firstMatch.label.prefix(7), "1 photo")
+      let summary = app.staticTexts["browse-summary"].firstMatch
+      XCTAssertEqual(summary.label.prefix(7), "1 photo")
+      let more = app.buttons["browse-more-menu"].firstMatch.frame
+      XCTAssertEqual(summary.frame.minY - more.maxY, 12, accuracy: 2, "The count has room above it")
+      XCTAssertEqual(more.maxX - summary.frame.maxX, 12, accuracy: 2, "and ends under More's dots")
       let here = app.staticTexts["browse-crumb-here"].firstMatch
       XCTAssertTrue(here.exists)
       XCTAssertGreaterThan(here.frame.midY, window.maxY - 90, "The path line is at the foot")
