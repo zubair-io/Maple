@@ -70,6 +70,8 @@ struct BrowseFilterField: View {
       }
       .accessibilityIdentifier("browse-query-field")
       .onAppear { state.show(vm.query) }
+      .onChange(of: isFocused.wrappedValue) { _, focused in vm.isTypingFilter = focused }
+      .onDisappear { vm.isTypingFilter = false }
       .onChange(of: vm.query) { _, query in state.follow(query) }
       .task(id: state.text) {
         guard state.text != state.applied else { return }
