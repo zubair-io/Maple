@@ -15,7 +15,6 @@
 //
 // Bounds: 100 image entries + 600 data entries (both least recently used) in
 // memory, plus a 2000-entry `NSCache` for the sync peek; disk is not evicted.
-// `shared` reads a per-device packed JPEG copy (`HotThumbTier`) before the AVIF.
 //
 // Migration note: pre-2026-05 builds keyed thumbs by `MD5(url.path)`
 // (32 hex chars). Existing entries at the old key are harmless orphans
@@ -48,7 +47,7 @@ public struct CachedThumbnail: Sendable {
 }
 
 public actor ThumbnailDiskCache {
-  public static let shared = ThumbnailDiskCache(hotTier: HotThumbTier.shared)
+  public static let shared = ThumbnailDiskCache()
 
   private let fm = FileManager.default
   private var memCache = RecencyOrderedStore<String, CIImage>(
@@ -69,13 +68,8 @@ public actor ThumbnailDiskCache {
   /// that began before a removal must not store its answer after it.
   private var sourcelessRemovals: [String: Int] = [:]
   private static let maxFetchedTokens = 20_000
-  /// Packed JPEG copies read before `.maple/thumbs/` (#6464); nil reads the
-  /// AVIFs only, as every instance but `shared` does.
-  private let hotTier: HotThumbTier?
 
-  init(hotTier: HotThumbTier? = nil) {
-    self.hotTier = hotTier
-  }
+  init() {}
 
   private static let maxMemEntries = 100
   // Bytes are ~20-60 KB, so 600 is ~12-36 MB: enough for a full screen of a
@@ -164,14 +158,13 @@ public actor ThumbnailDiskCache {
       let slot = try? await Self.diskReadSlots.lease(
         priority: priority, limit: Self.diskReadLimit)
     else { return nil }
-    let read = try? await FileReads.run(assetURL) { [hotTier] in
-      Self.readStored(for: assetURL, signature: signature, hotTier: hotTier)
+    let read = try? await FileReads.run(assetURL) {
+      Self.readFreshThumb(for: assetURL, signature: signature)
     }
     await slot.end()
     guard let stored = read else { return nil }
-    if let hotKey = stored.copyToHotKey { hotTier?.copyLater(stored.data, forKey: hotKey) }
     return await rememberReadThumbnail(
-      stored.data, forMemoryKey: key, isKnownDecodable: stored.isKnownDecodable)
+      stored.data, forMemoryKey: key, isKnownDecodable: stored.isUnchangedOwnWrite)
   }
 
   private func rememberedThumbnail(forMemoryKey key: String) -> CachedThumbnail? {
@@ -453,12 +446,6 @@ public actor ThumbnailDiskCache {
   /// File stem and memory key for a sourceless asset's opaque stable id.
   private func hashKey(_ string: String) -> String {
     return MapleThumbCacheKey.sha256Prefix16(string)
-  }
-
-  /// Write the hot tier's index, so the next launch opens it without a scan.
-  /// Call when the app goes to the background.
-  public nonisolated func saveHotTierIndex() {
-    hotTier?.saveIndex()
   }
 
   // MARK: - Memory pressure
