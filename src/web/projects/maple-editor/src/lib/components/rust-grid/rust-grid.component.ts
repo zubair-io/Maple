@@ -10,12 +10,13 @@ import {
   computed,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
-import type { AssetId } from '../../models/asset';
+import type { Asset, AssetId } from '../../models/asset';
 import { BrowsePreferencesService } from '../../state/browse-preferences.service';
 import { LibraryStateService } from '../../state/library-state.service';
 import { FrameLoop } from './frame-loop';
@@ -70,6 +71,9 @@ export class RustGridComponent {
   /** Room around the rows. */
   readonly inset = input(0);
   readonly pieceTemplate = input.required<TemplateRef<{ $implicit: PlacedPiece }>>();
+
+  /** An arrow key went to this photo. */
+  readonly photoFocused = output<Asset>();
 
   /** Whether the canvas holds the pictures. */
   readonly drawn = signal(false);
@@ -147,7 +151,17 @@ export class RustGridComponent {
       this.pinch.step(step);
       return;
     }
-    if (moveFocus(this.layer().nativeElement, event)) event.preventDefault();
+    this.goToTile(event);
+  }
+
+  private goToTile(event: KeyboardEvent): void {
+    const at = moveFocus(this.layer().nativeElement, event);
+    if (at < 0) return;
+    event.preventDefault();
+    // The page has arrow keys of its own, which go by one photo at a time.
+    event.stopPropagation();
+    const piece = this.pieces()[at];
+    if (piece?.kind === 'photo') this.photoFocused.emit(piece.asset);
   }
 
   private get scroller(): HTMLElement {

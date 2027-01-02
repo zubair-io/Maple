@@ -133,6 +133,7 @@
     [outerScroller]="outerScroller"
     [inset]="arrangement() === 'strip' ? 3 : 0"
     [pieceTemplate]="pieceTemplate"
+    (photoFocused)="onPhotoFocused($event)"
   />
   <ng-template #pieceTemplate let-piece>
     @switch (piece.kind) {

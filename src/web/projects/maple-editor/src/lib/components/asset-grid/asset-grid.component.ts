@@ -310,6 +310,13 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
     this.openInPreview(asset);
   }
 
+  /** Keys like P and 1 to 5 act on the photo the arrows went to. Select mode
+   * keeps what is checked. */
+  onPhotoFocused(asset: Asset): void {
+    if (this.state.isSelecting()) this.state.focusedAssetId.set(asset.id);
+    else this.state.selectAsset(asset.id);
+  }
+
   /** The tile's select circle starts a batch with this photo (#6433). */
   private startBatchFromCircle(asset: Asset, e: MouseEvent | KeyboardEvent): boolean {
     if (this.state.isSelecting() || !isSelectCircleClick(e)) return false;

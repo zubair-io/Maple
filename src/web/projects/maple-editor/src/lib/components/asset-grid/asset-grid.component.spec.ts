@@ -56,6 +56,8 @@ describe('AssetGridComponent — click semantics (#2404)', () => {
     parentSourceId: 'lib:2026',
   };
 
+  const focusedAssetId = signal<AssetId | null>(null);
+
   beforeEach(() => {
     selectAsset = vi.fn();
     selectFolder = vi.fn();
@@ -75,6 +77,7 @@ describe('AssetGridComponent — click semantics (#2404)', () => {
             openSelfHostedSubfolder,
             setFolderOpen,
             selectedSourceId: () => 'lib:2026',
+            focusedAssetId,
           },
         },
         { provide: Router, useValue: { navigate } },
@@ -133,6 +136,16 @@ describe('AssetGridComponent — click semantics (#2404)', () => {
 
     expect(selectAsset).toHaveBeenCalledWith('a1.jpg', true, false);
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('the arrow keys select the photo they go to, and in Select mode only move', () => {
+    component.onPhotoFocused(asset);
+    expect(selectAsset).toHaveBeenCalledWith('a1.jpg');
+    selectAsset.mockClear();
+    isSelecting = true;
+    component.onPhotoFocused(asset);
+    expect(selectAsset).not.toHaveBeenCalled();
+    expect(focusedAssetId()).toBe('a1.jpg');
   });
 
   it('a Shift-click in Select mode range-extends instead of toggling (#2976)', () => {

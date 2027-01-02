@@ -1,28 +1,30 @@
 interface Spot {
+  readonly at: number;
   readonly element: HTMLElement;
   readonly x: number;
   readonly y: number;
 }
 
-/** Arrow keys go from one tile in `layer` to the next. Returns whether the
- * focus moved. */
-export function moveFocus(layer: HTMLElement, event: KeyboardEvent): boolean {
-  if (!event.key.startsWith('Arrow')) return false;
-  const spots = [...layer.querySelectorAll<HTMLElement>('.piece')].flatMap((piece): Spot[] => {
+/** Arrow keys go from one tile in `layer` to the next. Returns which piece has
+ * the focus now, or -1 when none had it. */
+export function moveFocus(layer: HTMLElement, event: KeyboardEvent): number {
+  if (!event.key.startsWith('Arrow')) return -1;
+  const pieces = [...layer.querySelectorAll<HTMLElement>('.piece')];
+  const spots = pieces.flatMap((piece, at): Spot[] => {
     const element = piece.querySelector<HTMLElement>('button, [tabindex="0"]');
     if (!element) return [];
     const box = piece.getBoundingClientRect();
-    return [{ element, x: box.left + box.width / 2, y: box.top }];
+    return [{ at, element, x: box.left + box.width / 2, y: box.top }];
   });
   const current = spots.find(({ element }) => element === document.activeElement);
-  if (!current) return false;
+  if (!current) return -1;
   const next = nextSpot(
     spots.sort((a, b) => a.y - b.y || a.x - b.x),
     current,
     event.key,
   );
   next?.element.focus();
-  return true;
+  return (next ?? current).at;
 }
 
 function nextSpot(spots: readonly Spot[], from: Spot, key: string): Spot | undefined {

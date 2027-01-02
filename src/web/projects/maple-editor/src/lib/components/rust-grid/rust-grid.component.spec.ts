@@ -83,7 +83,12 @@ function fakeGrid() {
 @Component({
   imports: [RustGridComponent],
   template: `
-    <maple-rust-grid [plan]="plan()" [looks]="looks()" [pieceTemplate]="piece" />
+    <maple-rust-grid
+      [plan]="plan()"
+      [looks]="looks()"
+      [pieceTemplate]="piece"
+      (photoFocused)="focused.push($event.id)"
+    />
     <ng-template #piece let-piece
       ><button>{{ piece.key }}</button></ng-template
     >
@@ -92,6 +97,7 @@ function fakeGrid() {
 class HostComponent {
   readonly plan = signal(planOf(ids(100)));
   readonly looks = signal<readonly number[]>([]);
+  readonly focused: string[] = [];
   readonly grid = viewChild.required(RustGridComponent);
 }
 
@@ -239,6 +245,28 @@ describe('RustGridComponent', () => {
     await expect.poll(() => element().querySelector('.is-zooming')).toBeNull();
     expect(TypedStorage.get<number>(STORAGE_KEYS.RUST_GRID_ZOOM)).toBe(-1);
     expect(grid.arrange.mock.calls.length).toBeGreaterThan(arranged);
+  });
+
+  it('says which photo an arrow key went to, and keeps that key from the page', () => {
+    const host = render();
+    const onPage = vi.fn();
+    document.addEventListener('keydown', onPage);
+    const pieces = [...element().querySelectorAll<HTMLElement>('.piece')];
+    pieces.forEach((piece, at) => {
+      piece.getBoundingClientRect = () => new DOMRect((at % 3) * 100, Math.floor(at / 3) * 100);
+    });
+    document.body.append(fixture.nativeElement);
+    const tile = pieces[1].querySelector('button')!;
+    const press = (key: string) =>
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    tile.focus();
+    press('ArrowDown');
+    expect(document.activeElement?.textContent).toBe('p4');
+    expect(host.focused).toEqual(['p4']);
+    expect(onPage).not.toHaveBeenCalled();
+    press('p');
+    expect(onPage).toHaveBeenCalledTimes(1);
+    document.removeEventListener('keydown', onPage);
   });
 
   it('ends a pinch when a photo size is picked, the same one too', async () => {

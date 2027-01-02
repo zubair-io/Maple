@@ -76,12 +76,12 @@ describe('moving between tiles with the arrow keys', () => {
     expect(focused(grid)).toBe(3);
     press(grid, 'ArrowUp');
     expect(focused(grid)).toBe(0);
-    expect(press(grid, 'ArrowUp')).toBe(true);
+    expect(press(grid, 'ArrowUp')).toBe(0);
     expect(focused(grid)).toBe(0);
   });
 
   it('leaves the keys to the page when no tile has the focus', () => {
-    expect(press(layer([0, 0]), 'ArrowDown')).toBe(false);
+    expect(press(layer([0, 0]), 'ArrowDown')).toBe(-1);
   });
 });
 
