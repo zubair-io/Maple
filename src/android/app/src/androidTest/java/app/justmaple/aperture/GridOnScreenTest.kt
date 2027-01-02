@@ -45,10 +45,26 @@ class GridOnScreenTest {
             before.recycle()
             waitForPhotos()
         }
+        selectByTapping(middles)
         press(middles.values.first(), HOLD)
         press(middles.values.elementAt(1))
         waitUntil("two photos are selected") { onApp { _, model -> model.browseSelection.state.value.ids.size == 2 } }
         captureScreen("10-grid-selecting")
+    }
+
+    private fun GridScreen.selectByTapping(photos: Map<String, PointF>) {
+        fun checked() = onApp { _, model -> model.browseSelection.state.value.ids.size }
+        pressButton("Select")
+        waitUntil("selecting starts") { onApp { _, model -> model.browseSelection.state.value.active } }
+        photos.values.forEachIndexed { index, photo ->
+            press(photo)
+            waitUntil("tap $index checks its photo") { checked() == index + 1 }
+        }
+        press(photos.values.first())
+        waitUntil("a second tap unchecks it") { checked() == photos.size - 1 }
+        assertEquals("No tap opened a photo", PhotoMode.Browse, onApp { _, model -> model.state.value.mode })
+        pressButton("Stop selecting")
+        waitUntil("selecting stops") { onApp { _, model -> !model.browseSelection.state.value.active } }
     }
 
     private fun turnAtEveryZoom(phone: Boolean) = GridScreen.onFolder(phone, PHOTOS) {

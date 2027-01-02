@@ -305,6 +305,22 @@ class PhotoGridTest {
     }
 
     @Test
+    fun afterTheSelectButtonATapChecksAPhotoAndOpensNone() {
+        show(folder("Portfolio", 3))
+        compose.onNodeWithTag("browse-selection-enter").performClick()
+        for (name in listOf("000", "001", "002")) compose.onNodeWithTag("browse-photo-$name.dng").performClick()
+        compose.waitForIdle()
+
+        assertEquals(3, model.browseSelection.state.value.ids.size)
+        assertEquals(List(3) { GridMarks.CHECKED }, (0..2).map { ShadowNativeGrid.looks.getValue(it) and 0x3f })
+        assertNull("a tap while selecting opens nothing", model.state.value.selected)
+        compose.onNodeWithTag("browse-photo-001.dng").performClick()
+        compose.waitForIdle()
+        assertEquals(setOf("000", "002").map { "file:///none/Portfolio/$it.dng" }.toSet(), model.browseSelection.state.value.ids)
+        compose.runOnIdle { model.browseSelection.cancel() }
+    }
+
+    @Test
     fun aPhotoThatCannotBeReadShowsItsKind() {
         show(folder("Portfolio", 1))
         compose.waitUntil(10_000) { compose.onAllNodesWithText("DNG", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
