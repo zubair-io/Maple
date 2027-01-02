@@ -59,7 +59,6 @@ MapleIdCacheTests slow render or decode workload that costs minutes on the runne
 MapleLayoutTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 MapleThumbCacheKeyTests slow render or decode workload that costs minutes on the runner
 MaskRasterRehydrationTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
-MaskRemapRenderParityTests gpu needs a real Metal device
 MetalKernelParityTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 NativeDetailAEGainTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 NativeDetailExitForcesFreshRenderTests slow render or decode workload that costs minutes on the runner

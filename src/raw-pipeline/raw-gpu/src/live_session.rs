@@ -235,12 +235,10 @@ impl LiveSession {
         self.session_id
     }
 
-    /// The dimensions of the picture the session renders: the uploaded image's,
-    /// or the shown part's ([`Self::new_showing`]).
+    /// The rendered picture's dimensions ([`Self::new_showing`]'s part, if any).
     pub fn dims(&self) -> (u32, u32) {
-        self.shown
-            .as_ref()
-            .map_or(self.image.dims(), |part| part.dims)
+        let shown = self.shown.as_ref();
+        shown.map_or(self.image.dims(), |part| part.dims)
     }
 
     /// Update the resident image pixels directly without reallocating buffers or invalidating context cache.

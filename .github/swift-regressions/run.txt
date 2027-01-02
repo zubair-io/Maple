@@ -36,6 +36,7 @@ PreviewCanvasPagingTests
 PreviewEditorHandoffTests
 EditorCanvasHandBackTests
 CanvasDevelopedStillTests
+CroppedCanvasTests
 EditorFirstFrameTests
 GpuPrescaledExtentTests
 GpuReadbackFreshnessTests
@@ -204,8 +205,6 @@ MaskRangePickerTests
 MaskRangeXMPTests
 MaskRasterAlphaTests
 MaskRasterStoreTests
-MaskRemapRasterTests
-MaskRemapTests
 
 # KTLO qualification batch 5 (#3658): generated scene-linear FFI inputs,
 # isolated defaults/files, pure catalogs and stubbed HTTP clients.
