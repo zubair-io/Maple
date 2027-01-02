@@ -100,6 +100,8 @@ internal class BrowseGridHost(
     var failure by mutableStateOf<String?>(null)
         private set
     private var position: GridPosition? = null
+    /** Where the reader comes back to, until the plan that has the photo is here. */
+    private var returning: GridPosition? = null
 
     val photos get() = plan.photos
     val offset get() = if (grid == 0L) 0f else NativeBridge.gridScroll(grid)
@@ -124,7 +126,12 @@ internal class BrowseGridHost(
         val isSameFolder = before != null && before.folder == next.folder
         val planned = next.plan ?: if (isSameFolder) plan else BrowseGridPlan.EMPTY
         val isReplanned = planned !== plan || !isSameFolder
-        if (isReplanned) place(planned, isSameFolder, next.start)
+        if (!isSameFolder) returning = next.start ?: position.takeIf { plan === BrowseGridPlan.EMPTY }
+        if (isReplanned) place(planned, isSameFolder)
+        if (next.plan != null) {
+            returning?.let(::returnTo)
+            returning = null
+        }
         if (next.zoom != zoomed) {
             zoomed = next.zoom
             NativeBridge.gridSetZoom(grid, zoomed)
@@ -148,7 +155,7 @@ internal class BrowseGridHost(
         return true
     }
 
-    private fun place(next: BrowseGridPlan, isSameFolder: Boolean, start: GridPosition?) {
+    private fun place(next: BrowseGridPlan, isSameFolder: Boolean) {
         val before = plan
         plan = next
         wanted = IntRange.EMPTY
@@ -163,7 +170,6 @@ internal class BrowseGridHost(
         wholes.renumber(renumbered)
         NativeBridge.gridArrange(grid, next.rects, next.height, previous)
         looks = IntArray(previous.size) { looks.getOrElse(previous[it]) { GridMarks.PLAIN } }
-        if (!isSameFolder) (start ?: position?.takeIf { before === BrowseGridPlan.EMPTY })?.let(::returnTo)
     }
 
     private fun returnTo(position: GridPosition) {
@@ -345,6 +351,7 @@ internal class BrowseGridHost(
                 val photo = plan.photos[id]
                 rect(id)?.let { GridNode(photo, it[0], it[1], it[2], it[3], photo.uri.toString() in failed) }
             }
+        if (returning != null) return
         val top = NativeBridge.gridScroll(grid)
         val first = if (top > 0f) shown.firstOrNull { id -> rect(id)?.let { it[1] + it[3] > top } == true } else null
         position = first?.let { GridPosition(plan.photos[it].uri.toString(), checkNotNull(rect(it))[1] - top) }

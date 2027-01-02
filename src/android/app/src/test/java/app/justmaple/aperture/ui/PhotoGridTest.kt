@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import app.justmaple.aperture.MapleState
 import app.justmaple.aperture.MapleViewModel
@@ -45,11 +46,13 @@ class PhotoGridTest {
     private fun folder(name: String, count: Int, folders: List<Folder> = emptyList()) =
         MapleState(folder = Folder(Uri.parse("file:///none/$name"), name), photos = photos(name, count), folders = folders)
 
+    private fun newModel() = MapleViewModel(
+        RuntimeEnvironment.getApplication(), PhotoLibrary(RuntimeEnvironment.getApplication()), MaskTestRenderer())
+
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        model = MapleViewModel(
-            RuntimeEnvironment.getApplication(), PhotoLibrary(RuntimeEnvironment.getApplication()), MaskTestRenderer())
+        model = newModel()
     }
 
     @After fun tearDown() = Dispatchers.resetMain()
@@ -90,6 +93,22 @@ class PhotoGridTest {
         compose.runOnIdle { state = folder("Iceland", 200) }
         awaitCount(200)
         assertEquals(0f, ShadowNativeGrid.scroll, 0f)
+    }
+
+    @Test
+    fun aRestartComesBackToTheSamePlaceBeforeThePhotosHaveBeenLookedAt() {
+        val process = StateRestorationTester(compose)
+        state = folder("Portfolio", 200)
+        process.setContent { BrowseGrid(model, state, state.photos, state.folders, {}) }
+        awaitPhoto("000.dng")
+        scrollTo(90)
+        val place = ShadowNativeGrid.scroll
+        assertTrue(place > 0f)
+
+        model = newModel()
+        process.emulateSavedInstanceStateRestore()
+        awaitPhoto("090.dng")
+        assertEquals(place, ShadowNativeGrid.scroll, .5f)
     }
 
     @Test
