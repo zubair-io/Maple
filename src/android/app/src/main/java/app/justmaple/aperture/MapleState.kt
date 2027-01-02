@@ -20,6 +20,8 @@ data class MapleState(
     val photos: List<Photo> = emptyList(),
     val previewOrder: List<Photo>? = null,
     val selected: Photo? = null,
+    /** What the editor saved since launch, by photo URI, so Browse draws those photos again. */
+    val savedEdits: Map<String, String> = emptyMap(),
     val mode: PhotoMode = PhotoMode.Browse,
     val document: XmpDocument = XmpDocument(),
     val values: Map<String, Float> = emptyMap(),

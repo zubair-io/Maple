@@ -97,6 +97,12 @@ class MapleViewModelRecoveryTest {
     }
 
     @Test
+    fun onlyASavedEditCountsAsSaved() {
+        val saved = model.state.value.savedEdits.getValue(photo.uri.toString())
+        assertEquals("3", XmpDocument(saved).attribute("xmp:Rating"))
+    }
+
+    @Test
     fun failedReloadKeepsTheDocumentLoadedAndDirty() {
         model.reloadSavedEdits()
 

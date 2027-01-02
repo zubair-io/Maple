@@ -219,6 +219,21 @@ class PhotoGridTest {
     }
 
     @Test
+    fun everyPhotoEditedOnOneVisitToTheEditorIsDecodedAgain() {
+        show(folder("Portfolio", 3))
+        compose.runOnIdle { mounted = false }
+        compose.waitForIdle()
+        ShadowNativeGrid.reloaded.clear()
+
+        val (first, _, last) = state.photos
+        val edits = listOf(first, last).associate { it.uri.toString() to "<saved ${it.name}>" }
+        state = state.copy(selected = last, savedEdits = edits)
+        compose.runOnIdle { mounted = true }
+        compose.waitForIdle()
+        assertEquals(setOf(0, 2), ShadowNativeGrid.reloaded.toSet())
+    }
+
+    @Test
     fun aLevelTheReaderPinchedToIsKept() {
         show(folder("Portfolio", 3))
         val preferences = RuntimeEnvironment.getApplication().getSharedPreferences("browse-grid", 0)
