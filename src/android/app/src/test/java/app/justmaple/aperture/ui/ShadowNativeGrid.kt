@@ -111,8 +111,17 @@ class ShadowNativeGrid {
     }
 
     @Implementation fun gridNextDropped(grid: Long) = -1
-    @Implementation fun gridNextWholeRequest(grid: Long) = -1
+    @Implementation fun gridNextWholeRequest(grid: Long): Int = wholeRequests.removeFirstOrNull() ?: -1
     @Implementation fun gridNextWholeDropped(grid: Long) = -1
+    @Implementation fun gridWholeSide(grid: Long) = 2048
+    @Implementation fun gridWaitWhole(grid: Long, id: Int) = Unit
+    @Implementation fun gridSetAspect(grid: Long, id: Int, aspect: Float) { aspects[id] = aspect }
+
+    @Implementation fun gridDeliverWhole(
+        grid: Long, id: Int, width: Int, height: Int, pixels: ByteBuffer, sharp: Boolean): Boolean {
+        wholes[id] = width to height
+        return true
+    }
 
     @Implementation fun gridReload(grid: Long, id: Int) {
         reloaded += id
@@ -151,6 +160,9 @@ class ShadowNativeGrid {
         val marks = HashMap<Int, Pair<Int, Int>>()
         val reloaded = mutableListOf<Int>()
         val asked = mutableListOf<Int>()
+        val wholeRequests = ArrayDeque<Int>()
+        val wholes = HashMap<Int, Pair<Int, Int>>()
+        val aspects = HashMap<Int, Float>()
 
         private fun photos() = 0 until rects.size / 4
         private fun stretch() = if (zoom < 0f) 1f else 2f
@@ -173,10 +185,10 @@ class ShadowNativeGrid {
             tall = 0f
             height = 0f
             requested = emptySet()
-            listOf(arrivals, reloaded, asked).forEach { it.clear() }
+            listOf(arrivals, reloaded, asked, wholeRequests).forEach { it.clear() }
             labels = emptyList()
             labelTops = emptyList()
-            listOf(looks, marks, labelPictures).forEach { it.clear() }
+            listOf(looks, marks, labelPictures, wholes, aspects).forEach { it.clear() }
         }
     }
 }
