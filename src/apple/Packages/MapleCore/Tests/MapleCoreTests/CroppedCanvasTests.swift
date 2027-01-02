@@ -101,6 +101,19 @@ final class CroppedCanvasTests: XCTestCase {
     XCTAssertTrue(request.wholeFrame)
   }
 
+  /// The export turns the whole photo about its centre and then cuts the
+  /// crop, at a quarter turn from another app's sidecar too.
+  func testAQuarterTurnKeepsTheExportsShapeAndPlace() throws {
+    for angle in [90.0, 180, 270, -90] {
+      let cut = try XCTUnwrap(try request(kept(0.4, angle: angle)).cut())
+      XCTAssertEqual(Double(cut.shown.x) / Double(cut.shown.y), 1.5, accuracy: 0.01, "\(angle)")
+    }
+    let corner = Crop(top: 0.1, left: 0.1, bottom: 0.4, right: 0.4, angle: 180)
+    let cut = try XCTUnwrap(try request(corner).cut())
+    XCTAssertGreaterThan(cut.origin.x + cut.size.x / 2, cut.frame.x / 2)
+    XCTAssertGreaterThan(cut.origin.y + cut.size.y / 2, cut.frame.y / 2)
+  }
+
   func testTheUploadIsThatPartOfThePhoto() throws {
     let cut = try XCTUnwrap(try request(kept(0.2)).cut())
     XCTAssertEqual(cut.frame, SIMD2(6000, 4000))

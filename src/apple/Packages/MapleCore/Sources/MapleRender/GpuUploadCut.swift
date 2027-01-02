@@ -59,11 +59,24 @@ public struct GpuCutRequest: Equatable, Sendable {
     rounded.right = share.maxX
     rounded.top = 1 - share.maxY
     rounded.bottom = 1 - share.minY
+    rounded.angle = Self.turningTheWholePhoto(crop.angle)
     self.crop = rounded
     spatialLayers = model.localAdjustments.count { $0.adjustments.readsNeighbours }
     wholeFrame =
       Self.engaged(model.dehaze)
       || model.localAdjustments.contains { Self.engaged($0.adjustments.dehaze ?? 0) }
+  }
+
+  /// At exactly 90, 180 or 270 degrees raw-core turns the kept part, and at any
+  /// other angle the whole photo. The export (`CropImageStage.apply`) always
+  /// turns the whole photo, so those three go to raw-core 0.02 degrees off. The
+  /// straighten slider ends at 45; only another app's sidecar holds them.
+  private static func turningTheWholePhoto(_ angle: Double) -> Double {
+    let quarter = (angle / 90).rounded()
+    guard quarter.remainder(dividingBy: 4) != 0, abs(angle - quarter * 90) < 0.02 else {
+      return angle
+    }
+    return quarter * 90 + 0.02
   }
 
   /// Whether an upload cut for this request also serves `other`.
