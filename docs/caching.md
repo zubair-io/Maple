@@ -431,6 +431,30 @@ Measured for #6551 on an M5 Max, editor-open on test_0000 at 2880×1800, median 
 | ------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SensorShare` slot | raw-core `pipeline/sensor_share.rs`; the desktop editor's `CopyBack` holds the guard | The guarded `RawImage`'s address, sample-buffer address and size, plus hot-pixel suppression, automatic lateral CA and highlight recovery | Dropping the guard, a new guard, or a develop with other sensor settings (which replaces it) | One half-resolution camera buffer: about 300 MB for a 100 MP sensor, while the guard lives; storing it copies the first develop's buffer, so that develop peaks 300 MB higher |
 
+## Camera buffers kept while editing on the processor
+
+Where the graphics chip can't run the editor, every slider tick develops on the processor (`CpuCanvas`). Most of that develop does not depend on the slider: the sensor read, the demosaic, highlight recovery, the lens correction, the crop and the downsample to screen size. `SensorShare::for_edits` keeps the camera buffer those stages end in, so a tick starts from the colour stages.
+
+1. `CpuCanvas` creates the guard at its first develop of a RAW and holds it until the editor closes the photo. The GPU canvas creates one only for an edit it cannot draw, and releases it when it draws again.
+2. Each sized develop of that RAW looks for a buffer made with the same inputs. It starts from a copy when there is one; otherwise it runs every stage and keeps its buffer.
+3. Two buffers are kept and the least recently used goes first, because the opening develop and its Auto fit can correct the lens differently.
+
+The key is the whole adjustment model with the edits applied after this buffer reset to their defaults (`pipeline/camera_key.rs`). A field missing from that list only costs a fresh develop, never a stale frame, and `sensor_share_tests.rs` checks that no listed field changes the buffer and that a shared develop is byte-identical to a fresh one.
+
+Up to a 2048 px long edge, a RAW's drag tick develops at the sharp frame's size, not the half size a GPU drag uses. The camera buffer and the Auto fit are both kept per develop size, so a half-size tick would repeat the sensor stages and run a second Auto fit.
+
+Measured on a 4-core Cortex-A72 (Raspberry Pi CM4) at 1280×720, one Exposure drag on a 34 MB RAW whose first develop had finished:
+
+| Step                                    | Before | After           |
+| --------------------------------------- | ------ | --------------- |
+| Drag released to the first edited frame | 14.1 s | during the drag |
+| Drag released to the finished photo     | 19.4 s | 0.8 s           |
+| One develop, its Auto fit already made  | 2.5 s  | 0.35 s          |
+
+| Holder                       | Where                                                                                 | Key                                                                                                                                                       | Invalidated by                                        | Bound                                                                                                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SensorShare` camera buffers | raw-core `pipeline/sensor_share.rs`; the desktop editor's `CpuCanvas` holds the guard | The guarded `RawImage`'s identity, the develop's quality and long edge, and every adjustment field not listed as applied later (`pipeline/camera_key.rs`) | Dropping the guard, a new guard, or two newer buffers | Two RGB f32 buffers of at most 4096 × 2732 pixels (134 MB) each; a larger develop, as a tight crop needs, is not kept. Typically about 20 MB for both on a 1280×720 screen and 180 MB at 3840×2160 |
+
 ## Invalidation on move, rename, and relocate
 
 **Cache files are never physically relocated.** Both sides delete the old entry and let regeneration happen at the new path, because the key is path-derived and the new path simply has no entry yet.
