@@ -36,7 +36,6 @@ import { AssetGridComponent } from '../../components/asset-grid/asset-grid.compo
 import { ASSET_OPEN_HANDLER } from '../../components/asset-grid/asset-open-handler';
 import { FolderScreenComponent } from '../../components/folder-screen/folder-screen.component';
 import type { FolderAction } from '../../components/folder-screen/folder-more-menu';
-import { rustGridEnabled } from '../../components/rust-grid/rust-grid.pref';
 import { BROWSE_SCREEN } from './browse-screen';
 import { DropZoneComponent } from '../../components/drop-zone/drop-zone.component';
 import { MuiButtonComponent } from '@maple-ui';
@@ -96,8 +95,7 @@ export class BrowseShellComponent {
   readonly exportAssets = computed(() =>
     this.state.assets().filter((asset) => this.state.selectedAssetIds().has(asset.id)),
   );
-  /** The experimental Rust grid scrolls itself, so it keeps the toolbar layout. */
-  protected readonly folderScreen = inject(BROWSE_SCREEN) === 'folder' && !rustGridEnabled();
+  protected readonly folderScreen = inject(BROWSE_SCREEN) === 'folder';
   readonly showServerSearch = input(false);
   readonly serverSearchRequested = output<void>();
 

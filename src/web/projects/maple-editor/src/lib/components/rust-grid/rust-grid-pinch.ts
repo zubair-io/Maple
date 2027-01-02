@@ -29,6 +29,7 @@ export class RustGridPinch {
     private readonly scroller: HTMLElement,
     private readonly canvas: HTMLElement,
     private readonly grid: RustGrid,
+    private readonly onChange: () => void = () => undefined,
   ) {
     const options = { passive: false, signal: this.listening.signal };
     scroller.addEventListener('touchstart', this.onTouchStart, options);
@@ -51,6 +52,7 @@ export class RustGridPinch {
   step(by: number): void {
     this.setCalm();
     this.grid.zoomStep(by);
+    this.onChange();
   }
 
   private begin(source: 'touch' | 'wheel' | 'gesture', at: Point): boolean {
@@ -66,6 +68,7 @@ export class RustGridPinch {
   private move(at: Point, scale: number): void {
     const { x, y } = this.inCanvas(at);
     this.grid.pinchMove(x, y, scale, performance.now() / 1000);
+    this.onChange();
   }
 
   private end(): void {
@@ -73,6 +76,7 @@ export class RustGridPinch {
     this.source = null;
     this.scroller.style.overflowY = '';
     this.grid.pinchEnd(performance.now() / 1000);
+    this.onChange();
   }
 
   private setCalm(): void {

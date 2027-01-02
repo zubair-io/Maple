@@ -323,6 +323,8 @@ describe('AssetGridComponent — toolbar modes', () => {
             backendError: () => undefined,
             selectedSourceId: () => 'lib:trip',
             ensureThumbnailUrl: vi.fn(),
+            cancelQueuedThumbnail: vi.fn(),
+            rankThumbnails: vi.fn(),
             thumbnailFailed: () => false,
             subscribeThumbUrl: () => () => {},
           },
@@ -389,7 +391,7 @@ describe('AssetGridComponent — toolbar modes', () => {
   it('leaves the toolbar out when hidden, but keeps the filter status announcer', () => {
     const el = render('hidden');
 
-    expect(el.querySelector('button')).toBeNull();
+    expect(el.querySelector('mui-button')).toBeNull();
     expect(el.querySelector('input[type="range"]')).toBeNull();
     expect(el.firstElementChild?.getAttribute('role')).toBe('status');
   });

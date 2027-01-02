@@ -224,6 +224,7 @@ fn turning_the_device_and_back_keeps_the_columns_a_pinch_landed_in() {
                 let rect = grid.rect(93).unwrap();
                 (rect.x, rect.y - grid.scroll())
             };
+            let round = |grid: &mut GridModel| grid.set_scroll(grid.scroll().round());
             let turn = |grid: &mut GridModel, width, height, line| {
                 grid.set_viewport(width, height, 3.0);
                 if previous.is_empty() {
@@ -231,13 +232,15 @@ fn turning_the_device_and_back_keeps_the_columns_a_pinch_landed_in() {
                 } else {
                     grid.arrange(places(400, line), &previous);
                 }
+                round(grid);
             };
+            round(&mut grid);
             let start = seen(&grid);
             for _ in 0..3 {
                 turn(&mut grid, HEIGHT, WIDTH, 240.0);
                 turn(&mut grid, WIDTH, HEIGHT, 180.0);
                 let back = seen(&grid);
-                let is_still = (back.0 - start.0).abs() < 0.5 && (back.1 - start.1).abs() < 0.5;
+                let is_still = (back.0 - start.0).abs() < 0.5 && (back.1 - start.1).abs() < 1.0;
                 assert!(is_still, "{start:?} became {back:?} at {scale}, {scroll}");
             }
         }

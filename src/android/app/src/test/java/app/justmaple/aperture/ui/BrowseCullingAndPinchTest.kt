@@ -30,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -228,7 +229,7 @@ class RejectButtonTest {
         override fun close() {}
     }
 
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createComposeRule(StandardTestDispatcher())
 
     private val photo = Photo(Uri.parse("file:///photos/photo.dng"), "photo.dng", 1, 1, null)
     private lateinit var application: Application

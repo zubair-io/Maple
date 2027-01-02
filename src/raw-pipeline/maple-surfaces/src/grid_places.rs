@@ -15,6 +15,15 @@ pub(super) struct Held {
     id: u32,
     top: f32,
     height: f32,
+    /// The scroll offset that held it there.
+    scroll: f32,
+}
+
+impl Held {
+    /// Whether the reader scrolled; a host's scroller may round the offset.
+    pub(super) fn is_left_at(&self, scroll: f32) -> bool {
+        (scroll - self.scroll).abs() >= 1.0
+    }
 }
 
 impl GridModel {
@@ -95,6 +104,7 @@ impl GridModel {
                     id: place(id)?,
                     top: self.layout.origin(id, self.count).1 - self.scroll,
                     height: self.layout.size(id, self.count).1,
+                    scroll: self.scroll,
                 })
             })
     }
@@ -102,8 +112,8 @@ impl GridModel {
     /// Scrolls a photo back to where it was; one cut off at the top stays cut
     /// at the same place in its picture.
     pub(super) fn hold(&mut self, held: Option<Held>) {
-        self.held = held.filter(|held| held.id < self.count);
-        let Some(held) = self.held else {
+        self.held = None;
+        let Some(held) = held.filter(|held| held.id < self.count) else {
             return;
         };
         let top = self.layout.origin(held.id, self.count).1;
@@ -113,6 +123,7 @@ impl GridModel {
             1.0
         };
         let scroll = (top - held.top * grown).clamp(0.0, self.layout.max_scroll(self.count));
+        self.held = Some(Held { scroll, ..held });
         self.moved = true;
         if scroll != self.scroll {
             self.scroll = scroll;

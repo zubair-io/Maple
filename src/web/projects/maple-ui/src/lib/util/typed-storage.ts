@@ -57,9 +57,7 @@ export const STORAGE_KEYS = {
    * `'display-p3'` when this browser's screen reports the P3 gamut, else
    * `'srgb'`. */
   CANVAS_COLOR_SPACE: 'cm.canvasColorSpace',
-  /** Whether Browse draws the experimental Rust grid (boolean, #6598). */
-  RUST_GRID: 'cm.rustGrid',
-  /** How far the reader pinched in or out in the Rust grid (number, #6876). */
+  /** How far the reader pinched in or out in the photo grid (number, #6876). */
   RUST_GRID_ZOOM: 'cm.rustGridZoom',
 } as const;
 

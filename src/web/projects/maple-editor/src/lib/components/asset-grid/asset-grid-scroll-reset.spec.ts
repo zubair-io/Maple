@@ -1,5 +1,5 @@
 // asset-grid-scroll-reset.spec.ts — the grid's scroll position across folder
-// navigation (#4792), rendered with the real cdk-virtual-scroll template.
+// navigation (#4792), rendered with the grid's real template.
 
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -90,7 +90,7 @@ describe('AssetGridComponent — scroll resets on folder navigation (#4792)', ()
     expect(grid.scrollTop).toBe(500);
   });
 
-  it('restores the remembered offset after the virtual grid has its scroll height', async () => {
+  it('restores the remembered offset after the grid has its scroll height', async () => {
     const memory = TestBed.inject(BrowseReturnPositionService);
     memory.remember({ sourceId: 'lib:2026', assetId: 'a1' as AssetId, scrollTop: 500 });
     fixture.destroy();
@@ -114,5 +114,18 @@ describe('AssetGridComponent — scroll resets on folder navigation (#4792)', ()
     assetsInSelectedFolder.set([{ ...makeAsset('a2'), aspectRatio: 3 / 2 }]);
     fixture.detectChanges();
     expect(memory.forSource('lib:2026')).toBeNull();
+  });
+
+  it('puts the photo back where it was on screen when the rows above it changed', async () => {
+    const position = { sourceId: 'lib:2026', assetId: 'a1' as AssetId, scrollTop: 500 };
+    TestBed.inject(BrowseReturnPositionService).remember({ ...position, photoTop: -100 });
+    const grid = fixture.componentInstance.gridContainerRef.nativeElement;
+    Object.defineProperty(grid, 'scrollHeight', { value: 1200 });
+    Object.defineProperty(grid, 'clientHeight', { value: 600 });
+    assetsInSelectedFolder.set([{ ...makeAsset('a1'), aspectRatio: 3 / 2 }]);
+    fixture.detectChanges();
+
+    const top = fixture.componentInstance['rustGrid']()?.topOf('a1' as AssetId);
+    await vi.waitFor(() => expect(grid.scrollTop).toBe((top ?? NaN) + 100));
   });
 });

@@ -11,7 +11,7 @@
 //
 // Exercises `onThumbClick` directly against a constructed component
 // instance (same pattern as editor-shell.component.spec.ts's route-
-// resolution tests) rather than rendering the cdk-virtual-scroll template —
+// resolution tests) rather than rendering the grid's template —
 // the click handler's branching is pure logic over its injected collaborators
 // and doesn't need a DOM render to prove out.
 
@@ -56,6 +56,8 @@ describe('AssetGridComponent — click semantics (#2404)', () => {
     parentSourceId: 'lib:2026',
   };
 
+  const focusedAssetId = signal<AssetId | null>(null);
+
   beforeEach(() => {
     selectAsset = vi.fn();
     selectFolder = vi.fn();
@@ -75,6 +77,7 @@ describe('AssetGridComponent — click semantics (#2404)', () => {
             openSelfHostedSubfolder,
             setFolderOpen,
             selectedSourceId: () => 'lib:2026',
+            focusedAssetId,
           },
         },
         { provide: Router, useValue: { navigate } },
@@ -133,6 +136,16 @@ describe('AssetGridComponent — click semantics (#2404)', () => {
 
     expect(selectAsset).toHaveBeenCalledWith('a1.jpg', true, false);
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('the arrow keys select the photo they go to, and in Select mode only move', () => {
+    component.onPhotoFocused(asset);
+    expect(selectAsset).toHaveBeenCalledWith('a1.jpg');
+    selectAsset.mockClear();
+    isSelecting = true;
+    component.onPhotoFocused(asset);
+    expect(selectAsset).not.toHaveBeenCalled();
+    expect(focusedAssetId()).toBe('a1.jpg');
   });
 
   it('a Shift-click in Select mode range-extends instead of toggling (#2976)', () => {
@@ -271,6 +284,9 @@ describe('AssetGridComponent — folder section rows (#3099)', () => {
   }));
   const landscape = (id: string): Asset => ({ ...makeAsset(id), aspectRatio: 3 / 2 });
 
+  const widthAt = (component: AssetGridComponent, line: number) =>
+    component.plan().lines[line].pieces[0].place.width;
+
   it('packs folders into fixed 180×64 rows ahead of the justified image rows', () => {
     const component = build(folders, [landscape('a1'), landscape('a2')]);
     const rows = component.gridRows();
@@ -281,7 +297,7 @@ describe('AssetGridComponent — folder section rows (#3099)', () => {
     expect(rows[1].items).toHaveLength(1);
     expect(rows[0].height).toBe(64);
     expect(rows[0].gap).toBe(4);
-    expect(component.itemWidth(rows[0].items[0], rows[0])).toBe(180);
+    expect(widthAt(component, 0)).toBe(180);
 
     // Folder rows sit 4px apart; the last one carries the 12px section gap
     // before the photos.
@@ -291,7 +307,7 @@ describe('AssetGridComponent — folder section rows (#3099)', () => {
     // Images never share a row with folders.
     expect(rows[2].items.every((i) => i.kind === 'image')).toBe(true);
     expect(rows[2].gap).toBe(3);
-    expect(component.itemWidth(rows[2].items[0], rows[2])).toBeCloseTo(1.5 * rows[2].height);
+    expect(widthAt(component, 2)).toBeCloseTo(1.5 * rows[2].height);
   });
 
   it('emits no folder rows for a directory without subfolders', () => {
@@ -437,10 +453,6 @@ describe('AssetGridComponent — Delete/Backspace sends selection to Trash (#275
 });
 
 describe('AssetGridComponent — touch devices keep native scroll (drag-move)', () => {
-  const imageItem = { kind: 'image', asset: makeAsset('a1') } as Parameters<
-    AssetGridComponent['isDraggable']
-  >[0];
-
   function build(finePointer: boolean): AssetGridComponent {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query === '(pointer: fine)' && finePointer,
@@ -461,10 +473,10 @@ describe('AssetGridComponent — touch devices keep native scroll (drag-move)', 
   });
 
   it('disables tile drag on a coarse (touch) pointer so swipes scroll the grid', () => {
-    expect(build(false).isDraggable(imageItem)).toBe(false);
+    expect(build(false).dragEnabled()).toBe(false);
   });
 
   it('keeps tile drag on a fine (mouse/trackpad) pointer', () => {
-    expect(build(true).isDraggable(imageItem)).toBe(true);
+    expect(build(true).dragEnabled()).toBe(true);
   });
 });

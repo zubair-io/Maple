@@ -1,5 +1,5 @@
-// Justified rows of thumbnails. `<maple-asset-tile>` loads each thumbnail through
-// `LibraryStateService.ensureThumbnailUrl`, so this file owns layout and selection.
+// Justified rows of photos. `<maple-rust-grid>` draws and scrolls them, so this
+// file owns layout and selection.
 
 import {
   AfterViewInit,
@@ -16,11 +16,10 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { ScrollingModule, VIRTUAL_SCROLLABLE } from '@angular/cdk/scrolling';
-import { RowHeightsVirtualScrollDirective } from './row-heights-virtual-scroll';
-import { GridThumbPriorityDirective } from './grid-thumb-priority';
+import { VIRTUAL_SCROLLABLE } from '@angular/cdk/scrolling';
 import { BrowseReturnPositionService } from './browse-return-position.service';
 import { DragDropModule } from '@angular/cdk/drag-drop';
 import { LibraryStateService } from '../../state/library-state.service';
@@ -45,14 +44,9 @@ import { ASSET_OPEN_HANDLER } from './asset-open-handler';
 import { tileMenuFor } from './asset-context-menu';
 import { tryParseRelPath } from '../../shells/browse-shell/source-selection';
 import { RustGridComponent } from '../rust-grid/rust-grid.component';
-import { rustGridEnabled } from '../rust-grid/rust-grid.pref';
-import {
-  FILTER_EMPTY_ROW,
-  FOLDER_TILE_WIDTH,
-  stripRows,
-  type GridItem,
-  type GridRow,
-} from './grid-rows';
+import { gridPlan } from '../rust-grid/grid-plan';
+import { tileLook } from '../rust-grid/tile-look';
+import { FILTER_EMPTY_ROW, FOLDER_TILE_WIDTH, stripRows, type GridRow } from './grid-rows';
 import { dayRows } from './day-rows';
 import { DayLabelComponent } from './day-label.component';
 import { HostedFolderFacts } from '../../state/hosted-folder-facts.service';
@@ -83,9 +77,6 @@ const FILTER_EMPTY_SUBJECTS: Record<Exclude<CullFilter, 'all'>, string> = {
     MuiButtonComponent,
     MuiContextMenuComponent,
     MuiEmptyStateComponent,
-    ScrollingModule,
-    RowHeightsVirtualScrollDirective,
-    GridThumbPriorityDirective,
     DragDropModule,
     AssetTileComponent,
     FolderTileComponent,
@@ -94,7 +85,6 @@ const FILTER_EMPTY_SUBJECTS: Record<Exclude<CullFilter, 'all'>, string> = {
     DayLabelComponent,
   ],
   templateUrl: './asset-grid.component.html',
-  styleUrl: './asset-grid.component.scss',
   host: { class: 'flex flex-col min-h-0 flex-1' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -102,28 +92,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   @ViewChild('gridContainer', { read: ElementRef }) gridContainerRef!: ElementRef<HTMLElement>;
   @ViewChild('filterPill', { read: ElementRef }) filterPillRef?: ElementRef<HTMLElement>;
 
-  /** Stable track-by for virtual scroll: keys off the first item's id so row
-   * identity survives across re-packs of the same head item. Folder rows and
-   * image rows share the same key space (folder ids are 'fs:<path>', asset
-   * ids are UUIDs or 'fs:<path>' — disjoint by construction in practice). */
-  // Read by the template's `trackBy: trackRow`, which fallow does not parse.
-  // fallow-ignore-next-line unused-class-member
-  trackRow = (_: number, row: GridRow): string => {
-    if (row.kind === 'filter-empty') return 'filter-empty';
-    if (row.kind === 'day') return `day:${row.day?.name}:${row.day?.detail}:${_}`;
-    const head = row.items[0];
-    if (!head) return `r${_}`;
-    return head.kind === 'image' ? head.asset.id : head.folder.id;
-  };
-
-  itemKey = (item: GridItem): string => (item.kind === 'image' ? item.asset.id : item.folder.id);
-
-  /** Rendered width of a tile: folders are fixed-width; images scale with
-   * their justified row height. */
-  itemWidth = (item: GridItem, row: GridRow): number =>
-    item.kind === 'folder'
-      ? (row.tileWidth ?? FOLDER_TILE_WIDTH)
-      : item.asset.aspectRatio * row.height;
+  private readonly rustGrid = viewChild(RustGridComponent);
 
   readonly toolbar = input<AssetGridToolbarMode>('full');
   readonly arrangement = input<AssetGridArrangement>('strip');
@@ -139,10 +108,11 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   private readonly trash = inject(TRASH_CAPABILITY);
   private readonly returnPosition = inject(BrowseReturnPositionService);
   protected readonly assetGridDropListId = ASSET_GRID_DROP_LIST_ID;
-  protected readonly rustGrid = rustGridEnabled();
 
   private readonly facts = inject(HostedFolderFacts);
-  private readonly outerScroller = inject(VIRTUAL_SCROLLABLE, { optional: true });
+  protected readonly outerScroller = inject(VIRTUAL_SCROLLABLE, {
+    optional: true,
+  })?.getElementRef().nativeElement;
 
   private containerWidth = signal<number>(800);
   private ro?: ResizeObserver;
@@ -154,7 +124,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
       const rows = this.gridRows();
       const position = this.returnPosition.forSource(sourceId);
       const grid = this.scroller();
-      if (!position || !grid) return;
+      if (!position || !grid || !this.rustGrid()?.ready()) return;
       if (
         !rows.some((row) =>
           row.items.some((item) => item.kind === 'image' && item.asset.id === position.assetId),
@@ -170,13 +140,17 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
           this.restoreFrame = null;
           return;
         }
-        // CDK publishes its scroll height after this render pass. A write before
-        // that happens is clamped to zero and loses the saved position.
+        // The grid takes its height after this render pass. A write before that
+        // happens is clamped to zero and loses the saved position.
         if (attempts++ < 20 && position.scrollTop > 0 && grid.scrollHeight <= grid.clientHeight) {
           this.restoreFrame = requestAnimationFrame(restoreWhenMeasured);
           return;
         }
-        grid.scrollTop = position.scrollTop;
+        const top = this.rustGrid()?.topOf(position.assetId);
+        grid.scrollTop =
+          top === undefined || position.photoTop === undefined
+            ? position.scrollTop
+            : top - position.photoTop;
         this.returnPosition.clear();
         this.restoreFrame = null;
       };
@@ -224,11 +198,25 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
     return `${subject} hidden by the ${this.filterLabel()} filter.`;
   });
 
-  /** Each row's full box height (row + spacing below) — what the viewport's
-   * row-heights scroll strategy measures against (#3103). */
-  readonly rowBoxHeights = computed((): number[] =>
-    this.gridRows().map((row) => row.height + row.spacingBelow),
+  readonly plan = computed(() =>
+    gridPlan(this.gridRows(), (item, row) =>
+      item.kind === 'folder'
+        ? (row.tileWidth ?? FOLDER_TILE_WIDTH)
+        : item.asset.aspectRatio * row.height,
+    ),
   );
+
+  readonly looks = computed((): readonly number[] => {
+    const isQuiet = this.arrangement() === 'days';
+    const selected = this.state.selectedAssetIds();
+    const isBatch = isQuiet && showsBatchBar(selected.size, this.state.isSelecting());
+    return this.plan().photos.map((asset) =>
+      tileLook({
+        isFaint: !!asset.hidden || (isQuiet && asset.flag === 'reject'),
+        isFramed: isBatch && selected.has(asset.id),
+      }),
+    );
+  });
 
   readonly sortLabel = computed(() => (this.state.sort() === 'date' ? 'Date' : 'Name'));
   readonly sortAriaLabel = computed(() => `Sort: ${this.sortLabel()}`);
@@ -282,9 +270,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   /** The element that scrolls the photos: the grid's own, or the one a host
    * put around it. */
   private scroller(): HTMLElement | undefined {
-    return (
-      this.outerScroller?.getElementRef().nativeElement ?? this.gridContainerRef?.nativeElement
-    );
+    return this.outerScroller ?? this.gridContainerRef?.nativeElement;
   }
 
   private scrollToTopOnFolderChange(grid: HTMLElement): void {
@@ -307,13 +293,6 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
     if (this.restoreFrame !== null) cancelAnimationFrame(this.restoreFrame);
   }
 
-  // (Thumbnail loading moved to LibraryStateService.ensureThumbnailUrl —
-  // asset-grid's `<maple-asset-tile>` and the editor filmstrip's
-  // `<maple-asset-thumb>` each fire the loader on mount from their own copy
-  // of the same effect. The state service handles the unified address route,
-  // absolute paths resolved to that route, server asset ids, the .maple/ disk
-  // cache, and the WASM-decode fallback with write-through.)
-
   // ── Event handlers ────────────────────────────────────────────────────────
 
   /**
@@ -329,6 +308,13 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
     if (this.startBatchFromCircle(asset, e) || this.selectWithoutOpening(asset, e)) return;
     if (this.openHandler?.(asset)) return;
     this.openInPreview(asset);
+  }
+
+  /** Keys like P and 1 to 5 act on the photo the arrows went to. Select mode
+   * keeps what is checked. */
+  onPhotoFocused(asset: Asset): void {
+    if (this.state.isSelecting()) this.state.focusedAssetId.set(asset.id);
+    else this.state.selectAsset(asset.id);
   }
 
   /** The tile's select circle starts a batch with this photo (#6433). */
@@ -355,10 +341,13 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   private openInPreview(asset: Asset): void {
     const sourceId = this.state.selectedSourceId();
     if (sourceId) {
+      const scrollTop = this.scroller()?.scrollTop ?? 0;
+      const top = this.rustGrid()?.topOf(asset.id);
       this.returnPosition.remember({
         sourceId,
         assetId: asset.id,
-        scrollTop: this.scroller()?.scrollTop ?? 0,
+        scrollTop,
+        photoTop: top === undefined ? undefined : top - scrollTop,
       });
     }
 
@@ -454,37 +443,28 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
     return this.hasFinePointer && this.dragMove.available();
   }
 
-  isDraggable(item: GridItem): boolean {
-    return item.kind === 'image' && this.dragEnabled();
-  }
-
   /** The current folder every item in the grid lives under — the grid only
    * ever shows one folder's contents, so this is the same for every drag. */
   private currentFolderId(): string {
     return this.state.selectedSourceId();
   }
 
-  dragDataFor(item: GridItem): AssetDragData {
-    if (item.kind !== 'image') return { assetIds: [], sourceFolderId: this.currentFolderId() };
+  dragDataFor(asset: Asset): AssetDragData {
     const selected = this.state.selectedAssetIds();
     // Multi-select drag carries the whole selection only when the dragged
     // tile is part of it (design doc) — dragging a tile OUTSIDE the current
     // selection drags just that one tile, leaving the selection untouched.
-    const assetIds =
-      selected.size > 1 && selected.has(item.asset.id) ? [...selected] : [item.asset.id];
+    const assetIds = selected.size > 1 && selected.has(asset.id) ? [...selected] : [asset.id];
     return { assetIds, sourceFolderId: this.currentFolderId() };
   }
 
-  dragPreviewLabel(item: GridItem): string {
-    if (item.kind !== 'image') return '';
-    const data = this.dragDataFor(item);
-    return data.assetIds.length > 1 ? `${data.assetIds.length} photos` : item.asset.filename;
+  dragPreviewLabel(asset: Asset): string {
+    const data = this.dragDataFor(asset);
+    return data.assetIds.length > 1 ? `${data.assetIds.length} photos` : asset.filename;
   }
 
   onThumbSizeChange(e: Event): void {
-    const val = Number((e.target as HTMLInputElement).value);
-    this.state.thumbSize.set(val);
-    TypedStorage.setRaw(STORAGE_KEYS.THUMB_SIZE, String(val));
+    this.state.setThumbSize(Number((e.target as HTMLInputElement).value));
   }
 
   toggleSort(): void {

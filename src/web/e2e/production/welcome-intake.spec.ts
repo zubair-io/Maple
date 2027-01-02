@@ -128,6 +128,11 @@ test('picker and drop folders use the same writable workspace path', async ({ pa
   await page.getByRole('button', { name: /open a folder/i }).click();
   await expect(page).toHaveURL(/\/browse$/);
 
+  // Leaving the folder as soon as its URL appears can cut off its photo grid module download.
+  testInfo.annotations.push({
+    type: 'expected-request-failure',
+    description: `GET ${new URL('/pkg/grid/maple_surfaces_web_bg.wasm', page.url()).href} net::ERR_ABORTED`,
+  });
   await page.goto('/');
   await page.waitForLoadState('networkidle');
   await page.locator('section').evaluate((section) => {

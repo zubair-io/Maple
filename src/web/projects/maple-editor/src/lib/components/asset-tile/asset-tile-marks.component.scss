@@ -43,3 +43,10 @@
   background: var(--transit-changed);
   box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35);
 }
+
+// A tile of the grid zoomed far out has no room for a name.
+@container (max-width: 90px) {
+  .caption {
+    display: none;
+  }
+}

@@ -74,6 +74,9 @@ export class MuiMediaCellComponent {
    * only the image layer — overlay badges and the rating/flags row stay
    * full-opacity on top of it, matching the source styling this replaces. */
   readonly dimmed = input<boolean>(false);
+  /** `overlay` layout: the picture, its dimming and its inset edge are already
+   * drawn behind the cell, which leaves its own out. */
+  readonly pictureBehind = input<boolean>(false);
   /** Accessible name for the interactive cell — lands on the actual
    * button/div root (`[attr.aria-label]`), not the `<mui-media-cell>` host
    * tag, mirroring the `ariaLabel`/`ariaPressed` passthrough precedent

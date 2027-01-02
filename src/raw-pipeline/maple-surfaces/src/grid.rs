@@ -298,7 +298,7 @@ impl GridModel {
         }
         let clamped = scroll.clamp(0.0, self.layout.max_scroll(self.count));
         if clamped != self.scroll {
-            self.held = None;
+            self.held = self.held.filter(|held| !held.is_left_at(clamped));
             self.scroll = clamped;
             self.dirty = true;
             self.refresh();
@@ -449,6 +449,11 @@ impl GridModel {
             self.set_scroll(bottom + margin + self.bottom_inset - self.layout.height);
         }
         Some(id)
+    }
+
+    /// Draws again even though no photo changed, such as in other colours.
+    pub fn redraw(&mut self) {
+        self.dirty = true;
     }
 
     /// True once after anything that changes the picture.

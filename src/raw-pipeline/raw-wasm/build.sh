@@ -2,8 +2,8 @@
 #
 # Build the raw-wasm crate into a wasm-pack `pkg/` directory with threading
 # (wasm-bindgen-rayon) enabled, then the main thread's small canvas zoom
-# module (raw-wasm-canvas, #5714) into `pkg/canvas/`, then the Rust browse
-# grid (maple-surfaces-web, #6598) into `pkg/grid/`.
+# module (raw-wasm-canvas, #5714) into `pkg/canvas/`, then the photo
+# grid (maple-surfaces-web) into `pkg/grid/`.
 #
 # Prerequisites (one-time):
 #   cargo install wasm-pack
@@ -38,10 +38,10 @@ build_canvas() {
 	)
 }
 
-# The browse grid surface (maple-surfaces-web, #6598): also unthreaded, loaded
-# on the main thread only when the Rust grid setting is on.
+# The photo grid (maple-surfaces-web): also unthreaded, loaded on the main
+# thread.
 build_grid() {
-	echo "[raw-wasm] Building maple-surfaces-web (Rust browse grid)"
+	echo "[raw-wasm] Building maple-surfaces-web (photo grid)"
 	(
 		cd "$WORKSPACE_DIR/maple-surfaces-web"
 		CARGO_TARGET_DIR="$WORKSPACE_DIR/target/wasm-grid" wasm-pack build \

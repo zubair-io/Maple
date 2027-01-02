@@ -72,6 +72,9 @@ export class AssetTileComponent {
    * with the flag, stars and name on hover, and the select circle top left. */
   quiet = input<boolean>(false);
 
+  /** The grid's canvas holds the picture, which shows through the tile. */
+  drawn = input<boolean>(false);
+
   /** Click events bubble up so the parent decides what selection /
    * navigation actions mean. Don't put click handlers in here. */
   thumbClick = output<MouseEvent>();

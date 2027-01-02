@@ -15,8 +15,7 @@
 // after decode). Each call used to run its own `assets.update()` — a new
 // array over the whole library, changing that one asset's `aspectRatio` —
 // which invalidates `assetsInSelectedFolder()` and makes
-// `AssetGridComponent` re-pack every row in the folder and cdk-virtual-scroll
-// re-render. On an n-thumbnail folder that is a full grid re-pack n times
+// `AssetGridComponent` re-pack every row in the folder. On an n-thumbnail folder that is a full grid re-pack n times
 // instead of once. The editor's single-shot callers (`image-canvas.render2d`,
 // `image-canvas.gpu-present`, updating the just-opened asset's real
 // dimensions after decode) go through the same batcher; a lone correction

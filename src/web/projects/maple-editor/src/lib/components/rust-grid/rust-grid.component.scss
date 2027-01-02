@@ -1,49 +1,71 @@
 :host {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
-.stage {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-}
-
-// Sticky inside the scroller, so the browser's own elastic overscroll moves the
-// tiles too. The z-indexes keep it under the scroller's focus ring.
-canvas {
-  position: sticky;
-  top: 0;
-  z-index: -1;
   display: block;
+  flex: 1;
+  min-width: 0;
+  outline: none;
 }
 
-.scroller {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
+:host(.own-scroll) {
+  position: relative;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-
-  &:focus-visible {
-    outline: 2px solid var(--transit-marker);
-    outline-offset: -2px;
-  }
+  scrollbar-color: var(--color-border) transparent;
+  scrollbar-width: thin;
 }
 
 .spacer {
-  min-height: 100%;
+  position: relative;
 }
 
-.failure {
+// Covers all the scroller scrolls, so that the pin stays on screen from the
+// top of the page to its end. The pictures and what goes over them move
+// together in the pin, once a frame.
+.stage {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  padding: 24px;
-  text-align: center;
+  z-index: 0;
   pointer-events: none;
+}
+
+// Sticky, so the browser's own elastic overscroll moves the photos too.
+.pin {
+  position: sticky;
+  top: 0;
+  overflow: clip;
+
+  ::ng-deep > canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+}
+
+.layer {
+  position: absolute;
+  top: 0;
+  will-change: transform;
+}
+
+.is-opening {
+  opacity: 0;
+}
+
+.piece {
+  position: absolute;
+  pointer-events: auto;
+}
+
+.photo {
+  container-type: size;
+}
+
+.day {
+  container-type: inline-size;
+}
+
+.is-zooming .photo,
+.is-zooming .day {
+  opacity: 0;
 }

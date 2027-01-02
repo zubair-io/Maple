@@ -160,7 +160,8 @@ On a cold Files-backed RAW, Browse and Preview first display an embedded camera 
 
 The shared grid (`maple-surfaces`) holds its pictures in GPU memory only, on every platform that draws it. Nothing here is written to disk.
 
-- **Tiles:** a square, 320 px crop of each thumbnail in one atlas, evicted farthest from the viewport first.
+- **Tiles:** one atlas, evicted farthest from the viewport first. Apple keeps a square, 320 px crop of each thumbnail; Android and the web keep the whole photo in its own shape, 480×320 px at most.
+- **Web:** `RustGridComponent` draws the pictures in one canvas behind the tiles' own elements, which keep the marks, menus and names. A tile shows its own `<img>` until the canvas has the first pictures, when there is no WebGPU or WebGL2, and while a lost GPU is opened again.
 - **Whole photos (#6876):** the largest zoom shows each photo uncropped at the full width. A texture array holds 4 to 11 of them, up to 2048 px on the longest edge and about 84 MB together, for the photos nearest the viewport. A photo's thumbnail stands in until its larger picture is decoded.
 
 A reload (the photo was edited) asks for both again; the old pictures show until the new ones are here. A window that goes away cancels the loads and keeps the textures.

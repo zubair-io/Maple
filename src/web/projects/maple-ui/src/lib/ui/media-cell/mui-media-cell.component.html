@@ -15,18 +15,21 @@
     [class.is-selected]="selected()"
     [class.is-dimmed]="dimmed()"
     [class.is-inset]="selectedLook() === 'inset'"
+    [class.is-behind]="pictureBehind()"
     [attr.aria-label]="ariaLabel()"
     [attr.aria-pressed]="selected()"
     (click)="onCellClick($event)"
   >
-    <mui-image
-      [src]="src()"
-      [alt]="alt()"
-      fit="fill"
-      radius="none"
-      class="block h-full w-full"
-      [placeholderBackground]="placeholderBackground()"
-    />
+    @if (!pictureBehind()) {
+      <mui-image
+        [src]="src()"
+        [alt]="alt()"
+        fit="fill"
+        radius="none"
+        class="block h-full w-full"
+        [placeholderBackground]="placeholderBackground()"
+      />
+    }
     <div
       class="thumb-ring pointer-events-none absolute inset-0 rounded-[2px] border-2 border-transparent transition-[border-color_80ms_ease]"
       aria-hidden="true"
