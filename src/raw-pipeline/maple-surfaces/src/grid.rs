@@ -298,7 +298,7 @@ impl GridModel {
         }
         let clamped = scroll.clamp(0.0, self.layout.max_scroll(self.count));
         if clamped != self.scroll {
-            self.held = None;
+            self.held = self.held.filter(|held| !held.is_left_at(clamped));
             self.scroll = clamped;
             self.dirty = true;
             self.refresh();
