@@ -78,9 +78,8 @@ public final class GpuLiveDriver {
   var sessionDims: (width: Int, height: Int)?
 
   /// Identity of the pixels currently uploaded to `session` (#2039, #2049) —
-  /// the decode generation + crop `open` was last called with. A present
-  /// whose requested identity doesn't match this, even at covered dims,
-  /// forces a re-open (see `GpuUploadIdentity`).
+  /// the decode generation + crop `open` was last called with. A present with
+  /// another identity, even at covered dims, re-opens (see `GpuUploadIdentity`).
   var uploadedIdentity: GpuUploadIdentity?
   /// The part of the frame the upload holds for a cropped photo (#6936).
   var uploadedCut: GpuUploadCut?
@@ -236,11 +235,7 @@ public final class GpuLiveDriver {
     pixels: @escaping @Sendable () throws -> [Float]
   ) async throws {
     try Task.checkCancellation()
-    if let cut {
-      guard !isOpen(covering: cut.request, identity: identity) else { return }
-    } else {
-      guard !isOpen(coveringWidth: width, height: height, identity: identity) else { return }
-    }
+    guard !isOpen(width: width, height: height, cut: cut, identity: identity) else { return }
     let exports = GpuUploadExports(
       noiseProfile: noiseProfile, iso: iso, whitesAnchorEv: whitesAnchorEv,
       nrSamplingScale: nrSamplingScale, nrGridOrigin: nrGridOrigin)
@@ -557,11 +552,6 @@ public final class GpuLiveDriver {
       openDims: sessionDims, uploadedIdentity: uploadedIdentity,
       requestWidth: width, requestHeight: height, requestIdentity: identity
     )
-  }
-
-  /// As `isOpen(coveringWidth:height:identity:)`, for a cropped photo's cut.
-  func isOpen(covering request: GpuCutRequest, identity: GpuUploadIdentity) -> Bool {
-    session != nil && uploadedIdentity == identity && uploadedCut?.request.covers(request) == true
   }
 
   /// The current session dims, if open.

@@ -144,3 +144,16 @@ extension PartialAdjustments {
     [clarity, texture, sharpness, luminanceNoise, defringe].contains { ($0 ?? 0) != 0 }
   }
 }
+
+extension GpuLiveDriver {
+  /// As `isOpen(coveringWidth:height:identity:)`, for a cropped photo's cut.
+  func isOpen(covering request: GpuCutRequest, identity: GpuUploadIdentity) -> Bool {
+    session != nil && uploadedIdentity == identity && uploadedCut?.request.covers(request) == true
+  }
+
+  /// Whether the open upload already is the one asked for.
+  func isOpen(width: Int, height: Int, cut: GpuUploadCut?, identity: GpuUploadIdentity) -> Bool {
+    guard let cut else { return isOpen(coveringWidth: width, height: height, identity: identity) }
+    return isOpen(covering: cut.request, identity: identity)
+  }
+}
