@@ -28,6 +28,7 @@ icons!(
     "expand_all",
     "expand_more",
     "folder",
+    "panorama_horizontal",
     "photo",
     "photo_library",
     "radio_button_unchecked",

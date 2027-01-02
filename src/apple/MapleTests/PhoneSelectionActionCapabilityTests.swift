@@ -141,8 +141,8 @@
       XCTAssertEqual(
         actions(vm).rows.map(\.id),
         [
-          "select-all", "clear-selection", "move-to", "edit-metadata", "batch-rename",
-          "copy-settings", "paste-settings", "sync-settings", "merge-panorama", "move-to-trash",
+          "select-all", "clear-selection", "move-to", "merge-panorama", "edit-metadata",
+          "batch-rename", "copy-settings", "paste-settings", "sync-settings", "move-to-trash",
         ])
       let bare = SelectionActions(vm: vm, shown: vm.assets, dimsUnsupported: true)
       XCTAssertEqual(bare.rows.map(\.id), ["select-all", "clear-selection"])
@@ -166,6 +166,15 @@
       XCTAssertFalse(all.rows.contains { $0.id == "clear-selection" })
       try XCTUnwrap(all.rows.first).action()
       XCTAssertTrue(vm.selectedIDs.isEmpty)
+    }
+
+    func testMergePanoramaNeedsTwoPhotos() {
+      let vm = selection([local("a.dng"), local("b.dng")])
+      XCTAssertFalse(actions(vm).canMergePanorama)
+      vm.select(vm.assets[0].id)
+      XCTAssertFalse(actions(vm).canMergePanorama)
+      vm.selectedIDs = Set(vm.assets.map(\.id))
+      XCTAssertTrue(actions(vm).canMergePanorama)
     }
 
     func testThePhoneDimsWhatAVideoCannotDo() {

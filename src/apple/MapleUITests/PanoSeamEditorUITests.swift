@@ -32,10 +32,9 @@ final class PanoSeamEditorUITests: XCTestCase {
     defer { app.terminate() }
 
     app.enterSelectMode(timeout: 30)
-    for row in ["browse-view-select-all", "browse-view-merge-panorama"] {
-      activate(app.selectionMenu)
-      activate(app.buttons[row])
-    }
+    activate(app.selectionMenu)
+    activate(app.buttons["browse-view-select-all"])
+    activate(app.buttons["selection-panorama"])
     let edit = app.buttons["pano-seam-editor"]
     XCTAssertTrue(edit.waitForExistence(timeout: 600), "The real panorama preview must finish")
     XCTAssertEqual(edit.label, "Edit panorama include and exclude seam regions")

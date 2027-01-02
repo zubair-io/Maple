@@ -83,7 +83,7 @@ internal fun BrowseGrid(
             ) { close ->
                 if (selection.active)
                     SelectionMenuRows(
-                        model, visible, selected.isNotEmpty(),
+                        model, visible, selected,
                         busy = writing,
                         canPaste = selected.isNotEmpty() && !writing && state.copiedSettings != null && !review.preparing &&
                             !batch.running && batch.pending == 0 && batch.failed == 0,
@@ -120,6 +120,7 @@ internal fun BrowseGrid(
         }
     }
     PasteReviewDialog(review, state.copiedSettings, model)
+    PanoramaDialog(model.panorama)
 }
 
 @Composable

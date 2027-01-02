@@ -67,7 +67,7 @@ class CountingTree : ContentProvider() {
                             Document.COLUMN_DISPLAY_NAME -> entry.name
                             Document.COLUMN_MIME_TYPE ->
                                 if (entry.isDirectory) Document.MIME_TYPE_DIR else "application/octet-stream"
-                            Document.COLUMN_SIZE -> entry.length()
+                            Document.COLUMN_SIZE -> entry.length().takeIf { reportsSize }
                             Document.COLUMN_LAST_MODIFIED -> if (reportsModified) entry.lastModified() else 0
                             Document.COLUMN_FLAGS ->
                                 (if (supportsRename && entry.isFile) Document.FLAG_SUPPORTS_RENAME else 0) or
@@ -162,6 +162,7 @@ class CountingTree : ContentProvider() {
         val opens = AtomicInteger()
         @Volatile var gate: Gate? = null
         @Volatile var reportsModified = true
+        @Volatile var reportsSize = true
         @Volatile var failDeletes = false
         @Volatile var supportsRename = false
         @Volatile var supportsMove = false
@@ -174,6 +175,7 @@ class CountingTree : ContentProvider() {
             listingGate = null
             gate = null
             reportsModified = true
+            reportsSize = true
             failDeletes = false
             supportsRename = false
             supportsMove = false

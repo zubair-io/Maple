@@ -15,6 +15,8 @@ mod mask_stack;
 mod mask_write;
 mod mask_xml;
 mod native_detail;
+mod panorama;
+mod panorama_abi;
 mod platform_raster;
 mod point_curve;
 mod preview;

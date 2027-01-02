@@ -1,6 +1,6 @@
 //! The Transit 5.4 selection bar: it floats over the foot of the grid while photos are
-//! checked, with how many, their stars, a pick flag, Move to, Export and Done. More holds
-//! what else the checked photos can do.
+//! checked, with how many, their stars, a pick flag, Move to, Merge Panorama, Export and Done.
+//! More holds what else the checked photos can do.
 use gpui::{
     accesskit::{Live, Role},
     div, point,
@@ -20,6 +20,11 @@ use crate::{
 
 /// What the grid leaves under its last line so the bar never covers a photo for good.
 const ROOM: f32 = 96.0;
+/// The narrowest pane that fits Merge Panorama in words; below it the button is an icon.
+const WORDS_PANE: f32 = 580.0;
+const MERGE_LABEL: &str = "Merge Panorama";
+/// How far a button fades while the checked photos can't use it.
+const DIMMED: f32 = 0.4;
 const RATINGS: [&str; 6] = [
     "No stars", "1 star", "2 stars", "3 stars", "4 stars", "5 stars",
 ];
@@ -157,7 +162,11 @@ impl Browser {
             .collect()
     }
 
-    pub(crate) fn selection_bar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+    pub(crate) fn selection_bar(
+        &self,
+        pane_width: f32,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement> {
         if !self.selection_bar_shown() {
             return None;
         }
@@ -186,6 +195,19 @@ impl Browser {
                 .hover(|button| button.bg(theme.raised))
                 .cursor_pointer()
                 .child(text)
+        };
+        let mergeable = self.can_merge_panorama();
+        let merge = if pane_width < WORDS_PANE {
+            self.title_button(
+                "selection-bar-panorama",
+                "panorama_horizontal",
+                MERGE_LABEL,
+                false,
+                cx.listener(|this, _, _, cx| this.begin_panorama(cx)),
+            )
+        } else {
+            words("selection-bar-panorama", MERGE_LABEL)
+                .on_click(cx.listener(|this, _, _, cx| this.begin_panorama(cx)))
         };
         let bar = div()
             .id("selection-bar")
@@ -232,6 +254,7 @@ impl Browser {
                 words("selection-bar-move", "Move to")
                     .on_click(cx.listener(|this, _, window, cx| this.begin_photo_move(window, cx))),
             )
+            .child(merge.when(!mergeable, |button| button.opacity(DIMMED).cursor_default()))
             .child(self.title_button(
                 "selection-bar-export",
                 "ios_share",
