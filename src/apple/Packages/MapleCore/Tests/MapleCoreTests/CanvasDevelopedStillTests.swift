@@ -18,9 +18,32 @@ final class CanvasDevelopedStillTests: XCTestCase {
       angle: 0.4, feather: 0.5, invert: false),
     adjustments: PartialAdjustments(exposure: 2.0, saturation: -40))
 
-  /// The canvas of a cropped photo renders a cropped upload, while masks are
-  /// saved in the whole photo's frame. The reference is the whole photo,
-  /// rendered and then cropped.
+  /// The canvas of a cropped photo renders only the part around the crop,
+  /// while masks are saved in the whole photo's frame and the export renders
+  /// the vignette and grain over it (#6936). The reference is the whole
+  /// photo, rendered and then cropped.
+  func testACroppedPhotoShowsItsPartOfTheWholePhotosEffects() async throws {
+    let window = try cropWindow()
+    for set in [
+      { $0.vignetteAmount = -80 }, { $0.grainAmount = 80 },
+    ] as [(inout AdjustmentModel) -> Void] {
+      var model = AdjustmentModel()
+      model.profile = .neutral
+      model.crop = crop
+      var plain = model
+      set(&model)
+      let (session, driver) = try await makeCanvas(of: model, size: window.size)
+      let developed = await session.developedStill()
+      let handed = try rgb(of: XCTUnwrap(developed))
+      let reference = slice(try await render(model, size: full, for: session), window: window)
+      XCTAssertLessThan(meanDifference(handed, reference), 0.75)
+      plain.crop = .identity
+      let without = slice(try await render(plain, size: full, for: session), window: window)
+      XCTAssertGreaterThan(meanDifference(reference, without), 2, "the effect shows")
+      await driver.closeSession()
+    }
+  }
+
   func testAMaskOnACroppedPhotoIsWhereTheCanvasShowsIt() async throws {
     let window = try cropWindow()
     var model = AdjustmentModel()
@@ -128,11 +151,15 @@ final class CanvasDevelopedStillTests: XCTestCase {
       autoExposure: model.autoExposure)
     let snapshot = await session.renderActor.snapshot(
       forAsset: session.asset, liveModel: session.decodeKey(model))
-    let pixels = flat(size)
+    let cut = GpuCutRequest(
+      crop: model.crop, decoded: full, nativeSize: full, targetSize: nil, model: model)?.cut()
+    XCTAssertEqual(cut.map { CGSize(width: $0.shown.x, height: $0.shown.y) } ?? size, size)
+    let upload = cut.map { CGSize(width: $0.size.x, height: $0.size.y) } ?? size
+    let pixels = flat(upload)
     try await driver.open(
-      width: Int(size.width), height: Int(size.height),
+      width: Int(upload.width), height: Int(upload.height),
       identity: GpuUploadIdentity(
-        decodeGeneration: snapshot.decodeGeneration, crop: model.crop)
+        decodeGeneration: snapshot.decodeGeneration, crop: model.crop), cut: cut
     ) { pixels }
     session.gpuFramePresented = true
     return (session, driver)

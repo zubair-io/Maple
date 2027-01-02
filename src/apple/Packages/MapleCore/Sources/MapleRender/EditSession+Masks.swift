@@ -190,8 +190,7 @@ extension EditSession {
 
   /// The full-frame raster `recipe` describes: `maskRasterStore`'s cached
   /// PNG by digest, or a fresh Vision pass rebuilt from the recipe on a
-  /// cache miss. Shared by sidecar rehydration above and the per-window
-  /// derived rasters of `EditSession+MaskRemap.swift` (#355).
+  /// cache miss. Shared by sidecar rehydration above and the coverage preview.
   func sourceMaskRaster(for recipe: BitmapRecipe) async throws -> MaskRasterStore.Raster {
     let request = SkinRasterRequest(
       person: recipe.person, facialSkin: recipe.facialSkin, bodySkin: recipe.bodySkin)
@@ -237,8 +236,7 @@ extension EditSession {
 
   /// The full-frame raster a brush stroke describes: its dabs stamped at
   /// the 1024-long-edge grid through `maple_brush_rasterize`. Shared by
-  /// sidecar rehydration, the coverage preview and the per-window derived
-  /// rasters of `EditSession+MaskRemap.swift` (#355).
+  /// sidecar rehydration and the coverage preview.
   func sourceBrushRaster(dabs: [BrushDab]) -> MaskRasterStore.Raster? {
     let size = nativeImageSize
     let dims = BrushRaster.rasterDims(

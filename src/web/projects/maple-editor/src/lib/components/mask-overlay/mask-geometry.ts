@@ -3,7 +3,7 @@
 // the overlay draws IS what the render applies), handle placement, hit-
 // testing and drag semantics for the two mask shapes, and the map between
 // full-frame normalized mask coordinates and the canvas footprint. The
-// Apple twin is `MapleCore.MaskGeometry` / `MaskWeight` / `MaskRemap`; the
+// Apple twin is `MapleCore.MaskGeometry` / `MaskWeight`; the
 // function names and semantics match so the two platforms can't drift.
 //
 // Coordinate spaces:

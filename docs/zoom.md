@@ -102,6 +102,8 @@ At fit, the refine target equals the fast target by construction, so refine is s
 
 On the web, a cropped RAW's live frame is developed larger than the fast target, so that the kept part has more pixels at fit, and only that part is rendered. `docs/pipeline.md` has the limits and the edits that fall back to a whole frame at the fast target (#6933). The photo's box does not depend on the render's size, so the switch moves nothing.
 
+Apple does the same for RAW and other photos on the GPU canvas: the refine at fit decodes a cropped photo again, larger, when its kept part is softer than the canvas can show, and the upload is the part around the crop (`EditSession+CropDevelop.swift`, `GpuUploadCut.swift`, #6936).
+
 Apple's refine dispatcher is `refineBody` in `src/apple/Packages/MapleCore/Sources/MapleRender/EditSession+RenderScheduling.swift`, and it picks a path in this order:
 
 1. **A crop is applied** (crop tool disarmed, non-identity crop) → skip every fast path and re-render the whole frame through `decodeAndRender(.refine)`. The viewport rect is in cropped-image coordinates while the patch path works on full-frame geometry, so only the whole-frame render is crop-aware.

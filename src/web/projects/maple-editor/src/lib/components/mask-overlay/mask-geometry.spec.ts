@@ -1,5 +1,5 @@
 // mask-geometry.spec.ts — the overlay's pure geometry (#1541), pinned at the
-// same analytic points the Apple `MaskWeightTests` / `MaskRemapTests` /
+// same analytic points the Apple `MaskWeightTests` /
 // `MaskGeometryTests` check so the two platforms can't drift.
 
 import { describe, expect, it } from 'vitest';

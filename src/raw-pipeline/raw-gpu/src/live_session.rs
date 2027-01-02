@@ -120,6 +120,8 @@ pub struct LiveSession {
     /// (zero-alloc), like every other buffer above; unused (never read or
     /// written) when a render's `inputs.scope.enabled` is `false`.
     scope: scope::ScopeBuffers,
+    /// Set when the upload holds more than the host shows (#6936).
+    shown: Option<ShownPartPass>,
 }
 
 impl LiveSession {
@@ -138,7 +140,7 @@ impl LiveSession {
     /// wgpu's fatal validation panic mid-render. The `Err` is a descriptive
     /// message hosts surface (and CPU-fallback on).
     pub fn new(ctx: &GpuContext, pixels: &[f32], width: u32, height: u32) -> Result<Self, String> {
-        Self::new_inner(ctx, pixels, width, height, false)
+        Self::new_inner(ctx, pixels, width, height, false, None)
     }
 
     /// Like [`LiveSession::new`] but forces the C5a CPU-readback airlight path (the
@@ -150,7 +152,7 @@ impl LiveSession {
         width: u32,
         height: u32,
     ) -> Result<Self, String> {
-        Self::new_inner(ctx, pixels, width, height, true)
+        Self::new_inner(ctx, pixels, width, height, true, None)
     }
 
     fn new_inner(
@@ -159,6 +161,7 @@ impl LiveSession {
         width: u32,
         height: u32,
         airlight_readback_fallback: bool,
+        shown: Option<ShownPart>,
     ) -> Result<Self, String> {
         limits::validate_dims(ctx, width, height)?;
         let expected_lanes = (width as usize) * (height as usize) * 4;
@@ -184,8 +187,9 @@ impl LiveSession {
                 mapped_at_creation: false,
             })
         };
-        let dither_out = alloc_packed_rgb(ctx, width, height, "live-session-dither-out");
-        let packed_byte_len = (width as u64) * (height as u64) * std::mem::size_of::<u32>() as u64;
+        let (out_w, out_h) = shown.map_or((width, height), |part| part.dims);
+        let dither_out = alloc_packed_rgb(ctx, out_w, out_h, "live-session-dither-out");
+        let packed_byte_len = (out_w as u64) * (out_h as u64) * std::mem::size_of::<u32>() as u64;
         let readback = ctx.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("live-session-readback"),
             size: packed_byte_len,
@@ -204,10 +208,11 @@ impl LiveSession {
         });
         let session_id = NEXT_LIVE_SESSION_ID.fetch_add(1, Ordering::Relaxed);
         let ping_pong = [make_ping("live-ping-a"), make_ping("live-ping-b")];
+        let shown = shown.map(|part| ShownPartPass::new(ctx, &ping_pong, (width, height), part));
         Ok(Self {
             #[cfg(target_vendor = "apple")]
             histogram: crate::display_histogram::DisplayHistogram::new(
-                ctx, &ping_pong, width, height,
+                ctx, &ping_pong, out_w, out_h,
             ),
             image,
             ping_pong,
@@ -220,7 +225,8 @@ impl LiveSession {
             haze: Default::default(),
             cut: Default::default(),
             p3_auto_headroom: Default::default(),
-            scope: scope::ScopeBuffers::new(ctx, (width, height)),
+            scope: scope::ScopeBuffers::new(ctx, (out_w, out_h)),
+            shown,
         })
     }
 
@@ -229,9 +235,12 @@ impl LiveSession {
         self.session_id
     }
 
-    /// The session's image dimensions.
+    /// The dimensions of the picture the session renders: the uploaded image's,
+    /// or the shown part's ([`Self::new_showing`]).
     pub fn dims(&self) -> (u32, u32) {
-        self.image.dims()
+        self.shown
+            .as_ref()
+            .map_or(self.image.dims(), |part| part.dims)
     }
 
     /// Update the resident image pixels directly without reallocating buffers or invalidating context cache.
@@ -350,7 +359,7 @@ impl LiveSession {
         inputs: &FullChainInputs<'_>,
         cancel: Option<&CancelToken>,
     ) -> Result<Option<Vec<u8>>, String> {
-        let dims = self.image.dims();
+        let dims = self.dims();
 
         let mut encoder = ctx
             .device
@@ -514,6 +523,9 @@ mod resume_cut;
 mod inspection;
 mod release;
 mod scope;
+mod shown_part;
+pub use shown_part::ShownPart;
+use shown_part::ShownPartPass;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "live_session/tests.rs"]
 mod tests;

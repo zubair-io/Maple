@@ -125,7 +125,10 @@ fn read_exif_source(source: &RawSource<'_>, hint_path: &str) -> Result<Exif> {
 /// data; a TIFF is its own directory. Either costs a few small reads. Errors when the
 /// file is neither, or a JPEG carries no EXIF.
 pub fn read_raster_exif_from(source: RawSource<'_>) -> Result<Exif> {
-    guarded_decoder::catch(|| read_raster_exif_source(&source), || header_panic("image"))
+    guarded_decoder::catch(
+        || read_raster_exif_source(&source),
+        || header_panic("image"),
+    )
 }
 
 fn read_raster_exif_source(source: &RawSource<'_>) -> Result<Exif> {

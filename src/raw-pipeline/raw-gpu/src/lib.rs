@@ -337,7 +337,7 @@ pub use live_chain::{
     build_live_chain, build_live_split, chain_signature, dehaze_is_active, scene_tone_is_noop,
     view_tail_pass_count, VIEW_TAIL_PASS_COUNT,
 };
-pub use live_session::LiveSession;
+pub use live_session::{LiveSession, ShownPart};
 pub use local_adjustments::{
     layer_present_bits, local_adjustments_are_active, local_adjustments_need_spatial,
     GpuMaskRaster, LocalAdjustmentsPass, LAYER_FLAT_LEN,

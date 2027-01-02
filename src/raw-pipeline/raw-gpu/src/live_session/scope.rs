@@ -153,7 +153,7 @@ impl LiveSession {
         chain_buf: &wgpu::Buffer,
         use_alpha: bool,
     ) {
-        let dims = self.image.dims();
+        let dims = self.dims();
         let s = &self.scope;
         crate::scope::encode_vectorscope(
             ctx,

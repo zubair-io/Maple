@@ -186,7 +186,7 @@ final class NativeDetailGpuCanvasHazeTests: XCTestCase {
         + " | dehaze moves the canvas \(meanAbsDiff(plain, gpu))/255")
     XCTAssertGreaterThan(meanAbsDiff(plain, gpu), 4, "dehaze must move the canvas render")
     // The CPU-refine-vs-GPU-live budget the GPU-live parity gates use
-    // (MaskRemapRenderParityTests: < 1/255 mean).
+    // (raw-ffi `gpu_live_window_tests`).
     XCTAssertLessThan(canvasDiff, 1.0, "the canvas-measured map must match the GPU canvas")
     XCTAssertGreaterThan(baseDiff, canvasDiff, "the base map must part further from the canvas")
   }

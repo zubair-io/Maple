@@ -25,12 +25,8 @@ extension EditSession {
     let anchor = wbDeltaAnchor
     let resolvedIsRaw = await renderActor.resolvedIsRaw(for: asset.id) ?? asset.isRaw
     if gpuFramePresented, !gpuPresentFailed, let driver = gpuLiveDriver {
-      let crop = effectiveCrop
-      let appliedCrop = CropImageStage.shouldApply(crop) ? crop : Crop.identity
-      let gpuModel = await renderModel(
-        remappedThrough: MaskAffine.cropToFullFrame(appliedCrop, nativeSize: nativeImageSize))
       return try await driver.agentScopePixels(
-        model: gpuModel,
+        model: model,
         asShotCCT: resolvedIsRaw ? (anchor?.temperature ?? asShotCCT) : 6500,
         asShotTint: resolvedIsRaw ? (anchor?.tint ?? asShotTint) : 0,
         layer: layer, region: region)

@@ -70,9 +70,9 @@ use crate::gpu_render::{
     develop_capture_prefix_rgba, effective_target_long_edge, inferred_auto_will_fit,
     model_from_live_params, resolve_target_color_space, session_prefix_matches, CapturePrefix,
 };
-use crate::web_live_geometry::{display_dims, presentation, windowed_presentation};
 use crate::web_live_window::{cut, frame_edge, part, Part};
 use raw_core::gpu_host::capture::LiveCreative;
+use raw_core::gpu_host::live_geometry::{display_dims, presentation, windowed_presentation};
 use raw_core::xmp::AdjustmentModel;
 use raw_gpu::{GpuContext, LiveSession, WebPresentSurface};
 use wasm_bindgen::prelude::*;

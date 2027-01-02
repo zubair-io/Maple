@@ -11,7 +11,7 @@ impl LiveSession {
         inputs: &FullChainInputs<'_>,
         region: (u32, u32, u32, u32),
     ) -> Result<(u32, u32, Vec<u8>), String> {
-        let dims = self.image.dims();
+        let dims = self.dims();
         if region.2 == 0
             || region.3 == 0
             || u64::from(region.0) + u64::from(region.2) > u64::from(dims.0)

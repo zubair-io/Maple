@@ -1,12 +1,12 @@
-//! Presented-frame geometry over the sensor-framed resident WebGPU chain:
+//! Presented-frame geometry over a live session's resident chain:
 //! EXIF orientation, then manual perspective in display framing, then the user
 //! crop — the CPU display tail's order, folded into one present homography.
-use raw_core::image::ExifOrientation;
-use raw_core::stages::crop::CropPresentation;
-use raw_core::stages::perspective::{aspect_ratio, Homography, Perspective};
-use raw_core::xmp::AdjustmentModel;
+use crate::image::ExifOrientation;
+use crate::stages::crop::CropPresentation;
+use crate::stages::perspective::{aspect_ratio, Homography, Perspective};
+use crate::xmp::AdjustmentModel;
 
-pub(crate) fn display_dims(orientation: ExifOrientation, (w, h): (u32, u32)) -> (u32, u32) {
+pub fn display_dims(orientation: ExifOrientation, (w, h): (u32, u32)) -> (u32, u32) {
     if orientation.swaps_wh() {
         (h, w)
     } else {
@@ -16,14 +16,14 @@ pub(crate) fn display_dims(orientation: ExifOrientation, (w, h): (u32, u32)) -> 
 
 /// What the canvas shows for a model: the surface size and the destination →
 /// sensor mapping that fills it.
-pub(crate) struct Presentation {
+pub struct Presentation {
     pub dims: (u32, u32),
     pub geometry: raw_gpu::PresentGeometry,
 }
 
 /// Bounding box of what the canvas shows, in pixels of the buffer frame.
 /// `None` where a corner falls beyond the projective horizon.
-pub(crate) fn source_bounds(
+pub fn source_bounds(
     orientation: ExifOrientation,
     frame: (u32, u32),
     model: &AdjustmentModel,
@@ -42,13 +42,27 @@ pub(crate) fn source_bounds(
 }
 
 /// [`presentation`] of a buffer that holds only `window` of the frame.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn windowed_presentation(
+pub fn windowed_presentation(
     orientation: ExifOrientation,
     window: raw_gpu::FrameWindow,
     size: (u32, u32),
     model: &AdjustmentModel,
 ) -> Presentation {
+    let (dims, map) = windowed_inverse(orientation, window, size, model);
+    Presentation {
+        dims,
+        geometry: raw_gpu::PresentGeometry::from_inverse(map),
+    }
+}
+
+/// The shown dims, and the homography from them to a buffer of `size` that
+/// holds only `window` of the frame.
+pub fn windowed_inverse(
+    orientation: ExifOrientation,
+    window: raw_gpu::FrameWindow,
+    size: (u32, u32),
+    model: &AdjustmentModel,
+) -> ((u32, u32), [f32; 9]) {
     let (dims, map) = inverse(orientation, window.frame, model);
     let axis = |full: u32, origin: u32, len: u32| {
         let (full, origin, len) = (full as f32, origin as f32, len as f32);
@@ -57,13 +71,10 @@ pub(crate) fn windowed_presentation(
     let (sx, tx) = axis(window.frame.0, window.origin.0, size.0);
     let (sy, ty) = axis(window.frame.1, window.origin.1, size.1);
     let to_window = Homography([sx, 0.0, tx, 0.0, sy, ty, 0.0, 0.0, 1.0]);
-    Presentation {
-        dims,
-        geometry: raw_gpu::PresentGeometry::from_inverse(to_window.mul(&map).0),
-    }
+    (dims, to_window.mul(&map).0)
 }
 
-pub(crate) fn presentation(
+pub fn presentation(
     orientation: ExifOrientation,
     sensor_dims: (u32, u32),
     model: &AdjustmentModel,
@@ -111,7 +122,7 @@ mod tests {
         let rgb: Vec<u32> = (0..w * h).flat_map(|i| [i; 3]).collect();
         for tag in 1..=8 {
             let orientation = ExifOrientation::from_u16(tag);
-            let (dw, dh, upright) = raw_core::image::apply_orientation(&rgb, w, h, orientation);
+            let (dw, dh, upright) = crate::image::apply_orientation(&rgb, w, h, orientation);
             assert_eq!(display_dims(orientation, (w, h)), (dw, dh));
             let (_, inverse) = inverse(orientation, (w, h), &AdjustmentModel::default());
             for y in 0..dh {
@@ -170,9 +181,9 @@ mod tests {
             .collect();
         for tag in 1..=8 {
             let orientation = ExifOrientation::from_u16(tag);
-            let (dw, dh, upright) = raw_core::image::apply_orientation(&sensor, w, h, orientation);
+            let (dw, dh, upright) = crate::image::apply_orientation(&sensor, w, h, orientation);
             for angle in [0.0, 90.0, 180.0, 270.0, 3.5, -12.0] {
-                let crop = raw_core::types::Crop {
+                let crop = crate::types::Crop {
                     left: 0.2,
                     top: 0.1,
                     right: 0.9,
@@ -184,8 +195,7 @@ mod tests {
                     ..Default::default()
                 };
                 let presented = presentation(orientation, (w, h), &model);
-                let (cw, ch, expected) =
-                    raw_core::stages::crop::apply_u8_rgb(&upright, dw, dh, &crop);
+                let (cw, ch, expected) = crate::stages::crop::apply_u8_rgb(&upright, dw, dh, &crop);
                 assert_eq!(presented.dims, (cw, ch), "EXIF {tag}, angle {angle}");
                 assert!(presented.geometry.is_active());
                 if angle % 90.0 != 0.0 {
@@ -228,7 +238,7 @@ mod tests {
         let model = AdjustmentModel {
             perspective_rotate: 17.0,
             perspective_vertical: 12.0,
-            crop: raw_core::types::Crop {
+            crop: crate::types::Crop {
                 left: 0.1,
                 top: 0.2,
                 right: 0.8,
@@ -262,7 +272,7 @@ mod tests {
             perspective_vertical: 12.0,
             ..Default::default()
         };
-        let crop = |angle| raw_core::types::Crop {
+        let crop = |angle| crate::types::Crop {
             left: 0.1,
             top: 0.2,
             right: 0.8,

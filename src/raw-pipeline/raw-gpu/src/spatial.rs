@@ -118,6 +118,17 @@ struct BoxBlurParams {
     axis: u32,
 }
 
+/// Pixels one blur invocation writes: `RUN` in `box_blur.wgsl` and
+/// `box_blur_vec2.wgsl`.
+const BLUR_RUN: u32 = 32;
+
+/// Invocations that sweep `lines` lines of `length` pixels.
+fn blur_runs(lines: u32, length: u32) -> u32 {
+    lines * length.div_ceil(BLUR_RUN)
+}
+
+#[cfg(test)]
+mod blur_tests;
 mod dispatch;
 pub use dispatch::encode_simple;
 pub(crate) use dispatch::prepare_simple_dispatch;
@@ -145,7 +156,6 @@ pub fn box_blur_encode(
     height: u32,
     r: u32,
 ) {
-    let count = width * height;
     if r == 0 {
         // box_blur_channel returns the input unchanged at radius 0.
         encoder.copy_buffer_to_buffer(input, 0, output, 0, plane_byte_len(width, height));
@@ -166,7 +176,7 @@ pub fn box_blur_encode(
         pipeline,
         bytemuck::bytes_of(&h_params),
         &[input, &scratch],
-        count,
+        blur_runs(height, width),
         "box-blur-horizontal",
     );
 
@@ -182,7 +192,7 @@ pub fn box_blur_encode(
         pipeline,
         bytemuck::bytes_of(&v_params),
         &[&scratch, output],
-        count,
+        blur_runs(width, height),
         "box-blur-vertical",
     );
 }
@@ -225,7 +235,6 @@ pub fn box_blur_vec2_encode(
     height: u32,
     r: u32,
 ) {
-    let count = width * height;
     if r == 0 {
         encoder.copy_buffer_to_buffer(input, 0, output, 0, plane_vec2_byte_len(width, height));
         return;
@@ -245,7 +254,7 @@ pub fn box_blur_vec2_encode(
         pipeline,
         bytemuck::bytes_of(&h_params),
         &[input, &scratch],
-        count,
+        blur_runs(height, width),
         "box-blur-vec2-horizontal",
     );
 
@@ -261,7 +270,7 @@ pub fn box_blur_vec2_encode(
         pipeline,
         bytemuck::bytes_of(&v_params),
         &[&scratch, output],
-        count,
+        blur_runs(width, height),
         "box-blur-vec2-vertical",
     );
 }
