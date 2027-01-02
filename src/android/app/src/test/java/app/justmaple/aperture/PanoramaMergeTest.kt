@@ -71,14 +71,14 @@ class PanoramaMergeTest {
 
     private class FakeStitcher(val frames: List<File>) : PanoramaStitcher {
         val contents = frames.map { it.readText() }
-        val stopped = CountDownLatch(1)
+        @Volatile private var stopped = CountDownLatch(1)
         var waits = false
         var closed = false
         var merged: PanoramaChoices? = null
 
         override fun preview(choices: PanoramaChoices): PanoramaPreview {
             check(!choices.dropWeak) { "These photos don't overlap" }
-            return PanoramaPreview(Bitmap.createBitmap(20, 10, Bitmap.Config.ARGB_8888), 9000, 4500)
+            return PanoramaPreview(Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888), 9000, 4500)
         }
 
         override fun merge(choices: PanoramaChoices, destination: File) {
@@ -93,7 +93,7 @@ class PanoramaMergeTest {
         override fun progress() = 2 to 0.5f
 
         override fun cancel(stop: Boolean) {
-            if (stop) stopped.countDown()
+            if (stop) stopped.countDown() else stopped = CountDownLatch(1)
         }
 
         override fun close() {
@@ -204,6 +204,21 @@ class PanoramaMergeTest {
         compose.onNodeWithTag("panorama-saved").assertTextContains("a-pano.png", substring = true)
         compose.onNodeWithTag("panorama-done").performClick()
         compose.onNodeWithTag("panorama-dialog").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun progressStaysInSightUnderAPreviewOnAPhone() {
+        val panorama = merge(waits = true)
+        compose.setContent { PanoramaDialog(panorama) }
+        compose.runOnIdle { panorama.begin(photos) }
+        compose.onNodeWithTag("panorama-preview-build").performScrollTo().performClick()
+        compose.waitUntil(10_000) { panorama.state.value?.preview != null && panorama.state.value?.job == null }
+        compose.onNodeWithTag("panorama-merge").performClick()
+        compose.waitUntil(10_000) { panorama.state.value?.progress == "Matching frames" }
+        compose.onNodeWithTag("panorama-progress").assertIsDisplayed()
+        compose.onNodeWithTag("panorama-stop").performClick()
+        settled(panorama)
     }
 
     private fun barWith(chosen: List<Photo>): MapleViewModel {

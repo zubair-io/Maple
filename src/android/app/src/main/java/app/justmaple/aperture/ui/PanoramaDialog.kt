@@ -29,13 +29,16 @@ internal fun PanoramaDialog(panorama: PanoramaMerge) {
         properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text("Merge Panorama") },
         text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when {
-                    state.saved != null ->
-                        Text("Saved as ${state.saved}, beside the first photo.", Modifier.testTag("panorama-saved"))
-                    else -> PanoramaForm(panorama, state)
+            if (state.saved != null)
+                Text("Saved as ${state.saved}, beside the first photo.", Modifier.testTag("panorama-saved"))
+            else
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(
+                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) { PanoramaForm(panorama, state) }
+                    PanoramaStatus(state)
                 }
-            }
         },
         confirmButton = {
             when {
@@ -82,15 +85,21 @@ private fun PanoramaForm(panorama: PanoramaMerge, state: PanoramaState) {
     PanoramaChips("Layout", PanoramaStrategy.entries.map { it to it.label }, choices.strategy, idle) {
         panorama.choose(choices.copy(strategy = it))
     }
-    state.problem?.let { Text(it, Modifier.testTag("panorama-problem"), color = MapleColors.error, fontSize = 14.sp) }
     if (idle)
         OutlinedButton(panorama::preview, Modifier.testTag("panorama-preview-build")) {
             Text(if (state.preview == null) "Show a preview" else "Make a new preview")
         }
-    else {
-        Text(if (state.stopping) "Stopping…" else state.progress.ifEmpty { "Starting" }, Modifier.testTag("panorama-progress"))
-        LinearProgressIndicator({ state.fraction }, Modifier.fillMaxWidth())
-    }
+}
+
+/** What the merge is doing or what went wrong, under the scrolling choices so that it is always in sight. */
+@Composable
+private fun PanoramaStatus(state: PanoramaState) {
+    state.problem?.let { Text(it, Modifier.testTag("panorama-problem"), color = MapleColors.error, fontSize = 14.sp) }
+    if (state.job == null) return
+    Text(if (state.stopping) "Stopping…" else state.progress.ifEmpty { "Starting" }, Modifier.testTag("panorama-progress"))
+    // Some stages report nothing until they end, and a bar held at 0 looks stuck.
+    if (state.fraction > 0f) LinearProgressIndicator({ state.fraction }, Modifier.fillMaxWidth())
+    else LinearProgressIndicator(Modifier.fillMaxWidth())
 }
 
 @OptIn(ExperimentalLayoutApi::class)
