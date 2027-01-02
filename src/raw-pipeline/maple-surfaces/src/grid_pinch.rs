@@ -21,6 +21,7 @@ impl GridModel {
         let Some(nearest) = self.layout.nearest_photo(x, content_y, self.count) else {
             return false;
         };
+        self.held = None;
         let is_settled = match self.zoom.motion {
             Motion::Settle(release) => {
                 release.size.offset.abs() < 0.006 && release.x.offset.abs() < 2.0

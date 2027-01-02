@@ -187,6 +187,35 @@ fn turning_the_device_keeps_the_photo_on_screen_at_every_zoom() {
 }
 
 #[test]
+fn turning_the_device_and_back_again_and_again_moves_nothing() {
+    for zoom in [0.0, -1.0, 3.0, 5.0, 7.0, 9.0] {
+        let mut grid = phone(400);
+        grid.set_zoom(zoom);
+        let seen = grid.rect(93).unwrap();
+        grid.set_scroll(seen.y + seen.height / 3.0);
+        let start = grid.scroll();
+        for _ in 0..4 {
+            grid.set_viewport(HEIGHT, WIDTH, 3.0);
+            grid.set_places(places(400, 240.0));
+            grid.set_viewport(WIDTH, HEIGHT, 3.0);
+            grid.set_places(places(400, 180.0));
+            let moved = grid.scroll() - start;
+            assert!(moved.abs() < 0.5, "{moved} at zoom {zoom}");
+        }
+    }
+}
+
+#[test]
+fn a_photo_is_held_only_until_the_reader_moves_on() {
+    let mut grid = phone(400);
+    grid.set_scroll(5_000.0);
+    grid.set_places(places(400, 180.0));
+    grid.set_scroll(0.0);
+    grid.set_places(places(400, 120.0));
+    assert_eq!(grid.scroll(), 0.0);
+}
+
+#[test]
 fn starting_and_ending_a_pinch_in_place_moves_nothing() {
     let mut grid = phone(400);
     grid.set_scroll(5_000.0);
