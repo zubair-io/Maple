@@ -15,6 +15,7 @@ The first commit that added this folder holds the untouched upstream copies. Run
 | #6678  | `gpui`                | `aria_live` on interactive elements sets AccessKit's `live` on the node, so a status line is announced when its name changes.                                                                                                                                                                                                           |
 | #6774  | `gpui_platform_apple` | `configure_layer` tags the Metal layer sRGB when the window is not Display P3. Upstream left it untagged, so macOS showed sRGB pixels in the display's own gamut (oversaturated on P3 panels).                                                                                                                                          |
 | #6775  | `gpui`                | `HeadlessAppContext::simulate_accessibility_activation` and `simulate_scheduled_frame`, and node `bounds` in `Window::debug_a11y_tree_json`, for the shell's `--features headless` checks.                                                                                                                                              |
+| #6981  | `gpui_renderer_wgpu`  | `record_frame` submits the frame's buffer and texture uploads before the pass that draws with them. Upstream sent both in one submission, and Broadcom V3DV (Raspberry Pi 4) then drew frames with text, icons and pictures missing.                                                                                                    |
 
 ## Moving to a newer GPUI
 
