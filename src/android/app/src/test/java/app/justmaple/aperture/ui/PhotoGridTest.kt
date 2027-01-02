@@ -25,6 +25,7 @@ import app.justmaple.aperture.data.XmpDocument
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -45,7 +46,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w360dp-h640dp-mdpi", instrumentedPackages = [NATIVE_BRIDGE], shadows = [ShadowNativeGrid::class])
 class PhotoGridTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createComposeRule(StandardTestDispatcher())
     @get:Rule val temporary = TemporaryFolder()
     private lateinit var model: MapleViewModel
     private var state by mutableStateOf(MapleState())
