@@ -255,6 +255,7 @@ class PhotoGridTest {
         compose.waitUntil(10_000) {
             compose.runOnIdle { ShadowNativeGrid.labels.first().let { it != uncounted && it in ShadowNativeGrid.labelPictures } }
         }
+        compose.onNodeWithTag("folder-tile:${CountingTree.folder}").assertContentDescriptionEquals("Folder Trip", "2 photos")
     }
 
     private fun hasInk(picture: Bitmap) =

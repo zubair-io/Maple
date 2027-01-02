@@ -92,7 +92,7 @@ internal fun PhotoGrid(
     val step = if (layout.wide) 188f else (width.value + 8f) / across
     val tiles = remember(folders, counts, across, room, step, layout.margin) {
         folders.mapIndexed { index, folder ->
-            val face = GridLabelFace.FolderTile(folder.name, counts[folder.uri.toString()]?.let { plural(it, "photo") }.orEmpty())
+            val face = GridLabelFace.FolderTile(folder.name, photoCount(folder, counts))
             GridLabel(face, layout.margin.value + index % across * step, index / across * FOLDER_ROW, room, FOLDER_TILE)
         }
     }
@@ -125,7 +125,7 @@ internal fun PhotoGrid(
     AndroidView({ SurfaceView(it).apply { holder.addCallback(host) } }, Modifier.fillMaxSize())
     Spacer(Modifier.fillMaxSize().drawBehind { host.standIn?.let { drawImage(it) } })
     GridTouch(host, open, toggle) {
-        FolderTiles(folders, tiles, host, tall, model::browse)
+        FolderTiles(folders, counts, tiles, host, tall, model::browse)
         Headings(plan?.headings.orEmpty(), host, head, tall, layout) { id ->
             folded = if (id in folded) folded - id else folded + id
         }
@@ -209,14 +209,19 @@ private fun rememberNear(host: BrowseGridHost, height: Float, key: Any, count: I
     return near
 }
 
+private fun photoCount(folder: Folder, counts: Map<String, Int>) =
+    counts[folder.uri.toString()]?.let { plural(it, "photo") }.orEmpty()
+
 @Composable
 private fun FolderTiles(
-    folders: List<Folder>, tiles: List<GridLabel>, host: BrowseGridHost, height: Float, onFolder: (Folder) -> Unit,
+    folders: List<Folder>, counts: Map<String, Int>, tiles: List<GridLabel>, host: BrowseGridHost, height: Float,
+    onFolder: (Folder) -> Unit,
 ) {
     for (index in rememberNear(host, height, tiles, tiles.size, { tiles[it].y }, FOLDER_TILE)) {
         val (folder, tile) = folders[index] to tiles[index]
         key(folder.uri) {
-            FolderTile(folder, Modifier.offset(tile.x.dp, tile.y.dp).size(tile.width.dp, tile.height.dp)) { onFolder(folder) }
+            val place = Modifier.offset(tile.x.dp, tile.y.dp).size(tile.width.dp, tile.height.dp)
+            FolderTile(folder, photoCount(folder, counts), place) { onFolder(folder) }
         }
     }
 }
