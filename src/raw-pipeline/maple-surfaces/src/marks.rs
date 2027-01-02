@@ -2,9 +2,11 @@
 //! draws each different mark once, with its own fonts and icons, and then
 //! says which tiles carry it.
 
-/// Pixels a mark's picture may take up.
-pub const MARK_WIDTH: u32 = 384;
-pub const MARK_HEIGHT: u32 = 128;
+use crate::contract::LOOK_CORNER_BITS;
+use crate::contract::LOOK_FRAME_BIT;
+use crate::contract::LOOK_OPACITY_BIT;
+pub use crate::contract::{MARK_HEIGHT, MARK_WIDTH};
+
 pub(crate) const MARKS_ACROSS: u32 = 5;
 pub(crate) const MARKS_DOWN: u32 = 12;
 pub(crate) const MARKS_SIZE: (u32, u32) = (MARKS_ACROSS * MARK_WIDTH, MARKS_DOWN * MARK_HEIGHT);
@@ -69,11 +71,13 @@ impl TileLook {
     /// lowest up, one for the frame, and seven for the opacity in percent.
     #[must_use]
     pub fn from_bits(bits: u32) -> Self {
-        let mark = |corner: u32| (bits >> (corner * 6) & 0x3f) as u8;
+        let mark = |corner: u32| {
+            (bits >> (corner * LOOK_CORNER_BITS) & ((1 << LOOK_CORNER_BITS) - 1)) as u8
+        };
         Self {
             marks: [mark(0), mark(1), mark(2), mark(3)],
-            opacity: ((bits >> 25) as f32 / 100.0).min(1.0),
-            is_framed: bits >> 24 & 1 == 1,
+            opacity: ((bits >> LOOK_OPACITY_BIT) as f32 / 100.0).min(1.0),
+            is_framed: bits >> LOOK_FRAME_BIT & 1 == 1,
         }
     }
 }

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import app.justmaple.aperture.generated.GridContract
 import java.nio.ByteBuffer
 import kotlin.math.max
 import kotlin.math.min
@@ -59,13 +60,10 @@ internal class GridLoads {
 
 internal class GridPixels(val width: Int, val height: Int, val rgba: ByteBuffer)
 
-private const val TILE_LONG = 480
-private const val TILE_SHORT = 320
-
 /** A photo small enough for one of the grid's tiles. */
 internal fun tilePixels(source: Bitmap): GridPixels =
     scaledPixels(source, min(
-        TILE_LONG.toFloat() / max(source.width, source.height), TILE_SHORT.toFloat() / min(source.width, source.height)))
+        GridContract.PHOTO_LONG.toFloat() / max(source.width, source.height), GridContract.PHOTO_SHORT.toFloat() / min(source.width, source.height)))
 
 /** A photo at most [side] long. */
 internal fun wholePixels(source: Bitmap, side: Int): GridPixels =
