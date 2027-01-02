@@ -1,5 +1,6 @@
 package app.justmaple.aperture.ui
 
+import android.graphics.Bitmap
 import android.view.Surface
 import app.justmaple.aperture.data.NativeBridge
 import java.nio.ByteBuffer
@@ -85,6 +86,23 @@ class ShadowNativeGrid {
         return true
     }
 
+    @Implementation fun gridSetLabels(grid: Long, keys: LongArray, rects: FloatArray): Boolean {
+        labels = keys.toList()
+        labelTops = keys.indices.map { rects[it * 4 + 1] }
+        return true
+    }
+
+    @Implementation fun gridNextLabel(grid: Long, onScreen: Boolean): Int =
+        labels.indices.firstOrNull { at -> labels[at] !in labelPictures && labelTops[at] < scroll + height * if (onScreen) 1f else 1.5f } ?: -1
+
+    @Implementation fun gridSetLabel(grid: Long, id: Int, width: Int, height: Int, pixels: ByteBuffer): Boolean {
+        val picture = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        pixels.rewind()
+        picture.copyPixelsFromBuffer(pixels)
+        labelPictures[labels[id]] = picture
+        return true
+    }
+
     @Implementation fun gridNextRequest(grid: Long): Int {
         val id = photos().firstOrNull { it !in requested && top(it) < scroll + height } ?: return -1
         requested = requested + id
@@ -112,6 +130,9 @@ class ShadowNativeGrid {
         private var tall = 0f
         private var height = 0f
         private var requested = emptySet<Int>()
+        var labels = emptyList<Long>()
+        private var labelTops = emptyList<Float>()
+        val labelPictures = HashMap<Long, Bitmap>()
         val arrivals = mutableListOf<List<Int>?>()
         val looks = HashMap<Int, Int>()
         val marks = HashMap<Int, Pair<Int, Int>>()
@@ -138,7 +159,9 @@ class ShadowNativeGrid {
             height = 0f
             requested = emptySet()
             listOf(arrivals, reloaded).forEach { it.clear() }
-            listOf(looks, marks).forEach { it.clear() }
+            labels = emptyList()
+            labelTops = emptyList()
+            listOf(looks, marks, labelPictures).forEach { it.clear() }
         }
     }
 }

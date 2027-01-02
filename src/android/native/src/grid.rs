@@ -18,6 +18,8 @@ use std::{ffi::c_void, ptr::NonNull, rc::Rc};
 
 #[path = "grid_abi.rs"]
 mod abi;
+#[path = "grid_labels.rs"]
+mod labels;
 #[path = "grid_photos.rs"]
 mod photos;
 #[path = "grid_zoom.rs"]

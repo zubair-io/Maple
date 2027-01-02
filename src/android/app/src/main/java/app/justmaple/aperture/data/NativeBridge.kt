@@ -184,6 +184,16 @@ object NativeBridge {
     /** The picture of mark [number], from 1; [pixels] is a direct buffer of premultiplied RGBA. */
     external fun gridSetMark(
         grid: Long, number: Int, width: Int, height: Int, pixels: java.nio.ByteBuffer): Boolean
+    /**
+     * The day names and folder tiles from the top down, which scroll with the photos. [rects] holds x, y, width
+     * and height for each; labels with the same key share their picture.
+     */
+    external fun gridSetLabels(grid: Long, keys: LongArray, rects: FloatArray): Boolean
+    /** The next label whose picture is missing, or -1; not only [onScreen] looks half a screen further too. */
+    external fun gridNextLabel(grid: Long, onScreen: Boolean): Int
+    /** [pixels] is a direct buffer of premultiplied RGBA. Returns false when the label can't be shown. */
+    external fun gridSetLabel(
+        grid: Long, id: Int, width: Int, height: Int, pixels: java.nio.ByteBuffer): Boolean
     /** The next photo index to load, or -1. */
     external fun gridNextRequest(grid: Long): Int
     /** A photo index whose load can stop, or -1. */

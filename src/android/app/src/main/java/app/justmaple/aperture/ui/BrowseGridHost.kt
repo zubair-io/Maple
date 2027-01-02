@@ -36,6 +36,8 @@ internal class GridContent(
     val zoom: Float,
     /** Room above the photos for the folders. */
     val head: Float,
+    /** The folders and the headings, from the top down. */
+    val labels: List<GridLabel>,
     val bottomInset: Float,
     /** What was last saved for a photo; one that changes here is decoded again. */
     val revisions: Map<String, String>,
@@ -73,6 +75,7 @@ internal class BrowseGridHost(
     private var looks = IntArray(0)
     private val revisions = HashMap<String, String>()
     private val loads = GridLoads()
+    private val labels = BrowseGridLabels(context)
     private val wholes = BrowseGridWholes(tiles, ::wake)
     private val failed = HashSet<String>()
     private var zoomed = BASE_ZOOM
@@ -94,6 +97,10 @@ internal class BrowseGridHost(
     var placed by mutableStateOf(true)
         private set
     var nodes by mutableStateOf(emptyList<GridNode>())
+        private set
+
+    /** Whether the photos stand still; views over them lag behind while they scroll. */
+    var isStill by mutableStateOf(true)
         private set
 
     /** Why this device can't draw photos, if it can't. */
@@ -128,6 +135,7 @@ internal class BrowseGridHost(
         val isReplanned = planned !== plan || !isSameFolder
         if (!isSameFolder) returning = next.start ?: position.takeIf { plan === BrowseGridPlan.EMPTY }
         if (isReplanned) place(planned, isSameFolder)
+        labels.show(grid, next.labels, next.size)
         if (next.zoom != zoomed) {
             zoomed = next.zoom
             NativeBridge.gridSetZoom(grid, zoomed)
@@ -222,6 +230,7 @@ internal class BrowseGridHost(
         if (grid == 0L) return 0f
         val before = NativeBridge.gridScroll(grid)
         val after = NativeBridge.gridSetScroll(grid, before + delta)
+        isStill = false
         publish()
         wake()
         return after - before
@@ -236,6 +245,7 @@ internal class BrowseGridHost(
     fun pull(travel: Float) {
         if (grid == 0L) return
         NativeBridge.gridSetPull(grid, travel)
+        isStill = false
         publish()
         wake()
     }
@@ -274,7 +284,8 @@ internal class BrowseGridHost(
             else loads.start(scope, id) { load(it, photo) }
         }
         wholes.update(grid, scope, plan.photos::getOrNull) { revisions[it.uri.toString()] }
-        if (wholes.isWaiting) quietFrames = 0
+        val isDrawingLabels = labels.draw(grid)
+        if (wholes.isWaiting || isDrawingLabels) quietFrames = 0
         NativeBridge.gridRender(grid)
         publish()
     }
@@ -344,6 +355,7 @@ internal class BrowseGridHost(
     /** At rest, the photos on screen get what touch, keyboard and screen readers need, and the place is kept. */
     private fun settle() {
         if (grid == 0L) return
+        isStill = true
         val shown = shown()
         val around = (shown.first - NODE_MARGIN).coerceAtLeast(0)..(shown.last + NODE_MARGIN).coerceAtMost(plan.photos.lastIndex)
         nodes = if (shown.isEmpty() || shown.count() > MOST_NODES && !isReadAloud()) emptyList()
@@ -374,6 +386,7 @@ internal class BrowseGridHost(
             if (grid == 0L) return
             NativeBridge.gridAttach(grid, holder.surface)
         }
+        labels.draw(grid)
         NativeBridge.gridRender(grid)
         wake()
     }
@@ -400,6 +413,7 @@ internal class BrowseGridHost(
         content = null
         plan = BrowseGridPlan.EMPTY
         looks = IntArray(0)
+        labels.forget()
         zoomed = BASE_ZOOM
     }
 

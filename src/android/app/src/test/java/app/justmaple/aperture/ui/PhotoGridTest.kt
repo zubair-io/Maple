@@ -1,5 +1,6 @@
 package app.justmaple.aperture.ui
 
+import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
 import android.net.Uri
 import android.view.Surface
@@ -7,6 +8,7 @@ import android.view.SurfaceHolder
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -33,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -157,6 +160,31 @@ class PhotoGridTest {
         compose.waitForIdle()
         assertEquals(1, headings())
     }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theGridDrawsTheFoldersAndHeadingsAndAgainOnlyWhenTheyChange() {
+        val trip = Folder(Uri.parse("file:///none/Portfolio/Trip"), "Trip")
+        show(folder("Portfolio", 40, listOf(trip)))
+        compose.waitUntil(10_000) { compose.runOnIdle { ShadowNativeGrid.labels.size == 2 && ShadowNativeGrid.labelPictures.size >= 2 } }
+        val (tile, heading) = ShadowNativeGrid.labels
+        val drawn = ShadowNativeGrid.labelPictures.toMap()
+        assertEquals(64, drawn.getValue(tile).height)
+        assertEquals(MapleColors.tile.toArgb(), drawn.getValue(tile).getPixel(90, 2))
+        assertTrue("the heading has words", drawn.getValue(heading).let { it.getPixel(0, 0) == 0 && hasInk(it) })
+
+        scrollTo(20)
+        compose.runOnIdle { BrowseGridHosts.current?.scrollBy(-10_000f) }
+        compose.waitForIdle()
+        assertEquals(drawn, ShadowNativeGrid.labelPictures)
+
+        compose.onNode(isHeading() and hasContentDescription("No date, 40 photos")).performClick()
+        compose.waitUntil(10_000) { compose.runOnIdle { ShadowNativeGrid.labels.last().let { it != heading && it in ShadowNativeGrid.labelPictures } } }
+        assertEquals(tile, ShadowNativeGrid.labels.first())
+    }
+
+    private fun hasInk(picture: Bitmap) =
+        (0 until picture.width).any { x -> (0 until picture.height).any { y -> picture.getPixel(x, y) != 0 } }
 
     @Test
     fun photosPastTheScreenHaveNoNodesAndScrollingBringsThem() {

@@ -14,3 +14,4 @@ pub const KIND_WHOLE: u32 = 3;
 pub const KIND_GROUND: u32 = 4;
 pub const KIND_FRAME: u32 = 5;
 pub const KIND_MARK: u32 = 6;
+pub const KIND_LABEL: u32 = 7;

@@ -4,6 +4,7 @@ use std::cmp::Ordering;
 
 use super::Look;
 use super::Scene;
+use super::NO_MARGIN;
 use crate::grid::GridModel;
 use crate::grid::TileInstance;
 use crate::places::Places;
@@ -179,6 +180,36 @@ impl GridModel {
                 placed.line_top(at)
             });
         self.push_ground_around(tiles, first, end, look);
+        self.push_labels_between(tiles, &placed, look, 1.0 - past_end.opacity);
+    }
+
+    /// The labels between the lines, which give way to the photos that lines
+    /// go on with.
+    fn push_labels_between(
+        &self,
+        tiles: &mut Vec<TileInstance>,
+        placed: &PlacedScene<'_>,
+        look: Look,
+        opacity: f32,
+    ) {
+        if opacity <= 0.0 {
+            return;
+        }
+        let look = Look {
+            opacity,
+            margin: NO_MARGIN,
+            ..look
+        };
+        let height = self.layout.height;
+        for label in self.labels.iter().filter(|label| label.rect.y >= self.head) {
+            let y = label.rect.y - self.head;
+            let top = placed.y(y, placed.places.line_from(y));
+            if top < height && top + label.rect.height * placed.scale > 0.0 {
+                let x = placed.middle.0
+                    + (label.rect.x - placed.own.x - placed.own.width / 2.0) * placed.scale;
+                self.push_label(tiles, label, (x, top), placed.scale, look);
+            }
+        }
     }
 
     /// Clears what a fading level has between two of its lines.

@@ -11,6 +11,7 @@ use bytemuck::Zeroable;
 use crate::atlas::AtlasShape;
 use crate::atlas::SlotAllocator;
 use crate::atlas::Tile;
+use crate::labels::Labels;
 use crate::layout::Layout;
 use crate::layout::Spacing;
 use crate::marks::Mark;
@@ -20,6 +21,8 @@ use crate::places::Places;
 use crate::wholes::WholeShape;
 use crate::wholes::Wholes;
 
+#[path = "grid_labels.rs"]
+mod labelling;
 #[path = "grid_loading.rs"]
 mod loading;
 #[path = "grid_pinch.rs"]
@@ -40,6 +43,7 @@ pub use crate::contract::KIND_FAILED;
 pub use crate::contract::KIND_FRAME;
 pub use crate::contract::KIND_GROUND;
 pub use crate::contract::KIND_IMAGE;
+pub use crate::contract::KIND_LABEL;
 pub use crate::contract::KIND_LOADING;
 pub use crate::contract::KIND_MARK;
 pub use crate::contract::KIND_WHOLE;
@@ -122,6 +126,7 @@ pub struct GridModel {
     /// Room above the photos for what the host scrolls with them.
     head: f32,
     places: Option<Arc<Places>>,
+    labels: Labels,
     looks: HashMap<u32, TileLook>,
     /// Points a checked photo draws back from its outline.
     frame_inset: f32,
@@ -162,6 +167,7 @@ impl GridModel {
             moved: false,
             head: 0.0,
             places: None,
+            labels: Labels::default(),
             looks: HashMap::new(),
             frame_inset: 0.0,
             marks: [None; MOST_MARKS as usize],
@@ -176,19 +182,20 @@ impl GridModel {
     /// Starts over with `folders` folder tiles followed by `photos` photos;
     /// results still in flight are ignored.
     pub fn set_items(&mut self, folders: u32, photos: u32) {
-        let before = std::mem::replace(self, Self::new(self.shape));
-        self.set_from(&before, folders, photos);
+        let mut before = std::mem::replace(self, Self::new(self.shape));
+        self.set_from(&mut before, folders, photos);
         self.relevel(before.layout.width, before.layout.height);
         self.refresh();
     }
 
-    fn set_from(&mut self, before: &Self, folders: u32, photos: u32) {
+    fn set_from(&mut self, before: &mut Self, folders: u32, photos: u32) {
         self.scale = before.scale;
         self.bottom_inset = before.bottom_inset;
         self.top_inset = before.top_inset;
         self.spacing = before.spacing;
         self.head = before.head;
         self.places.clone_from(&before.places);
+        self.labels = std::mem::take(&mut before.labels);
         self.marks = before.marks;
         self.frame_inset = before.frame_inset;
         self.folders = folders;
@@ -372,6 +379,7 @@ impl GridModel {
         {
             self.push_at_rest(tiles, id, self.scroll + self.overscroll);
         }
+        self.push_labels(tiles, self.scroll + self.overscroll);
     }
 
     fn radius(&self, id: u32) -> f32 {

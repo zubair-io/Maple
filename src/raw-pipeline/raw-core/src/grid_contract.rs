@@ -30,4 +30,6 @@ pub const GRID_KINDS: &[(&str, u32)] = &[
     ("KIND_FRAME", 5),
     // One of the host's marks.
     ("KIND_MARK", 6),
+    // A picture the host drew to scroll with the photos.
+    ("KIND_LABEL", 7),
 ];
