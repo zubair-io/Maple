@@ -238,6 +238,7 @@ impl GridModel {
         }
         self.scale = scale;
         self.relevel(width, height);
+        self.labels.fit(height, scale);
         let whole_shape = WholeShape::for_width(self.device_size().0);
         if whole_shape != self.wholes.shape() {
             self.wholes = Wholes::new(whole_shape);

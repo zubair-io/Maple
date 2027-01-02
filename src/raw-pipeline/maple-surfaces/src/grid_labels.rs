@@ -18,7 +18,7 @@ impl GridModel {
     /// false when they can't be drawn.
     pub fn set_labels(&mut self, labels: Vec<Label>) -> bool {
         self.dirty = true;
-        self.labels.set(labels, self.scale)
+        self.labels.set(labels, self.layout.height, self.scale)
     }
 
     /// The size of the texture for the labels, once there are any.
@@ -48,11 +48,11 @@ impl GridModel {
 
     /// The host drew a label; returns where its pixels go.
     pub fn deliver_label(&mut self, id: u32, width: u32, height: u32) -> Option<LabelPicture> {
-        let keep = self.labels_around(0.5);
-        let keep = if keep.contains(&id) {
-            keep
+        let on_screen = self.labels_around(0.0);
+        let keep = if on_screen.contains(&id) {
+            on_screen
         } else {
-            self.labels_around(0.0)
+            self.labels_around(0.5)
         };
         self.dirty = true;
         self.labels.deliver(id, (width, height), keep)
