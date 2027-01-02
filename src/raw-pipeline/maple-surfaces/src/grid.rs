@@ -126,6 +126,9 @@ pub struct GridModel {
     /// Room above the photos for what the host scrolls with them.
     head: f32,
     places: Option<Arc<Places>>,
+    /// The photo held through resizes and new plans until the reader moves on,
+    /// so that turning a device and back ends where it began.
+    held: Option<placing::Held>,
     labels: Labels,
     looks: HashMap<u32, TileLook>,
     /// Points a checked photo draws back from its outline.
@@ -167,6 +170,7 @@ impl GridModel {
             moved: false,
             head: 0.0,
             places: None,
+            held: None,
             labels: Labels::default(),
             looks: HashMap::new(),
             frame_inset: 0.0,
@@ -294,6 +298,7 @@ impl GridModel {
         }
         let clamped = scroll.clamp(0.0, self.layout.max_scroll(self.count));
         if clamped != self.scroll {
+            self.held = None;
             self.scroll = clamped;
             self.dirty = true;
             self.refresh();

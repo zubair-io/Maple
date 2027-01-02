@@ -73,9 +73,14 @@ impl GridModel {
         self.refresh();
     }
 
-    /// The topmost photo on screen that `place` still has an id for; none
-    /// while the grid is at its top, where it stays.
+    /// The photo already held, or else the topmost on screen, that `place`
+    /// still has an id for; none while the grid is at its top, where it stays.
     pub(super) fn held(&self, place: impl Fn(u32) -> Option<u32>) -> Option<Held> {
+        if let Some(held) = self.held {
+            if let Some(id) = place(held.id) {
+                return Some(Held { id, ..held });
+            }
+        }
         if self.scroll <= 0.0 || self.zoom.is_pinching() {
             return None;
         }
@@ -97,7 +102,8 @@ impl GridModel {
     /// Scrolls a photo back to where it was; one cut off at the top stays cut
     /// at the same place in its picture.
     pub(super) fn hold(&mut self, held: Option<Held>) {
-        let Some(held) = held.filter(|held| held.id < self.count) else {
+        self.held = held.filter(|held| held.id < self.count);
+        let Some(held) = self.held else {
             return;
         };
         let top = self.layout.origin(held.id, self.count).1;

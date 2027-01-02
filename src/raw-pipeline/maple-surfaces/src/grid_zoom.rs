@@ -354,6 +354,7 @@ impl GridModel {
     /// Goes to the level the reader left the grid at: what [`Self::zoom`]
     /// returned then.
     pub fn set_zoom(&mut self, zoom: f32) {
+        self.held = None;
         self.zoom.wish = if zoom == 0.0 {
             Wish::Whole
         } else if zoom > 0.0 {
