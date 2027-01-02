@@ -37,6 +37,8 @@ void maple_android_grid_fail(void *, uint32_t);
 void maple_android_grid_reload(void *, uint32_t);
 void maple_android_grid_recheck(void *);
 int maple_android_grid_render(void *);
+uint64_t maple_android_grid_size(void *);
+int maple_android_grid_draw_into(void *, uint8_t *, size_t);
 bool maple_android_grid_pinch_begin(void *, float, float);
 void maple_android_grid_pinch_move(void *, float, float, float, double);
 void maple_android_grid_pinch_end(void *, double);
@@ -186,6 +188,15 @@ extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBri
     if (!bytes || length < 0) { fail(env, "Whole photo pixels must be a direct buffer"); return JNI_FALSE; }
     return maple_android_grid_deliver_whole(grid(handle)->core, static_cast<uint32_t>(id), static_cast<uint32_t>(width), static_cast<uint32_t>(height), bytes, static_cast<size_t>(length), sharp == JNI_TRUE) ? JNI_TRUE : JNI_FALSE;
 }
-extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridRender(JNIEnv *env, jobject, jlong handle) {
-    if (maple_android_grid_render(grid(handle)->core) < 0) fail(env, maple_android_error());
+extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridRender(JNIEnv *env, jobject, jlong handle) {
+    const int drawn = maple_android_grid_render(grid(handle)->core);
+    if (drawn < 0) fail(env, maple_android_error());
+    return drawn > 0 ? JNI_TRUE : JNI_FALSE;
+}
+extern "C" JNIEXPORT jlong JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSize(JNIEnv *, jobject, jlong handle) { return static_cast<jlong>(maple_android_grid_size(grid(handle)->core)); }
+extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridDrawInto(JNIEnv *env, jobject, jlong handle, jobject pixels) {
+    auto *bytes = static_cast<uint8_t *>(env->GetDirectBufferAddress(pixels));
+    const jlong length = env->GetDirectBufferCapacity(pixels);
+    if (!bytes || length < 0) { fail(env, "Picture pixels must be a direct buffer"); return; }
+    if (maple_android_grid_draw_into(grid(handle)->core, bytes, static_cast<size_t>(length)) != 0) fail(env, maple_android_error());
 }

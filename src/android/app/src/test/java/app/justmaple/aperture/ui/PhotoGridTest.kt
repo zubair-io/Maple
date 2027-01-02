@@ -8,6 +8,7 @@ import android.view.SurfaceHolder
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -155,6 +156,27 @@ class PhotoGridTest {
 
         comeBack()
         compose.waitUntil(10_000) { compose.runOnIdle { ShadowNativeGrid.asked.toSet() == setOf(0, 1, 2) } }
+    }
+
+    @Test
+    fun aPictureOfTheGridCoversTheNewSurfaceUntilItHasDrawn() {
+        show(folder("Portfolio", 40))
+        comeBack()
+        compose.waitUntil(5_000) { BrowseGridHosts.current?.standIn == null }
+
+        compose.runOnIdle { mounted = false }
+        compose.runOnIdle { ShadowNativeGrid.pictures = 0 }
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            mounted = true
+            Snapshot.sendApplyNotifications()
+        }
+        compose.mainClock.advanceTimeBy(32)
+        comeBack()
+        assertEquals(1, ShadowNativeGrid.pictures)
+        assertNotNull("the surface's frame isn't on screen yet", BrowseGridHosts.current?.standIn)
+        compose.mainClock.advanceTimeBy(200)
+        assertNull(BrowseGridHosts.current?.standIn)
     }
 
     @Test

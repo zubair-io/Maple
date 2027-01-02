@@ -15,11 +15,12 @@ use maple_surfaces::labels::Label;
 use maple_surfaces::layout::Spacing;
 use maple_surfaces::marks::Mark;
 use maple_surfaces::marks::TileLook;
+use maple_surfaces::picture::draw_picture;
 use maple_surfaces::places::Places;
 use maple_surfaces::render::GridRenderer;
 use maple_surfaces::zoom::Rect;
 
-const SIZE: (u32, u32) = (256, 200);
+const SIZE: (u32, u32) = (250, 200);
 const RED: [u8; 4] = [255, 0, 0, 255];
 const GREEN: [u8; 4] = [0, 255, 0, 255];
 const BLUE: [u8; 4] = [0, 0, 255, 255];
@@ -62,50 +63,18 @@ fn draw(
     renderer: &mut GridRenderer,
     model: &GridModel,
 ) -> impl Fn(u32, u32) -> [u8; 4] {
-    let extent = wgpu::Extent3d {
-        width: SIZE.0,
-        height: SIZE.1,
-        depth_or_array_layers: 1,
-    };
-    let target = device.create_texture(&wgpu::TextureDescriptor {
-        label: None,
-        size: extent,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-    });
     let mut tiles = Vec::new();
     model.fill_instances(&mut tiles);
-    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
-    renderer.draw(device, queue, &view, SIZE, model.scale(), &tiles);
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: None,
-        size: u64::from(SIZE.0 * SIZE.1 * 4),
-        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-    encoder.copy_texture_to_buffer(
-        target.as_image_copy(),
-        wgpu::ImageCopyBuffer {
-            buffer: &buffer,
-            layout: wgpu::ImageDataLayout {
-                offset: 0,
-                bytes_per_row: Some(SIZE.0 * 4),
-                rows_per_image: None,
-            },
-        },
-        extent,
-    );
-    queue.submit(Some(encoder.finish()));
-    buffer
-        .slice(..)
-        .map_async(wgpu::MapMode::Read, |result| result.unwrap());
-    device.poll(wgpu::Maintain::Wait);
-    let bytes = buffer.slice(..).get_mapped_range().to_vec();
+    let mut bytes = vec![0; (SIZE.0 * SIZE.1 * 4) as usize];
+    draw_picture(
+        renderer,
+        (device, queue),
+        SIZE,
+        model.scale(),
+        &tiles,
+        &mut bytes,
+    )
+    .unwrap();
     move |x, y| {
         let at = ((y * SIZE.0 + x) * 4) as usize;
         [bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]

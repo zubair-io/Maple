@@ -3,7 +3,7 @@
 use crate::grid::AndroidGrid;
 use crate::guarded;
 use maple_surfaces::layout::Spacing;
-use std::{ffi::c_void, ptr, rc::Rc};
+use std::{ffi::c_void, ptr, rc::Rc, slice};
 
 pub(super) unsafe fn grid<'a>(handle: *mut c_void) -> Result<&'a mut AndroidGrid, String> {
     handle
@@ -131,6 +131,33 @@ pub unsafe extern "C" fn maple_android_grid_set_pull(handle: *mut c_void, pull: 
 #[no_mangle]
 pub unsafe extern "C" fn maple_android_grid_render(handle: *mut c_void) -> i32 {
     guarded(-1, || Ok(i32::from(grid(handle)?.render()?)))
+}
+
+/// Width in device pixels in the upper half, height in the lower; 0 when the
+/// handle is closed.
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_size(handle: *mut c_void) -> u64 {
+    guarded(0, || {
+        let (width, height) = grid(handle)?.size();
+        Ok(u64::from(width) << 32 | u64::from(height))
+    })
+}
+
+/// Draws the grid into `len` bytes of RGBA8 at [`maple_android_grid_size`].
+/// -1 on error.
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_draw_into(
+    handle: *mut c_void,
+    rgba: *mut u8,
+    len: usize,
+) -> i32 {
+    guarded(-1, || {
+        if rgba.is_null() {
+            return Err("Missing picture pixels".into());
+        }
+        grid(handle)?.draw_into(slice::from_raw_parts_mut(rgba, len))?;
+        Ok(0)
+    })
 }
 
 /// Room in dp above the photos for what the host scrolls with them.

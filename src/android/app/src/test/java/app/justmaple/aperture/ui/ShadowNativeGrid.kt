@@ -121,7 +121,17 @@ class ShadowNativeGrid {
 
     @Implementation fun gridRecheck(grid: Long) { requested = emptySet() }
 
+    @Implementation fun gridRender(grid: Long) = true
+    @Implementation fun gridSize(grid: Long) = 3L shl 32 or 2L
+
+    @Implementation fun gridDrawInto(grid: Long, pixels: ByteBuffer) {
+        check(pixels.capacity() == 3 * 2 * 4)
+        pictures += 1
+    }
+
     companion object {
+        /** How often the grid was drawn into memory. */
+        var pictures = 0
         /** Attaching fails until the grid is opened anew. */
         var isLost = false
         var isPlaced = true
@@ -153,6 +163,7 @@ class ShadowNativeGrid {
         @Resetter
         fun reset() {
             isLost = false
+            pictures = 0
             isPlaced = true
             rects = FloatArray(0)
             scroll = 0f

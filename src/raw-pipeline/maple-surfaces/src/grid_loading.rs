@@ -183,16 +183,16 @@ impl GridModel {
         self.wholes.cancel_requests();
     }
 
-    /// The pixels for `id` changed (its photo was edited); it is loaded again.
+    /// The pixels for `id` changed (its photo was edited); it is loaded again
+    /// and keeps its picture until then.
     pub fn reload(&mut self, id: u32) {
-        if let Some(tile) = self.tile_of.remove(&id) {
-            self.slots.give_back(tile.slot);
+        if self.tile_of.contains_key(&id) {
+            self.previews.insert(id);
         }
-        self.previews.remove(&id);
         self.failed.remove(&id);
         self.in_flight.remove(&id);
         self.waiting.remove(&id);
-        self.wholes.forget(id);
+        self.wholes.reload(id);
         self.cursor = 0;
         self.dirty = true;
     }

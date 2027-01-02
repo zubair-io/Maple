@@ -189,9 +189,10 @@ impl Wholes {
         self.failed.insert(id);
     }
 
-    pub(crate) fn forget(&mut self, id: u32) {
-        if let Some(whole) = self.held.remove(&id) {
-            self.free.push(whole.layer);
+    /// The photo held becomes a stand-in for a newer one.
+    pub(crate) fn reload(&mut self, id: u32) {
+        if let Some(whole) = self.held.get_mut(&id) {
+            whole.is_sharp = false;
         }
         self.finish(id);
         self.failed.remove(&id);

@@ -163,7 +163,7 @@ The shared grid (`maple-surfaces`) holds its pictures in GPU memory only, on eve
 - **Tiles:** a square, 320 px crop of each thumbnail in one atlas, evicted farthest from the viewport first.
 - **Whole photos (#6876):** the largest zoom shows each photo uncropped at the full width. A texture array holds 4 to 11 of them, up to 2048 px on the longest edge and about 84 MB together, for the photos nearest the viewport. A photo's thumbnail stands in until its larger picture is decoded.
 
-A reload (the photo was edited) drops both. A window that goes away cancels the loads and keeps the textures.
+A reload (the photo was edited) asks for both again; the old pictures show until the new ones are here. A window that goes away cancels the loads and keeps the textures.
 
 ## Web
 
@@ -495,7 +495,8 @@ every format on later versions, use the system decoder.
 Single-file imports retain private caching, and cloud derivatives retain their
 conditional authenticated HTTP cache. The folder grid keeps its decoded tiles while it is off
 screen; when it comes back they show at once and are all loaded again through these checks, so
-an edit made elsewhere appears (`BrowseGridHost.surfaceCreated`). `PhotoLibrary.kt` owns the following state:
+an edit made elsewhere appears (`BrowseGridHost.surfaceCreated`). The last sidecar marks and folder counts show at
+once in the same way, in memory and read again each time (`BrowseCullingScan.known`, `PhotoLibrary.knownPhotoCounts`). `PhotoLibrary.kt` owns the following state:
 
 | Cache                           | Key / identity                                                                                                                                                                                                  | Invalidation / bound                                                                                                                                                                                                                                                                                                                                                                                               |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

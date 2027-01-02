@@ -39,8 +39,9 @@ internal class GridLoads {
     }
 
     fun stopAll() {
-        loads.values.forEach { it.job?.cancel() }
+        val before = loads.values.toList()
         loads.clear()
+        before.forEach { it.job?.cancel() }
     }
 
     /** [next] gives each old index its new one; the load of a photo without one stops. */

@@ -120,6 +120,19 @@ class BrowseCullingScanTest {
     }
 
     @Test
+    fun comingBackToTheGridShowsTheMarksAtOnce() {
+        assertEquals("nothing looked at yet", emptyMap<String, PhotoCulling>(), scan.known(photos))
+        runBlocking { scan.scan(photos) }
+        val marks = mutableListOf<Map<String, PhotoCulling>>()
+
+        compose.setContent {
+            marks += rememberBrowseCulling(scan, photos, null, XmpDocument(), documentLoaded = false, marksWritten = 0)
+        }
+
+        compose.runOnIdle { assertEquals(3, rating(photos[2], marks.first())) }
+    }
+
+    @Test
     fun aSelectionChangeInTheGridRelistsOnceAndReadsNothing() {
         var selected by mutableStateOf<Photo?>(null)
         var marks = emptyMap<String, PhotoCulling>()

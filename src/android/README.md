@@ -133,7 +133,8 @@ tiles and headings (`ui/BrowseGridLabels.kt`) and the marks in a photo's corners
 Compose reaches the screen a frame apart from the surface: text it drew would slide over the
 photos in a fast scroll. Over the surface lie unseen nodes for the folders, the headings and
 each photo on screen (`ui/BrowsePhotoGrid.kt`), which is what touch, the keyboard, TalkBack
-and the tests find. The size in More sets how tall the
+and the tests find. Coming back from a photo makes a new surface, which shows nothing for a
+frame or two; a picture of the grid (`BrowseGridHost.standIn`) covers it until then. The size in More sets how tall the
 lines are; a pinch keeps its own level until the next size is picked there.
 
 **Move to** asks for a folder with the system picker and moves the checked photos there
