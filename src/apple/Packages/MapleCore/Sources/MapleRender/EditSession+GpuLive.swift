@@ -172,9 +172,8 @@ extension EditSession {
     let m = renderModel
     let pipeline = self.pipeline
     let uploadIdentity = GpuUploadIdentity(decodeGeneration: decodeGeneration, crop: appliedCrop)
-    let cutRequest = GpuCutRequest(
-      crop: appliedCrop, decoded: decoded.extent.size, nativeSize: nativeImageSize,
-      targetSize: targetSize, model: m)
+    let cutRequest = canvasCutRequest(
+      crop: appliedCrop, decoded: decoded.extent.size, targetSize: targetSize)
     // A tick on an upload that serves it asks raw-core for nothing.
     let servedCut = cutRequest.flatMap {
       driver.isOpen(covering: $0, identity: uploadIdentity) ? driver.uploadedCut : nil

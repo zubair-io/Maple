@@ -137,6 +137,17 @@ public struct GpuUploadCut: Equatable, Sendable {
   }
 }
 
+extension EditSession {
+  /// The cut the canvas uploads. Sized for `model`, not `renderModel`: the
+  /// saved preview renders on the same upload with the masks that are switched
+  /// off, and their dehaze or sharpness needs the larger part too.
+  func canvasCutRequest(crop: Crop, decoded: CGSize, targetSize: CGSize?) -> GpuCutRequest? {
+    GpuCutRequest(
+      crop: crop, decoded: decoded, nativeSize: nativeImageSize, targetSize: targetSize,
+      model: model)
+  }
+}
+
 extension PartialAdjustments {
   /// raw-core's `spatial::stencil_reach_px(..) > 0`: a control of this layer
   /// reads the pixels around the one it writes.

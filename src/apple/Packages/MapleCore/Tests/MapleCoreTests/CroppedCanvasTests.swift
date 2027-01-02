@@ -83,6 +83,24 @@ final class CroppedCanvasTests: XCTestCase {
       try request(kept(0.4), target: CGSize(width: 1200, height: 800)).covers(open))
   }
 
+  /// The saved preview renders on the canvas's upload with every mask, also
+  /// one that is switched off on the canvas.
+  @MainActor
+  func testTheUploadAlsoServesAMaskThatIsSwitchedOff() throws {
+    let mask = LocalAdjustment(
+      mask: .radial(
+        center: MaskPoint(x: 0.5, y: 0.5), radii: MaskPoint(x: 0.2, y: 0.2),
+        angle: 0, feather: 0.5, invert: false),
+      adjustments: PartialAdjustments(dehaze: 40))
+    let session = EditSession.preview()
+    session.nativeImageSize = native
+    session.model.localAdjustments = [mask]
+    session.setMaskEnabled(id: mask.id, enabled: false)
+    let request = try XCTUnwrap(
+      session.canvasCutRequest(crop: kept(0.4), decoded: native, targetSize: canvas))
+    XCTAssertTrue(request.wholeFrame)
+  }
+
   func testTheUploadIsThatPartOfThePhoto() throws {
     let cut = try XCTUnwrap(try request(kept(0.2)).cut())
     XCTAssertEqual(cut.frame, SIMD2(6000, 4000))
