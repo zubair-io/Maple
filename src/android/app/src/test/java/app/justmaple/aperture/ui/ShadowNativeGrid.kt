@@ -67,6 +67,7 @@ class ShadowNativeGrid {
     @Implementation fun gridRect(grid: Long, id: Int, rect: FloatArray): Boolean {
         if (id !in photos()) return false
         rects.copyInto(rect, 0, id * 4, id * 4 + 4)
+        rect[3] = photoHeight ?: rect[3]
         rect[1] = top(id)
         return true
     }
@@ -147,6 +148,8 @@ class ShadowNativeGrid {
         var rects = FloatArray(0)
         var scroll = 0f
         var zoom = -1f
+        /** How tall a photo is once it is wider than the plan has it. */
+        var photoHeight: Float? = null
         private var head = 0f
         private var inset = 0f
         private var tall = 0f
@@ -180,6 +183,7 @@ class ShadowNativeGrid {
             rects = FloatArray(0)
             scroll = 0f
             zoom = -1f
+            photoHeight = null
             head = 0f
             inset = 0f
             tall = 0f

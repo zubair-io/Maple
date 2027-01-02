@@ -246,6 +246,7 @@ private fun PhotoNode(
     val photo = node.photo
     Box(
         Modifier.offset(node.x.dp, node.y.dp)
+            .wrapContentSize(Alignment.TopStart, unbounded = true)
             .size(node.width.dp, node.height.dp)
             .combinedClickable(onClick = onClick, onLongClickLabel = "Select ${photo.name}", onLongClick = onLongClick)
             .testTag("browse-photo-${photo.name}")

@@ -321,6 +321,21 @@ class PhotoGridTest {
     }
 
     @Test
+    fun aPhotoTallerThanTheGridIsFoundAllTheWayDown() {
+        show(folder("Portfolio", 1))
+        compose.runOnIdle {
+            ShadowNativeGrid.photoHeight = 3_000f
+            state = state.copy(photos = photos("Portfolio", 2))
+        }
+        awaitCount(2)
+        compose.waitForIdle()
+        val photo = compose.onNodeWithTag("browse-photo-000.dng").fetchSemanticsNode()
+        assertEquals(3_000f * photo.layoutInfo.density.density, photo.size.height.toFloat(), 1f)
+        assertEquals(compose.runOnIdle { ShadowNativeGrid.rects[1] } * photo.layoutInfo.density.density, photo.positionInRoot.y
+            - compose.onNodeWithTag("browse-grid").fetchSemanticsNode().positionInRoot.y, 1f)
+    }
+
+    @Test
     fun aPhotoThatCannotBeReadShowsItsKind() {
         show(folder("Portfolio", 1))
         compose.waitUntil(10_000) { compose.onAllNodesWithText("DNG", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
