@@ -14,11 +14,6 @@ struct Globals {
 @group(0) @binding(3) var wholes: texture_2d_array<f32>;
 @group(0) @binding(4) var marks: texture_2d_array<f32>;
 
-const WHOLE: u32 = 3u;
-const GROUND: u32 = 4u;
-const FRAME: u32 = 5u;
-const MARK: u32 = 6u;
-
 struct Tile {
     @location(0) rect: vec4<f32>,
     @location(1) uv: vec4<f32>,
@@ -70,9 +65,9 @@ fn vs(@builtin(vertex_index) vertex: u32, tile: Tile) -> Varyings {
     out.uv = mix(tile.uv.xy, tile.uv.zw, select(place, place.yx, is_turned) / size);
     out.bounds = tile.uv;
     var texture = vec2<f32>(textureDimensions(atlas));
-    if tile.kind == WHOLE {
+    if tile.kind == KIND_WHOLE {
         texture = vec2<f32>(textureDimensions(wholes));
-    } else if tile.kind == MARK {
+    } else if tile.kind == KIND_MARK {
         texture = vec2<f32>(textureDimensions(marks));
     }
     let per_pixel = (tile.uv.zw - tile.uv.xy) / size;
@@ -94,10 +89,10 @@ fn rounded_box(point: vec2<f32>, half: vec2<f32>, radius: f32) -> f32 {
 
 fn picture(in: Varyings, offset: vec2<f32>) -> vec4<f32> {
     let uv = clamp(in.uv + offset, in.bounds.xy, in.bounds.zw);
-    if in.kind == WHOLE {
+    if in.kind == KIND_WHOLE {
         return textureSampleLevel(wholes, atlas_sampler, uv, i32(in.layer), 0.0);
     }
-    if in.kind == MARK {
+    if in.kind == KIND_MARK {
         return textureSampleLevel(marks, atlas_sampler, uv, 0, 0.0);
     }
     return textureSampleLevel(atlas, atlas_sampler, uv, i32(in.layer), 0.0);
@@ -120,21 +115,21 @@ fn sampled(in: Varyings) -> vec4<f32> {
 fn fs(in: Varyings) -> @location(0) vec4<f32> {
     let alpha = in.blend.x;
     let ground = globals.background.rgb;
-    if in.kind == GROUND {
+    if in.kind == KIND_GROUND {
         return vec4<f32>(ground * alpha, alpha);
     }
-    if in.kind == MARK {
+    if in.kind == KIND_MARK {
         return sampled(in) * in.blend.y * alpha;
     }
     let half = in.size * 0.5;
     let distance = rounded_box(in.local - half, half, in.radius);
     var coverage = clamp(0.5 - distance, 0.0, 1.0) * in.blend.y;
     var colour = globals.placeholder.rgb;
-    if in.kind == 0u || in.kind == WHOLE {
+    if in.kind == KIND_IMAGE || in.kind == KIND_WHOLE {
         colour = sampled(in).rgb;
-    } else if in.kind == 2u {
+    } else if in.kind == KIND_FAILED {
         colour = globals.failed.rgb;
-    } else if in.kind == FRAME {
+    } else if in.kind == KIND_FRAME {
         colour = globals.selection.rgb;
         coverage *= clamp(distance + globals.ring + 0.5, 0.0, 1.0);
     }
