@@ -122,6 +122,22 @@ class PhotoGridTest {
         assertEquals(place, ShadowNativeGrid.scroll, .5f)
     }
 
+    @Test
+    fun aRestartComesBackToTheSamePlaceAmongFoldersWithoutPhotos() {
+        val process = StateRestorationTester(compose)
+        val folders = (0 until 60).map { Folder(Uri.parse("file:///none/Portfolio/$it"), "$it") }
+        state = folder("Portfolio", 0, folders)
+        process.setContent { BrowseGrid(model, state, state.photos, state.folders, {}) }
+        compose.waitUntil(10_000) { compose.runOnIdle { ShadowNativeGrid.labels.size == 60 } }
+        compose.runOnIdle { BrowseGridHosts.current?.scrollBy(500f) }
+        compose.waitForIdle()
+        assertEquals(500f, ShadowNativeGrid.scroll, 0f)
+
+        model = newModel()
+        process.emulateSavedInstanceStateRestore()
+        compose.waitUntil(10_000) { compose.runOnIdle { ShadowNativeGrid.scroll == 500f } }
+    }
+
     private fun comeBack() {
         val holder = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SurfaceHolder::class.java)) { _, _, _ ->
             Surface(SurfaceTexture(0))
