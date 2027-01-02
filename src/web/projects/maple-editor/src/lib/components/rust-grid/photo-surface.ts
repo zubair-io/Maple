@@ -35,6 +35,7 @@ export class PhotoSurface {
   private places = new Map<AssetId, number>();
   private looks: readonly number[] = [];
   private isFreed = false;
+  private readonly photoAt = (at: number): Asset | undefined => this.photos[at];
 
   constructor(
     readonly grid: RustGrid,
@@ -96,14 +97,14 @@ export class PhotoSurface {
       else this.grid.fail(at);
     }
     const isWaiting = this.failLoads();
-    return this.wholes.update(this.grid, (at) => this.photos[at], now) || isWaiting;
+    return this.wholes.update(this.grid, this.photoAt, now) || isWaiting;
   }
 
   /** Lets go of photos far from the screen. */
   prune(): void {
     if (this.watches.size <= FOLLOWED * 2) return;
     const { shownFirst: first, shownEnd: end } = this.grid;
-    for (const id of [...this.watches.keys()]) {
+    for (const id of this.watches.keys()) {
       const at = this.places.get(id) ?? -1;
       if (at < first - FOLLOWED || at > end + FOLLOWED) this.stop(id);
     }

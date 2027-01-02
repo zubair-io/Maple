@@ -334,7 +334,8 @@ export class RustGridComponent {
 
   /** Moves the elements to `offset`, and makes the ones due there. */
   private show(offset: number, isPlacing: boolean): void {
-    const [x, y] = [this.box.left + this.inset(), this.box.top + this.inset()];
+    const x = this.box.left + this.inset();
+    const y = this.box.top + this.inset();
     this.layer().nativeElement.style.transform = `translate3d(${x}px, ${y - offset}px, 0)`;
     if (isPlacing) this.place(offset - y);
     this.rank(offset - y);

@@ -48,7 +48,12 @@ export class RustGridWholes {
       if (asset) this.start(id, asset, grid.wholeSide, now);
       else grid.failWhole(id);
     }
-    return this.ready.length > 0 || [...this.loads.values()].some((load) => load.holdsPlace);
+    return this.ready.length > 0 || this.hasPlaceHeld();
+  }
+
+  private hasPlaceHeld(): boolean {
+    for (const load of this.loads.values()) if (load.holdsPlace) return true;
+    return false;
   }
 
   /** The photos have other indexes now; the load of one that left stops. */
