@@ -951,7 +951,8 @@ internal constructor(
             withContext(NonCancellable) {
                 val result = library.save(photo, snapshot.document, baseline)
                 baseline = result.baseline
-                mutable.update { current ->
+                mutable.update { now ->
+                    val current = now.copy(savedEdits = now.savedEdits + (photo.uri.toString() to result.baseline.orEmpty()))
                     if (current.selected == photo)
                         current.copy(
                             saving = false,

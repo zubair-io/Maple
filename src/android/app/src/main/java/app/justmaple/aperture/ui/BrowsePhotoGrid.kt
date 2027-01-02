@@ -85,11 +85,10 @@ internal fun PhotoGrid(
             GridMarks.look(photo, culling[uri] ?: PhotoCulling(), (uri in selection.ids).takeIf { selection.active })
         }
     }
-    val revisions = remember(pastedRevisions, state.document.original, state.selected?.uri) {
+    val revisions = remember(pastedRevisions, state.savedEdits, state.document.original, state.selected?.uri) {
         val opened = state.selected?.uri?.toString()
-        val edited = state.document.original
-        if (opened == null || edited == null) pastedRevisions
-        else pastedRevisions + (opened to listOfNotNull(pastedRevisions[opened], edited).joinToString(":"))
+        val edits = state.savedEdits + listOfNotNull(opened?.let { uri -> state.document.original?.let { uri to it } })
+        edits + pastedRevisions.mapValues { (uri, pasted) -> listOfNotNull(pasted, edits[uri]).joinToString(":") }
     }
     val across = folderColumns(width)
     val rows = remember(folders, across) { folders.chunked(across) }
