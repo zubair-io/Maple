@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.justmaple.aperture.data.Folder
@@ -32,13 +32,15 @@ internal fun rememberFolderCounts(library: PhotoLibrary, folders: List<Folder>):
     return counts
 }
 
-/** A folder on the folder screen as touch and screen readers find it, over its picture in the grid. */
+/** A folder on the folder screen as touch and screen readers find it, over its picture in the grid; [count] is blank until known. */
 @Composable
-internal fun FolderTile(folder: Folder, modifier: Modifier, onClick: () -> Unit) =
+internal fun FolderTile(folder: Folder, count: String, modifier: Modifier, onClick: () -> Unit) =
     Box(
         modifier
             .clip(RoundedCornerShape(4.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Folder ${folder.name}" }
+            .semantics {
+                set(SemanticsProperties.ContentDescription, listOf("Folder ${folder.name}", count).filter(String::isNotEmpty))
+            }
             .testTag("folder-tile:${folder.uri}")
     )
