@@ -912,7 +912,7 @@
         "src/raw-pipeline/raw-gpu/Cargo.toml",
         "src/raw-pipeline/raw-gpu/src"
       ],
-      "corpus_hash": "blake3:97bd65922cd5f96dec36f30e74024320ea866172c89e580194da7260e168da07",
+      "corpus_hash": "blake3:3204117fd2ea924f1c72fe6df83c4c987637bd6ca6620f85233104feb6faabf8",
       "status": "stale_corpus",
       "record": {
         "backend": "metal",
