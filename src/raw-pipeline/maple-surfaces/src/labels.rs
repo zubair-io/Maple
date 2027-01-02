@@ -9,7 +9,9 @@ use crate::zoom::Rect;
 
 const LAYER_BYTES: u64 = 32 << 20;
 const LEAST_LAYERS: u32 = 24;
-const MOST_LAYERS: u32 = 128;
+const SPARE_LAYERS: u32 = 128;
+/// What every graphics driver allows.
+const MOST_LAYERS: u32 = 256;
 
 /// One label, in points from the top of the grid's content.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -29,7 +31,9 @@ pub struct LabelShape {
 }
 
 impl LabelShape {
-    fn of(labels: &[Label], scale: f32) -> Option<Self> {
+    /// Room for the `on_screen` labels a reader can see at once, and for as
+    /// many more as the memory for them allows.
+    fn of(labels: &[Label], on_screen: u32, scale: f32) -> Option<Self> {
         let most = |side: fn(&Rect) -> f32| {
             let side = labels.iter().map(|label| side(&label.rect));
             (side.fold(1.0, f32::max) * scale).ceil() as u32
@@ -38,7 +42,8 @@ impl LabelShape {
         // On OpenGL, wgpu takes a square array of six layers for a cube.
         let width = most(|rect| rect.width).max(height + 1);
         let layer = u64::from(width) * u64::from(height) * 4;
-        let layers = ((LAYER_BYTES / layer) as u32).clamp(LEAST_LAYERS, MOST_LAYERS);
+        let spare = ((LAYER_BYTES / layer) as u32).clamp(LEAST_LAYERS, SPARE_LAYERS);
+        let layers = spare.max(on_screen).min(MOST_LAYERS);
         (!labels.is_empty()).then_some(Self {
             width,
             height,
@@ -70,7 +75,7 @@ pub(crate) struct Labels {
 impl Labels {
     /// `labels` go down the content. Pictures whose keys stay are kept.
     /// Returns false when a label is not a number or is above the one before.
-    pub(crate) fn set(&mut self, labels: Vec<Label>, scale: f32) -> bool {
+    pub(crate) fn set(&mut self, labels: Vec<Label>, height: f32, scale: f32) -> bool {
         let is_sound = |label: &Label| {
             let Rect {
                 x,
@@ -86,20 +91,33 @@ impl Labels {
         if !is_in_order || !labels.iter().all(is_sound) {
             return false;
         }
-        let needed = LabelShape::of(&labels, scale);
-        if let Some(needed) = needed {
-            if !self.shape.is_some_and(|shape| shape.holds(&needed)) {
-                self.shape = Some(needed);
-                self.held.clear();
-                self.held.resize(needed.layers as usize, None);
-            }
-        }
         self.tallest = labels
             .iter()
             .map(|label| label.rect.height)
             .fold(0.0, f32::max);
         self.list = labels;
+        self.fit(height, scale);
         true
+    }
+
+    /// Makes room for the labels on a screen `height` points tall.
+    pub(crate) fn fit(&mut self, height: f32, scale: f32) {
+        let Some(needed) = LabelShape::of(&self.list, self.most_on_screen(height), scale) else {
+            return;
+        };
+        if !self.shape.is_some_and(|shape| shape.holds(&needed)) {
+            self.shape = Some(needed);
+            self.held.clear();
+            self.held.resize(needed.layers as usize, None);
+        }
+    }
+
+    /// The most labels that any scroll position can show.
+    fn most_on_screen(&self, height: f32) -> u32 {
+        let from = self.list.iter().map(|label| label.rect.y);
+        from.map(|top| self.between(top, top + self.tallest + height).len() as u32)
+            .max()
+            .unwrap_or(0)
     }
 
     pub(crate) fn shape(&self) -> Option<LabelShape> {

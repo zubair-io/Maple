@@ -153,6 +153,21 @@ fn pictures_are_kept_by_key_and_make_room_for_those_on_screen() {
 }
 
 #[test]
+fn a_tall_screen_full_of_folders_shows_them_all() {
+    let mut grid = grid();
+    let folders = (0..144).map(|at| label(at + 1, 0.0, (at / 6) as f32 * 41.0));
+    let mut day = label(1000, 0.0, 24.0 * 41.0);
+    day.rect.width = 480.0;
+    grid.set_head(day.rect.y);
+    grid.set_viewport(500.0, 300.0, SCALE);
+    assert!(grid.set_labels(folders.chain([day]).collect()));
+    draw_labels(&mut grid);
+    grid.set_viewport(500.0, 984.0, SCALE);
+    draw_labels(&mut grid);
+    assert_eq!(labels(&grid).len(), 144);
+}
+
+#[test]
 fn labels_out_of_order_are_refused() {
     let mut grid = grid();
     assert!(!grid.set_labels(vec![label(1, 0.0, 50.0), label(2, 0.0, 10.0)]));
