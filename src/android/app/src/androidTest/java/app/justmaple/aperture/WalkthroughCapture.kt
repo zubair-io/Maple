@@ -8,6 +8,10 @@ import org.junit.Assert.assertTrue
 
 internal fun AndroidComposeTestRule<*, MainActivity>.captureWalkthrough(name: String) {
     waitForIdle()
+    captureScreen(name)
+}
+
+internal fun captureScreen(name: String) {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     instrumentation.uiAutomation.waitForIdle(350, 5_000)
     val context = instrumentation.targetContext
