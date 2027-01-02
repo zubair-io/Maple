@@ -18,7 +18,8 @@ package struct FloatingBarPlate: View {
 }
 
 /// The bar that floats over the grid while selecting (#6806): how many photos
-/// are checked, rate, flag, export and Done. Everything else is in More.
+/// are checked, rate, flag, Move to, Merge Panorama, export and Done. Everything
+/// else is in More.
 struct SelectionBar: View {
   let actions: SelectionActions
   /// Under a head, its More holds the other actions; without one the bar
@@ -34,9 +35,46 @@ struct SelectionBar: View {
   /// What the grid leaves clear under its last row while selecting.
   static let clearance = height + 2 * inset
 
+  /// How much the bar spells out, from the roomiest down.
+  private enum Detail { case words, icons, bareCount, withoutMove }
+
   var body: some View {
-    HStack(spacing: TransitTokens.space[0]) {
-      Text(actions.countLabel)
+    ViewThatFits(in: .horizontal) {
+      if width >= BrowseHead.narrow { controls(.words) }
+      controls(.icons)
+      controls(.bareCount)
+      controls(.withoutMove)
+    }
+    .buttonStyle(.plain)
+    .padding(.leading, TransitTokens.space[3])
+    .padding(.trailing, TransitTokens.space[0])
+    .frame(minHeight: Self.height)
+    .background { FloatingBarPlate() }
+    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    .padding(.horizontal, style.margin)
+    .padding(.bottom, Self.inset)
+    .frame(maxWidth: .infinity)
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.width
+    } action: {
+      width = $0
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("selection-bar")
+    .alert(
+      "Some photos were not changed",
+      isPresented: .init(get: { failure != nil }, set: { _ in failure = nil })
+    ) {
+      Button("OK", role: .cancel) {}
+    } message: {
+      Text(failure ?? "")
+    }
+  }
+
+  private func controls(_ detail: Detail) -> some View {
+    let isTight = detail == .bareCount || detail == .withoutMove
+    return HStack(spacing: isTight ? 0 : TransitTokens.space[0]) {
+      Text(isTight ? "\(actions.selected.count)" : actions.countLabel)
         .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
         .fontWeight(.bold)
         .foregroundStyle(MuiTokens.textMain)
@@ -44,6 +82,7 @@ struct SelectionBar: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .padding(.trailing, TransitTokens.space[2])
+        .accessibilityLabel(actions.countLabel)
         .accessibilityIdentifier("selection-count")
       if width < BrowseHead.narrow { Spacer(minLength: 0) }
       if actions.onEditCulling != nil {
@@ -59,14 +98,33 @@ struct SelectionBar: View {
           Button("No flag") { cull { $0.flag = .none } }
         }
       }
-      if let onMove = actions.onMove, width >= BrowseHead.narrow {
+      if let onMove = actions.onMove, detail != .withoutMove {
         Button {
           onMove(actions.selected.map(\.id))
         } label: {
-          word("Move to", isEnabled: actions.canRenameOrMove)
+          if detail == .words {
+            word("Move to", isEnabled: actions.canRenameOrMove)
+          } else {
+            mark("drive_file_move", isEnabled: actions.canRenameOrMove)
+          }
         }
         .disabled(!actions.canRenameOrMove)
+        .help("Move to")
+        .accessibilityLabel("Move to")
         .accessibilityIdentifier("selection-move")
+      }
+      if let onMergePanorama = actions.onMergePanorama {
+        Button(action: onMergePanorama) {
+          if detail == .words {
+            word("Merge Panorama", isEnabled: actions.canMergePanorama)
+          } else {
+            mark("panorama_horizontal", isEnabled: actions.canMergePanorama)
+          }
+        }
+        .disabled(!actions.canMergePanorama)
+        .help("Merge Panorama")
+        .accessibilityLabel("Merge Panorama")
+        .accessibilityIdentifier("selection-panorama")
       }
       if let onExport = actions.onExport {
         Button {
@@ -94,30 +152,6 @@ struct SelectionBar: View {
       }
       .accessibilityLabel("Done selecting")
       .accessibilityIdentifier("selection-done")
-    }
-    .buttonStyle(.plain)
-    .padding(.leading, TransitTokens.space[3])
-    .padding(.trailing, TransitTokens.space[0])
-    .frame(minHeight: Self.height)
-    .background { FloatingBarPlate() }
-    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-    .padding(.horizontal, style.margin)
-    .padding(.bottom, Self.inset)
-    .frame(maxWidth: .infinity)
-    .onGeometryChange(for: CGFloat.self) {
-      $0.size.width
-    } action: {
-      width = $0
-    }
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("selection-bar")
-    .alert(
-      "Some photos were not changed",
-      isPresented: .init(get: { failure != nil }, set: { _ in failure = nil })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(failure ?? "")
     }
   }
 

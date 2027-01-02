@@ -61,6 +61,8 @@ struct SelectionActions {
     SelectionFileCapability.canRenameOrMove(selected, from: vm.currentSource)
   }
 
+  var canMergePanorama: Bool { selected.count >= 2 && canExport }
+
   private var canTransferSettings: Bool {
     !selected.isEmpty
       && (!dimsUnsupported || selected.allSatisfy { $0.adjustmentTransferTarget != nil })
@@ -88,6 +90,11 @@ struct SelectionActions {
           [selected] in move(selected.map(\.id))
         }
       },
+      onMergePanorama.map {
+        BrowseMenuRow(
+          id: "merge-panorama", name: "Merge to Panorama…",
+          isEnabled: canMergePanorama, action: $0)
+      },
       onEditMetadata.map {
         BrowseMenuRow(
           id: "edit-metadata", name: "Edit Metadata…", isEnabled: canEditMetadata, action: $0)
@@ -111,11 +118,6 @@ struct SelectionActions {
         BrowseMenuRow(
           id: "sync-settings", name: "Sync Settings…",
           isEnabled: canSync && canTransferSettings, action: $0)
-      },
-      onMergePanorama.map {
-        BrowseMenuRow(
-          id: "merge-panorama", name: "Merge to Panorama…",
-          isEnabled: selected.count >= 2 && canExport, action: $0)
       },
       onTrash.map { trash in
         BrowseMenuRow(id: "move-to-trash", name: "Move to Trash…", isEnabled: canRenameOrMove) {
