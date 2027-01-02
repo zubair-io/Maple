@@ -1,6 +1,7 @@
 package app.justmaple.aperture
 
 import android.app.UiAutomation
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PointF
@@ -138,6 +139,12 @@ internal class GridScreen(private val scenario: ActivityScenario<MainActivity>) 
         private const val EDGE = 24
         private const val SPREAD_STEPS = 12
 
+        /** The app opens at the zoom it was left at, so every test starts and ends at the first one. */
+        private fun forgetZoom() {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            check(context.getSharedPreferences("browse-grid", Context.MODE_PRIVATE).edit().clear().commit())
+        }
+
         fun shell(command: String) {
             val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
             ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
@@ -146,6 +153,7 @@ internal class GridScreen(private val scenario: ActivityScenario<MainActivity>) 
         /** Runs [use] in the app on a folder of [count] photos, on this tablet or on a phone's screen. */
         fun onFolder(phone: Boolean, count: Int, use: GridScreen.() -> Unit) {
             val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            forgetZoom()
             try {
                 if (phone) {
                     shell("wm size 824x1784")
@@ -164,6 +172,7 @@ internal class GridScreen(private val scenario: ActivityScenario<MainActivity>) 
                     }
                 }
             } finally {
+                forgetZoom()
                 automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
                 if (phone) {
                     shell("wm size reset")
@@ -180,10 +189,11 @@ internal fun Bitmap.isNear(other: Bitmap, x: Int, y: Int, tolerance: Int): Boole
     return listOf<(Int) -> Int>(Color::red, Color::green, Color::blue).all { abs(it(one) - it(two)) <= tolerance }
 }
 
-/** How much of the light print in [rows] of this picture is also light in [other]. */
+/** How much of the light print in [rows] of either picture is light in both. */
 internal fun Bitmap.sharedPrint(other: Bitmap, rows: IntRange): Float {
-    fun Bitmap.isLight(x: Int, y: Int) = Color.luminance(getPixel(x, y)) > .3f
-    val print = rows.flatMap { y -> (0 until width).filter { isLight(it, y) }.map { it to y } }
-    check(print.isNotEmpty()) { "Nothing is printed above the grid" }
-    return print.count { (x, y) -> other.isLight(x, y) } / print.size.toFloat()
+    fun Bitmap.print() = IntArray(width * rows.count()).also { getPixels(it, 0, width, 0, rows.first, width, rows.count()) }
+        .map { Color.luminance(it) > .3f }
+    val pairs = print().zip(other.print())
+    check(pairs.any { it.first }) { "Nothing is printed above the grid" }
+    return pairs.count { it.first && it.second } / pairs.count { it.first || it.second }.toFloat()
 }

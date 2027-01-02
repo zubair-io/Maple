@@ -34,7 +34,7 @@ class GridOnScreenTest {
             }
             if (round in 1..2) Thread.sleep(700)
             onApp { activity, _ -> activity.onBackPressedDispatcher.onBackPressed() }
-            val frames = List(FRAMES) { picture() }.dropWhile { before.sharedPrint(it, print) < .9f }
+            val frames = List(FRAMES) { picture() }.dropWhile { before.sharedPrint(it, print) < .8f }
             assertTrue("The grid comes back in return $round", frames.isNotEmpty())
             frames.forEachIndexed { index, frame ->
                 val lost = middles.filterValues { !before.isNear(frame, it.x.toInt(), it.y.toInt(), TOLERANCE) }.keys
@@ -46,7 +46,7 @@ class GridOnScreenTest {
             waitForPhotos()
         }
         press(middles.values.first(), HOLD)
-        press(middles.values.last())
+        press(middles.values.elementAt(1))
         waitUntil("two photos are selected") { onApp { _, model -> model.browseSelection.state.value.ids.size == 2 } }
         captureScreen("10-grid-selecting")
     }
