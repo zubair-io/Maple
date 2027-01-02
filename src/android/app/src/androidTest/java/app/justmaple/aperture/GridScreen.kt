@@ -41,7 +41,11 @@ internal class GridScreen(private val scenario: ActivityScenario<MainActivity>) 
     }
 
     fun waitForPhotos() = waitUntil("every photo on screen has its picture") {
-        onApp { _, _ -> BrowseGridHosts.current?.run { isStill && missing == 0 && nodes.isNotEmpty() && standIn == null } == true }
+        onApp { _, model ->
+            // The grid outlives its screen, so until the folder's own photos are in it, it is still the last folder's.
+            BrowseGridHosts.current?.takeIf { it.photos.toSet() == model.state.value.photos.toSet() }
+                ?.run { isStill && missing == 0 && nodes.isNotEmpty() && standIn == null } == true
+        }
     }
 
     fun scrollTo(photo: Int) {
