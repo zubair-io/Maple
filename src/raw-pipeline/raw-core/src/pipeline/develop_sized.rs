@@ -238,6 +238,18 @@ pub(crate) fn develop_sized_camera(
     max_long_edge: u32,
     cancel: CancelToken<'_>,
 ) -> Result<CameraReady> {
+    super::sensor_share::camera(raw, model, quality, max_long_edge, || {
+        develop_sized_camera_fresh(raw, model, quality, max_long_edge, cancel)
+    })
+}
+
+fn develop_sized_camera_fresh(
+    raw: &RawImage,
+    model: &AdjustmentModel,
+    quality: RenderQuality,
+    max_long_edge: u32,
+    cancel: CancelToken<'_>,
+) -> Result<CameraReady> {
     if cancel.is_cancelled() {
         return Err(Error::Cancelled);
     }

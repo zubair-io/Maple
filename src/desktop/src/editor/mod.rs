@@ -189,6 +189,8 @@ pub struct Editor {
     generation: u64,
     saved_generation: u64,
     shown_generation: u64,
+    /// Frames asked for before this show a picture since withdrawn.
+    wanted_from: Option<Instant>,
     viewport: (u32, u32),
     pub(crate) zoom: zoom::EditorZoom,
     detail: detail::Detail,
@@ -227,6 +229,7 @@ impl Editor {
             generation: 0,
             saved_generation: 0,
             shown_generation: 0,
+            wanted_from: None,
             viewport: (0, 0),
             zoom: zoom::EditorZoom::default(),
             detail: detail::Detail::default(),
@@ -339,6 +342,13 @@ impl Editor {
             }
         }
         model
+    }
+
+    /// Asks for a picture that replaces the one asked for before, rather than continuing
+    /// it: a frame still developing for the old one is not shown.
+    fn request_instead(&mut self) {
+        self.wanted_from = Some(Instant::now());
+        self.request();
     }
 
     fn request(&mut self) {
@@ -494,7 +504,7 @@ impl Editor {
         self.curve.release();
         self.drop_crop_gesture();
         self.generation += 1;
-        self.request();
+        self.request_instead();
         self.save();
         true
     }
@@ -516,7 +526,8 @@ impl Editor {
 
     /// Shows a frame; returns the image it replaces, for the window to free.
     pub fn adopt_frame(&mut self, frame: canvas::Frame) -> Option<Arc<RenderImage>> {
-        if frame.generation < self.shown_generation {
+        let withdrawn = self.wanted_from.is_some_and(|from| frame.issued < from);
+        if withdrawn || frame.generation < self.shown_generation {
             return frame.pixels.into_image();
         }
         // A drag delivers frames faster than the curve can be read; the Mac waits

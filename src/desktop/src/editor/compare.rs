@@ -75,13 +75,13 @@ impl Editor {
 
     pub fn compare_press(&mut self, now: Instant) {
         if self.session().is_some() && self.comparison.press(self.generation, now) {
-            self.request();
+            self.request_instead();
         }
     }
 
     pub fn compare_release(&mut self, now: Instant) {
         if self.comparison.release(self.generation, now) {
-            self.request();
+            self.request_instead();
         }
     }
 }
@@ -121,6 +121,7 @@ impl Browser {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::editor::canvas::{Frame, FrameTimes, Phase, Request};
 
     #[test]
     fn a_tap_latches_a_hold_peeks_and_an_edit_ends_it() {
@@ -142,5 +143,41 @@ mod tests {
         );
         assert!(!comparison.original(6));
         assert!(comparison.press(6, start), "and the press is over");
+    }
+
+    #[test]
+    fn a_frame_of_a_withdrawn_picture_is_not_shown() {
+        let request = |issued| Request {
+            model: AdjustmentModel::default(),
+            viewport: (1, 1),
+            phase: Phase::Fast,
+            generation: 0,
+            issued,
+        };
+        let frame = |issued| {
+            Frame::from_bgra(vec![0; 4], (1, 1), &request(issued), FrameTimes::default())
+                .expect("one pixel")
+        };
+        let mut editor = Editor::new(
+            0,
+            crate::library::Photo {
+                path: "photo.dng".into(),
+                name: "photo.dng".into(),
+                kind: crate::library::MediaKind::Raw,
+                modified_ns: 0,
+                size: 0,
+                sidecar: None,
+            },
+        );
+        let original = frame(Instant::now());
+        std::thread::sleep(Duration::from_millis(1));
+        editor.request_instead();
+        assert!(
+            editor.adopt_frame(original).is_some(),
+            "handed back to free"
+        );
+        assert!(editor.shown.is_none());
+        editor.adopt_frame(frame(Instant::now()));
+        assert!(editor.shown.is_some());
     }
 }

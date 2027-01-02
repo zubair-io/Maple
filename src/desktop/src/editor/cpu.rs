@@ -5,11 +5,11 @@ use std::{sync::Arc, time::Instant};
 
 use maple_gpu_preview::film;
 use raw_core::{
-    pipeline::{self, ExportDepth, ExportPixels, RawInput},
+    pipeline::{self, ExportDepth, ExportPixels, RawInput, SensorShare},
     view::encode::TargetPrimaries,
 };
 
-use super::canvas::{EditorCanvas, Frame, FrameTimes, Request, Source};
+use super::canvas::{EditorCanvas, Frame, FrameTimes, Phase, Request, Source};
 
 type Developed = (
     u32,
@@ -18,22 +18,45 @@ type Developed = (
     Option<raw_core::view::auto_profile::AutoFitOutcome>,
 );
 
+/// Up to this size a RAW's drag tick develops at the sharp frame's size. The camera
+/// buffer and the Auto fit are kept per size, so a smaller tick would repeat both; on a
+/// larger canvas the extra pixels of every tick cost more than that.
+const SHARP_TICK_EDGE: u32 = 2048;
+
 pub struct CpuCanvas {
+    /// Held from the first develop, so a slider tick starts after the sensor and
+    /// lens stages. First, so it is released before the photo it names.
+    share: Option<SensorShare>,
     source: Arc<Source>,
     done: Option<Frame>,
 }
 
 impl CpuCanvas {
     pub fn new(source: Arc<Source>) -> Self {
-        Self { source, done: None }
+        Self {
+            share: None,
+            source,
+            done: None,
+        }
     }
 
-    fn develop(&self, request: &Request) -> Result<Developed, String> {
-        let edge = request
-            .phase
-            .edge(self.source.viewport_edge(&request.model, request.viewport));
+    /// Frees what ticks kept, once another canvas draws the photo.
+    pub fn release(&mut self) {
+        self.share = None;
+    }
+
+    fn develop(&mut self, request: &Request) -> Result<Developed, String> {
+        let viewport_edge = self.source.viewport_edge(&request.model, request.viewport);
+        let phase = match self.source.raw {
+            Some(_) if viewport_edge <= SHARP_TICK_EDGE => Phase::Refine,
+            _ => request.phase,
+        };
+        let edge = phase.edge(viewport_edge);
         let (model, film) = film::renderable(&request.model)?;
         let lut = film.as_ref().map(|film| film.lut);
+        if let (None, Some(raw)) = (&self.share, &self.source.raw) {
+            self.share = Some(SensorShare::for_edits(raw));
+        }
         let source = &self.source;
         match &source.raw {
             Some(raw) => pipeline::render_from_raw_with_auto_fit(
@@ -72,10 +95,9 @@ impl EditorCanvas for CpuCanvas {
             return Ok(false);
         }
         let started = Instant::now();
+        // Handed over even when superseded meanwhile, so a drag faster than the develop
+        // still moves the photo.
         let (width, height, rgb, auto_fit) = self.develop(request)?;
-        if cancel.is_cancelled() {
-            return Ok(false);
-        }
         let submit_ms = started.elapsed().as_secs_f64() * 1000.0;
         let swizzle = Instant::now();
         let bgra = rgb

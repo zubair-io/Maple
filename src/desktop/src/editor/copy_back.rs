@@ -202,6 +202,7 @@ impl EditorCanvas for CopyBack {
             self.displaced = newest(self.displaced.take(), developed);
             return Ok(submitted);
         }
+        self.cpu.release();
         let started = Instant::now();
         let viewport_edge = held_edge(&self.ctx, &self.source, request);
         let mut edge = request.phase.edge(viewport_edge);

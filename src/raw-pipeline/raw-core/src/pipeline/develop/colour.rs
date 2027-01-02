@@ -27,6 +27,7 @@ pub(crate) struct ColourInput<'a> {
 
 /// The profile-ready camera buffer the shared prefix of full and sized
 /// develop produces, and what the colour segment needs from it.
+#[derive(Clone)]
 pub(crate) struct CameraReady {
     pub camera_rgb: Image,
     pub profile: DcpProfile,
