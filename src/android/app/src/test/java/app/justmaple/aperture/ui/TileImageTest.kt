@@ -29,10 +29,18 @@ class TileImageTest {
 
     private fun bitmap(side: Int) = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
 
-    private class Harness(val cache: ThumbnailBitmapCache, val gate: CompletableDeferred<Bitmap?>) {
+    private class Harness(
+        val cache: ThumbnailBitmapCache,
+        val gate: CompletableDeferred<Bitmap?>,
+        val camera: Bitmap? = null,
+    ) {
         val decodes = AtomicInteger()
         val seen = mutableListOf<Bitmap?>()
-        val tiles = ThumbnailTiles(cache) { _, _ -> decodes.incrementAndGet(); gate.await() }
+        val tiles = ThumbnailTiles(cache) { _, _, early ->
+            decodes.incrementAndGet()
+            camera?.let { early(it) }
+            gate.await()
+        }
     }
 
     private fun harness() = Harness(ThumbnailBitmapCache(10_000_000), CompletableDeferred())
@@ -92,6 +100,23 @@ class TileImageTest {
         compose.waitForIdle()
 
         assertSame(preview, harness.seen.last())
+    }
+
+    @Test
+    fun aNewPhotoShowsTheCamerasPreviewWhileItsDerivativeIsSaved() {
+        val camera = bitmap(30)
+        val harness = Harness(ThumbnailBitmapCache(10_000_000), CompletableDeferred(), camera)
+        compose.setContent {
+            val tile = rememberTileImage(photo, harness.tiles, fit = true, revision = "document-1")
+            harness.seen += tile.image?.asAndroidBitmap()
+        }
+        compose.waitForIdle()
+        assertSame("nothing is saved yet", camera, harness.seen.last())
+
+        val saved = bitmap(40)
+        harness.gate.complete(saved)
+        compose.waitForIdle()
+        assertSame(saved, harness.seen.last())
     }
 
     @Test

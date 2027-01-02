@@ -1,5 +1,5 @@
 //! The portable thumbnail every Maple client shares, `<folder>/.maple/thumbs/<filename.ext>.avif`
-//! (docs/caching.md § The on-share write contract). The packed tier in `hot_tier` sits in front.
+//! (docs/caching.md § The on-share write contract).
 use std::{
     fs, io,
     path::{Path, PathBuf},
@@ -102,12 +102,12 @@ fn published(photo: &Photo, built_from: Inputs, image: &RgbImage) -> io::Result<
 }
 
 /// A symlinked cache folder would send the write wherever the folder's owner pointed it.
-fn plain_directory(path: &Path) -> io::Result<()> {
+pub(crate) fn plain_directory(path: &Path) -> io::Result<()> {
     let checked = || match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() => Ok(true),
         Ok(_) => Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "the thumbnail folder is not a plain directory",
+            "the cache folder is not a plain directory",
         )),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
         Err(error) => Err(error),

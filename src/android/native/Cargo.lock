@@ -1415,6 +1415,7 @@ dependencies = [
  "raw-core",
  "raw-gpu",
  "raw-window-handle",
+ "rawler",
  "serde_json",
  "tiff",
  "wgpu",

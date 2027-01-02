@@ -6,6 +6,7 @@ mod crop_overlay;
 mod fields;
 mod film;
 mod grid;
+mod in_place;
 mod mask_document;
 mod mask_jni;
 mod mask_model;
@@ -34,6 +35,7 @@ use std::{
     panic::{catch_unwind, AssertUnwindSafe},
     ptr,
     rc::Rc,
+    sync::Arc,
 };
 
 thread_local! { static ERROR: RefCell<CString> = RefCell::new(CString::new("").unwrap()); }
@@ -60,6 +62,11 @@ fn guarded<T>(fallback: T, body: impl FnOnce() -> Result<T, String>) -> T {
             fallback
         }
     }
+}
+
+/// A null result then tells "nothing to return" from a failure, which leaves a message.
+fn clear_error() {
+    ERROR.with(|slot| *slot.borrow_mut() = CString::default());
 }
 
 unsafe fn text<'a>(value: *const c_char) -> Result<&'a str, String> {
@@ -99,18 +106,30 @@ pub unsafe extern "C" fn maple_android_open(
     edge: u32,
 ) -> *mut c_void {
     guarded(ptr::null_mut(), || {
-        let context = context
-            .cast::<Rc<raw_gpu::GpuContext>>()
-            .as_ref()
-            .ok_or("Closed renderer")?;
-        Ok(Box::into_raw(Box::new(Session::open_with_context(
-            Rc::clone(context),
-            text(path)?,
-            text(xml)?,
-            edge,
-        )?))
-        .cast())
+        let path = text(path)?;
+        let extension = std::path::Path::new(path)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("");
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        open_session(context, bytes, extension, text(xml)?, edge)
     })
+}
+
+unsafe fn open_session(
+    context: *mut c_void,
+    bytes: Vec<u8>,
+    extension: &str,
+    xml: &str,
+    edge: u32,
+) -> Result<*mut c_void, String> {
+    let context = context
+        .cast::<Rc<raw_gpu::GpuContext>>()
+        .as_ref()
+        .ok_or("Closed renderer")?;
+    let session =
+        Session::open_with_context(Rc::clone(context), Arc::new(bytes), extension, xml, edge)?;
+    Ok(Box::into_raw(Box::new(session)).cast())
 }
 
 #[no_mangle]
@@ -344,7 +363,7 @@ pub unsafe extern "C" fn maple_android_preparation_new(
     output: *mut *mut c_void,
 ) -> i32 {
     guarded(-1, || {
-        let session = handle.cast::<Session>().as_ref().ok_or("Closed editor")?;
+        let session = handle.cast::<Session>().as_mut().ok_or("Closed editor")?;
         *output = session
             .preparation()
             .map_or(ptr::null_mut(), |work| Box::into_raw(Box::new(work)).cast());
@@ -421,14 +440,6 @@ pub unsafe extern "C" fn maple_android_shared_derivative(
 ) -> i32 {
     guarded(-1, || {
         transfer::shared_derivative(text(path)?, text(destination)?, text(xml)?, preview)?;
-        Ok(0)
-    })
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn maple_android_cache_png(fd: i32, destination: *const c_char) -> i32 {
-    guarded(-1, || {
-        transfer::cache_png(fd, text(destination)?)?;
         Ok(0)
     })
 }

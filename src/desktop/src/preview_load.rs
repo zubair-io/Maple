@@ -11,7 +11,7 @@ use crate::{
     actions::next_position,
     app::{free, Browser, Preview},
     edited_preview, export,
-    hot_tier::DEVELOPING,
+    grid_thumbs::DEVELOPING,
     library::Photo,
     pixels::{self, Pixels},
 };

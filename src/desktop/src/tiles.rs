@@ -2,17 +2,16 @@
 use std::{
     collections::{HashMap, HashSet},
     ops::Range,
-    sync::{Arc, Mutex, PoisonError},
+    sync::Arc,
 };
 
 use gpui::RenderImage;
 use maple_browse::{
     budget::{DecodedBudget, ViewId},
     loader::Loader,
-    thumb_pack::{PackLimits, ThumbPack},
 };
 
-use crate::{hot_tier, library::Photo, pixels::Pixels};
+use crate::{grid_thumbs, library::Photo, pixels::Pixels};
 
 const DECODED_BUDGET_BYTES: usize = 256 << 20;
 const GRID: ViewId = ViewId(1);
@@ -29,7 +28,6 @@ type Notify = Box<dyn Fn() + Send + Sync>;
 pub struct Tiles {
     loader: Loader<usize, Pixels, Job, Notify>,
     budget: DecodedBudget<usize, Pixels>,
-    pack: Option<Arc<Mutex<ThumbPack>>>,
     /// The budget drops evicted values; the window still has to free their GPU copies.
     images: HashMap<usize, Arc<RenderImage>>,
     failed: HashSet<usize>,
@@ -52,35 +50,19 @@ pub fn nearest_first(visible: Range<usize>, page: usize, count: usize) -> Vec<us
         .collect()
 }
 
-/// One pack per cache folder for the app's lifetime: two `ThumbPack`s on one folder would overwrite each other's records.
-pub fn open_pack(cache: Option<std::path::PathBuf>) -> Option<Arc<Mutex<ThumbPack>>> {
-    let folder = cache?;
-    std::fs::create_dir_all(&folder).ok()?;
-    match ThumbPack::open(&folder, PackLimits::default()) {
-        Ok(pack) => Some(Arc::new(Mutex::new(pack))),
-        Err(error) => {
-            eprintln!("maple-desktop: thumbnail pack unavailable: {error}");
-            None
-        }
-    }
-}
-
 impl Tiles {
     pub fn new(
         photos: Arc<[Photo]>,
         workers: usize,
-        pack: Option<Arc<Mutex<ThumbPack>>>,
         wake: impl Fn() + Send + Sync + 'static,
     ) -> Self {
-        let shared_pack = pack.clone();
         let job: Job = Box::new(move |index: &usize| {
             let photo = photos.get(*index)?;
-            hot_tier::thumbnail(photo, shared_pack.as_deref()).ok()
+            grid_thumbs::thumbnail(photo).ok()
         });
         Self {
             loader: Loader::new(workers, job, Box::new(wake)),
             budget: DecodedBudget::new(DECODED_BUDGET_BYTES),
-            pack,
             images: HashMap::new(),
             failed: HashSet::new(),
             stale: HashSet::new(),
@@ -185,17 +167,6 @@ impl Tiles {
 
     pub fn held_bytes(&self) -> usize {
         self.budget.used_bytes()
-    }
-}
-
-impl Drop for Tiles {
-    fn drop(&mut self) {
-        if let Some(pack) = self.pack.as_ref() {
-            let _ = pack
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .save_index();
-        }
     }
 }
 

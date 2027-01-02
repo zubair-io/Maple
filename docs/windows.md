@@ -31,8 +31,7 @@ There is no FFI boundary on Windows. The app calls `raw-core` and `raw-gpu` as R
 | What            | Where                                                      |
 | --------------- | ---------------------------------------------------------- |
 | Settings        | `%APPDATA%\Maple\desktop-settings.json`                    |
-| Grid thumbnails | `%LOCALAPPDATA%\Maple\desktop-thumbs` (packed hot tier)    |
-| Shared previews | `<folder>\.maple\thumbs`, shared with the other Maple apps |
+| Grid thumbnails | `<folder>\.maple\thumbs`, shared with the other Maple apps |
 | Presets         | `%LOCALAPPDATA%\Maple\Presets`                             |
 | Export recipes  | `%LOCALAPPDATA%\Maple\exports\recipes.json`                |
 | Log             | `maple.log` in the cache folder                            |

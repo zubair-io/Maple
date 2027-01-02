@@ -56,6 +56,7 @@ class EditorTimingTest {
                 val copyAndOpen = mutableListOf<Double>()
                 val openOnly = mutableListOf<Double>()
                 val warmOpen = mutableListOf<Double>()
+                val inPlaceOpen = mutableListOf<Double>()
                 val firstTicks = mutableListOf<Double>()
                 val ticks = mutableListOf<Double>()
                 val originals = File(context.cacheDir, "originals")
@@ -86,6 +87,17 @@ class EditorTimingTest {
                             }
                             .second
                     assertTrue("The warm open must present its first frame", presented[0].await(60, TimeUnit.SECONDS))
+                    presented[0] = CountDownLatch(1)
+                    inPlaceOpen +=
+                        Timing.millis {
+                                runBlocking {
+                                    library.rawInPlace(photo) { fd ->
+                                        renderer.openAt(fd, photo.extension, document, 2048, round + 200)
+                                    }
+                                }
+                            }
+                            .second
+                    assertTrue("The in-place open must present its first frame", presented[0].await(60, TimeUnit.SECONDS))
                     val exposure = checkNotNull(values["exposure"])
                     val tickValues =
                         List(Timing.argument("timingTicks")?.toInt() ?: 40) { index ->
@@ -106,6 +118,8 @@ class EditorTimingTest {
                 )
                 Timing.report("editor.open.warm-original-and-first-frame", "ms", warmOpen,
                     "original already in the private cache")
+                Timing.report("editor.open.in-place-and-first-frame", "ms", inPlaceOpen,
+                    "the route the app takes for a RAW: the original read through its descriptor, no private copy")
                 Timing.report("editor.tick.first-after-open", "ms", firstTicks)
                 Timing.report("editor.tick.steady", "ms", ticks,
                     "renderer.draw: one changed field plus render and present, ${ticks.size} ticks pooled")

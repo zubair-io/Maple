@@ -256,12 +256,40 @@ pub struct PatchView {
     pub width: u32,
     pub height: u32,
     pub target: u32,
+    pub channels: u32,
     pub pixels: *const u8,
+}
+impl PatchView {
+    /// Freed by [`maple_android_detail_patch_free`].
+    pub fn leak(width: u32, height: u32, target: u32, pixels: Vec<u8>) -> *mut Self {
+        Self::leak_channels(width, height, target, 3, pixels)
+    }
+
+    pub fn leak_channels(
+        width: u32,
+        height: u32,
+        target: u32,
+        channels: u32,
+        pixels: Vec<u8>,
+    ) -> *mut Self {
+        let view = Self {
+            width,
+            height,
+            target,
+            channels,
+            pixels: pixels.as_ptr(),
+        };
+        Box::into_raw(Box::new(Patch {
+            view,
+            _pixels: pixels,
+        }))
+        .cast()
+    }
 }
 #[repr(C)]
 struct Patch {
     view: PatchView,
-    pixels: Vec<u8>,
+    _pixels: Vec<u8>,
 }
 
 #[no_mangle]
@@ -319,13 +347,7 @@ pub unsafe extern "C" fn maple_android_detail_render(
             target_space,
             raw_core::CancelToken::new(cancel.flag()),
         )?;
-        let view = PatchView {
-            width,
-            height,
-            target,
-            pixels: pixels.as_ptr(),
-        };
-        Ok(Box::into_raw(Box::new(Patch { view, pixels })).cast())
+        Ok(PatchView::leak(width, height, target, pixels))
     })
 }
 #[no_mangle]
@@ -342,26 +364,36 @@ pub unsafe extern "C" fn maple_android_native_dimensions(
 ) -> u64 {
     guarded(0, || {
         let path = Path::new(text(path)?);
-        let [width, height] = if crate::preview::is_raw(&text(extension)?.to_ascii_lowercase()) {
-            raw_core::raw_dimensions::from_file(path).map_err(|e| e.to_string())?
-        } else {
-            let mut file =
-                std::io::BufReader::new(std::fs::File::open(path).map_err(|e| e.to_string())?);
-            let metadata = raw_core::raster::probe_raster_metadata_reader(&mut file)
-                .map_err(|e| e.to_string())?;
-            let orientation =
-                raw_core::ExifOrientation::from_u16(metadata.orientation.unwrap_or(1));
-            if orientation.swaps_wh() {
-                [metadata.height, metadata.width]
+        packed_dimensions(
+            if crate::preview::is_raw(&text(extension)?.to_ascii_lowercase()) {
+                raw_core::raw_dimensions::from_file(path).map_err(|e| e.to_string())?
             } else {
-                [metadata.width, metadata.height]
-            }
-        };
-        if width == 0 || height == 0 {
-            return Err("Original dimensions are unavailable".into());
-        }
-        Ok((u64::from(width) << 32) | u64::from(height))
+                raster_dimensions(std::io::BufReader::new(
+                    std::fs::File::open(path).map_err(|e| e.to_string())?,
+                ))?
+            },
+        )
     })
+}
+
+pub fn raster_dimensions(
+    mut input: impl std::io::BufRead + std::io::Seek,
+) -> Result<[u32; 2], String> {
+    let metadata =
+        raw_core::raster::probe_raster_metadata_reader(&mut input).map_err(|e| e.to_string())?;
+    let orientation = raw_core::ExifOrientation::from_u16(metadata.orientation.unwrap_or(1));
+    Ok(if orientation.swaps_wh() {
+        [metadata.height, metadata.width]
+    } else {
+        [metadata.width, metadata.height]
+    })
+}
+
+pub fn packed_dimensions([width, height]: [u32; 2]) -> Result<u64, String> {
+    if width == 0 || height == 0 {
+        return Err("Original dimensions are unavailable".into());
+    }
+    Ok((u64::from(width) << 32) | u64::from(height))
 }
 #[no_mangle]
 pub extern "C" fn maple_android_presentation_dimensions(

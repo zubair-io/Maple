@@ -13,15 +13,11 @@ pub fn thumbnail(path: &str, destination: &str, xml: &str, edge: u32) -> Result<
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    if super::preview::is_raw(&extension) {
-        if let Some(image) =
-            raw_core::view::auto_profile::preview::extract_preview_display_oriented(path)
-        {
-            return image
-                .thumbnail(edge, edge)
-                .save_with_format(destination, image::ImageFormat::Jpeg)
-                .map_err(|e| e.to_string());
-        }
+    let original = Original::open(path)?;
+    if let Some(image) = crate::in_place::embedded_preview(&original, &extension, xml, edge)? {
+        return image
+            .save_with_format(destination, image::ImageFormat::Jpeg)
+            .map_err(|e| e.to_string());
     }
     // Raster previews must use the core's ICC-aware ingestion, not image::open
     // followed by untagged JPEG output. The RAW-without-preview fallback shares it.
@@ -35,24 +31,21 @@ pub fn shared_derivative(
     xml: &str,
     preview: bool,
 ) -> Result<(), String> {
-    let (edge, quality) = if preview { (1280, 70) } else { (512, 55) };
+    let (edge, quality) = derivative_tier(preview);
     let extension = Path::new(path)
         .extension()
         .and_then(|e| e.to_str())
-        .unwrap_or("");
-    if !needs_develop(xml)? && super::preview::is_raw(&extension.to_ascii_lowercase()) {
-        if let Some(image) =
-            raw_core::view::auto_profile::preview::extract_preview_display_oriented(path)
-        {
-            let rgb = image.thumbnail(edge, edge).to_rgb8();
-            let bytes = raw_core::export::encode_raster(
-                &raw_core::raster::RasterImage::new_rgb(rgb.width(), rgb.height(), rgb.into_raw()),
-                raw_core::export::ExportFormat::Avif,
-                quality,
-            )
-            .map_err(|e| e.to_string())?;
-            return std::fs::write(destination, bytes).map_err(|e| e.to_string());
-        }
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let original = Original::open(path)?;
+    if let Some(image) = crate::in_place::embedded_preview(&original, &extension, xml, edge)? {
+        return write_derivative(
+            destination,
+            image.width(),
+            image.height(),
+            image.as_raw(),
+            preview,
+        );
     }
     render_encoded(
         path,
@@ -64,30 +57,105 @@ pub fn shared_derivative(
     )
 }
 
+fn derivative_tier(preview: bool) -> (u32, u8) {
+    if preview {
+        (1280, 70)
+    } else {
+        (512, 55)
+    }
+}
+
+pub fn write_derivative(
+    destination: &str,
+    width: u32,
+    height: u32,
+    rgb: &[u8],
+    preview: bool,
+) -> Result<(), String> {
+    let (edge, quality) = derivative_tier(preview);
+    if width.max(height) > edge {
+        return Err("The image is larger than its shared tier".into());
+    }
+    let bytes = raw_core::avif::encoder_for_long_edge(edge)(width, height, rgb, quality)
+        .map_err(|e| e.to_string())?;
+    std::fs::write(destination, bytes).map_err(|e| e.to_string())
+}
+
 /// Probe before decode so an untrusted shared artifact cannot allocate a full RAW-sized bitmap.
 pub fn cache_valid(fd: i32, edge: u32, format: &str) -> Result<bool, String> {
     Ok(cache_raster(fd, edge, format)?.is_some())
 }
 
-/// Android 10/11 cannot display AVIF. Decode the bounded derivative, not the RAW,
-/// into an alpha-preserving, sRGB-tagged private PNG without applying edits again.
-pub fn cache_png(fd: i32, destination: &str) -> Result<(), String> {
-    let raster = cache_raster(fd, 1280, "avif")?.ok_or("Invalid shared AVIF")?;
-    let bytes = raw_core::raster_encode::encode_raster_opts(
-        &raster,
-        &raw_core::raster_encode::RasterEncodeOptions {
-            format: raw_core::export::ExportFormat::Png,
-            quality: 0,
-            avif_speed: 6,
-            primaries: TargetPrimaries::Srgb,
-        },
-    )
-    .map_err(|e| e.to_string())?;
-    std::fs::write(destination, bytes).map_err(|e| e.to_string())
+/// Android 10/11 cannot display AVIF, so the app shows the pixels decoded here.
+pub fn decode_avif(fd: i32, edge: u32) -> Result<raw_core::raster::RasterImage, String> {
+    cache_raster(fd, edge, "avif")?.ok_or_else(|| "Invalid shared AVIF".into())
+}
+
+/// A whole regular file, read at explicit positions.
+pub struct Original {
+    file: std::fs::File,
+    length: std::num::NonZeroUsize,
+}
+
+impl Original {
+    pub fn open(path: &str) -> Result<Self, String> {
+        Self::new(std::fs::File::open(path).map_err(|e| e.to_string())?)
+    }
+
+    /// A descriptor the caller keeps open for the whole call; only a clone is owned here.
+    pub fn borrow(fd: i32) -> Result<Self, String> {
+        Self::new(cloned_descriptor(fd)?)
+    }
+
+    fn new(file: std::fs::File) -> Result<Self, String> {
+        let metadata = file.metadata().map_err(|e| e.to_string())?;
+        let length = usize::try_from(metadata.len())
+            .ok()
+            .filter(|_| metadata.is_file())
+            .and_then(std::num::NonZeroUsize::new)
+            .ok_or("The photo can't be read in place")?;
+        Ok(Self { file, length })
+    }
+
+    pub fn length(&self) -> std::num::NonZeroUsize {
+        self.length
+    }
+
+    pub fn reader(&self) -> PositionalReader<'_> {
+        PositionalReader {
+            file: &self.file,
+            position: 0,
+            length: self.length.get() as u64,
+        }
+    }
+
+    pub fn read(&self) -> Result<Vec<u8>, String> {
+        use std::io::Read;
+        let mut bytes = Vec::with_capacity(self.length.get());
+        self.reader()
+            .read_to_end(&mut bytes)
+            .map_err(|e| e.to_string())?;
+        if bytes.len() != self.length.get() {
+            return Err("The photo changed while it was read".into());
+        }
+        Ok(bytes)
+    }
+}
+
+fn cloned_descriptor(fd: i32) -> Result<std::fs::File, String> {
+    use std::os::fd::BorrowedFd;
+    if fd < 0 {
+        return Err("Invalid descriptor".into());
+    }
+    // SAFETY: the caller keeps `fd` open for the whole call; only a clone is owned here.
+    unsafe { BorrowedFd::borrow_raw(fd) }
+        .try_clone_to_owned()
+        .map(std::fs::File::from)
+        .map_err(|e| e.to_string())
 }
 
 /// Reads at its own position over a shared descriptor, so the caller's offset never moves.
-struct PositionalReader<'a> {
+pub struct PositionalReader<'a> {
     file: &'a std::fs::File,
     position: u64,
     length: u64,
@@ -124,16 +192,8 @@ fn cache_raster(
     format: &str,
 ) -> Result<Option<raw_core::raster::RasterImage>, String> {
     use std::io::{BufReader, Read, Seek, SeekFrom};
-    use std::os::fd::BorrowedFd;
     const MAX_BYTES: u64 = 32 * 1024 * 1024;
-    if fd < 0 {
-        return Err("Invalid descriptor".into());
-    }
-    // SAFETY: the caller keeps `fd` open for the whole call; only a clone is owned here.
-    let owned = unsafe { BorrowedFd::borrow_raw(fd) }
-        .try_clone_to_owned()
-        .map_err(|e| e.to_string())?;
-    let file = std::fs::File::from(owned);
+    let file = cloned_descriptor(fd)?;
     let length = file.metadata().map_err(|e| e.to_string())?.len();
     if length == 0 || length > MAX_BYTES {
         return Ok(None);
@@ -166,7 +226,7 @@ fn cache_raster(
     Ok((decoded.width == probe.width && decoded.height == probe.height).then_some(decoded))
 }
 
-fn needs_develop(xml: &str) -> Result<bool, String> {
+pub fn needs_develop(xml: &str) -> Result<bool, String> {
     if xml.is_empty() {
         return Ok(false);
     }

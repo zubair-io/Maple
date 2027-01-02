@@ -262,6 +262,7 @@ internal constructor(
                 )
             }
             if (nextMode == PhotoMode.Edit) startEditor(token)
+            else viewModelScope.launch { runCatching { renderer.prepare() } }
         } catch (failure: Exception) {
             if (token == generation) fail(failure)
         }
@@ -287,9 +288,12 @@ internal constructor(
         try {
             renderXml = presentedXml(snapshot.document)
             val opened =
-                library.withPreview(photo, 2048) { input ->
-                    renderer.open(input.absolutePath, renderXml, 2048, token)
+                library.rawInPlace(photo) { fd ->
+                    renderer.openAt(fd, photo.extension, renderXml, 2048, token)
                 }
+                    ?: library.withPreview(photo, 2048) { input ->
+                        renderer.open(input.absolutePath, renderXml, 2048, token)
+                    }
             if (token == generation) {
                 // A pair adopted before this continuation ran is shown at once (#4669).
                 val values = importedWhiteBalance?.takeIf { it.generation == token }

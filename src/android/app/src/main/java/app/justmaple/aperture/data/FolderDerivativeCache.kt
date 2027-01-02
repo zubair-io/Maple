@@ -1,8 +1,8 @@
 package app.justmaple.aperture.data
 
 import android.content.Context
-import android.os.Build
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
@@ -13,8 +13,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 internal data class CachedFolderDerivative(val image: OpenThumbnail, val inserted: Boolean)
-
-private class SharedLease(val image: OpenThumbnail, val format: String, val identity: String)
 
 /** The folder owns derivatives and is read in place; private files are capability fallbacks. */
 internal class FolderDerivativeCache(private val context: Context, listings: LocalDocuments) {
@@ -49,12 +47,12 @@ internal class FolderDerivativeCache(private val context: Context, listings: Loc
                 if (source.canShare)
                     sharedPreviewCandidates(context, documents, source, tier, entries)
                 else emptyList()
-            var shared: SharedLease? = null
+            var shared: OpenThumbnail? = null
             for (candidate in candidates) {
                 currentCoroutineContext().ensureActive()
                 val document = candidate.document
                 shared = optional {
-                    openShared(source, tier, document.uri, document.size, candidate.format)
+                    openShared(tier, document.uri, document.size, candidate.format)
                 }
                 if (shared != null) break
             }
@@ -63,11 +61,11 @@ internal class FolderDerivativeCache(private val context: Context, listings: Loc
                     try {
                         snapshot(false) == source
                     } catch (failure: Throwable) {
-                        shared.image.close()
+                        shared.close()
                         throw failure
                     }
-                if (unchanged) return display(shared.image, false, shared.format, shared.identity)
-                shared.image.close()
+                if (unchanged) return CachedFolderDerivative(shared, false)
+                shared.close()
             }
             currentCoroutineContext().ensureActive()
             val key = "folder-${source.identity}-${tier.edge}"
@@ -82,7 +80,7 @@ internal class FolderDerivativeCache(private val context: Context, listings: Loc
                     }
                     val inPlace =
                         published?.let { uri ->
-                            optional { openShared(source, tier, uri, rendered.length(), "avif") }
+                            optional { openShared(tier, uri, rendered.length(), "avif") }
                         }
                     if (inPlace != null) {
                         // The folder now owns these bytes; the private render was only staging.
@@ -92,16 +90,15 @@ internal class FolderDerivativeCache(private val context: Context, listings: Loc
                             try {
                                 snapshot(false) == source
                             } catch (failure: Throwable) {
-                                inPlace.image.close()
+                                inPlace.close()
                                 throw failure
                             }
-                        if (unchanged) return display(inPlace.image, false, "avif", inPlace.identity)
-                        inPlace.image.close()
+                        if (unchanged) return CachedFolderDerivative(inPlace, false)
+                        inPlace.close()
                         return@repeat
                     }
                     ready.image.input.channel.position(0)
-                    if (snapshot(false) == source)
-                        return display(ready.image, ready.inserted, "avif", rendered.nameWithoutExtension)
+                    if (snapshot(false) == source) return ready
                 }
             } catch (failure: Throwable) {
                 ready.image.close()
@@ -114,12 +111,11 @@ internal class FolderDerivativeCache(private val context: Context, listings: Loc
 
     /** Reads the shared document through its own descriptor; any change while validating fails closed. */
     private suspend fun openShared(
-        source: FolderCacheSource,
         tier: SharedCacheTier,
         uri: Uri,
         listedSize: Long,
         format: String,
-    ): SharedLease {
+    ): OpenThumbnail {
         check(listedSize in 1..MAX_BYTES) { "Shared derivative size is out of range" }
         val descriptor =
             context.contentResolver.openFileDescriptor(uri, "r")
@@ -130,7 +126,12 @@ internal class FolderDerivativeCache(private val context: Context, listings: Loc
                 "Shared derivative changed while reading"
             }
             currentCoroutineContext().ensureActive()
-            check(NativeBridge.cacheValid(descriptor.fd, tier.edge, format)) {
+            // Validation decodes the file, so a system that can't display it keeps those pixels.
+            val decoded =
+                if (Build.VERSION.SDK_INT < 31 && format == "avif")
+                    NativeBridge.decodeAvif(descriptor.fd, tier.edge)
+                else null
+            check(decoded != null || NativeBridge.cacheValid(descriptor.fd, tier.edge, format)) {
                 "Invalid shared derivative"
             }
             val validated = Os.fstat(descriptor.fileDescriptor)
@@ -143,37 +144,30 @@ internal class FolderDerivativeCache(private val context: Context, listings: Loc
                 "Shared derivative changed while reading"
             }
             Os.lseek(descriptor.fileDescriptor, 0, OsConstants.SEEK_SET)
-            val identity =
-                PhotoLibrary.digest(
-                    "${source.identity}:${tier.edge}:$uri:${opened.st_size}:${opened.st_mtim.tv_sec}:${opened.st_mtim.tv_nsec}"
-                )
-            return SharedLease(
-                OpenThumbnail(null, ParcelFileDescriptor.AutoCloseInputStream(descriptor)),
-                format,
-                identity,
-            )
+            return OpenThumbnail(null, ParcelFileDescriptor.AutoCloseInputStream(descriptor), decoded)
         } catch (failure: Throwable) {
             descriptor.close()
             throw failure
         }
     }
 
-    /** Builds before in-place reads copied every shared file here; drop those duplicates once. */
+    /** Earlier builds copied shared files here, and Android 10/11 kept a PNG of each; drop them once. */
     private fun retireMirrors() {
         if (!mirrorsRetired.compareAndSet(false, true)) return
         synchronized(OpenThumbnail.lock) {
-            folder.listFiles().orEmpty().filter { it.name.startsWith("shared-") }.forEach {
-                it.delete()
-            }
+            folder
+                .listFiles()
+                .orEmpty()
+                .filter { it.name.startsWith("shared-") || it.name.startsWith("legacy-png-") }
+                .forEach { it.delete() }
         }
     }
 
     private suspend fun privateFile(
         key: String,
-        extension: String = "avif",
         create: suspend (File) -> Unit,
     ): CachedFolderDerivative {
-        val file = File(folder, "$key.$extension")
+        val file = File(folder, "$key.avif")
         synchronized(OpenThumbnail.lock) {
             if (file.isFile && file.length() > 0) {
                 file.setLastModified(System.currentTimeMillis())
@@ -190,28 +184,6 @@ internal class FolderDerivativeCache(private val context: Context, listings: Loc
             }
         } finally {
             temporary.delete()
-        }
-    }
-
-    private suspend fun display(
-        image: OpenThumbnail,
-        inserted: Boolean,
-        format: String,
-        identity: String,
-    ): CachedFolderDerivative {
-        if (Build.VERSION.SDK_INT >= 31 || format != "avif")
-            return CachedFolderDerivative(image, inserted)
-        // Android 10/11 use a private PNG decode bridge AFTER shared AVIF publication.
-        try {
-            val decoded =
-                privateFile("legacy-png-$identity", "png") { output ->
-                    ParcelFileDescriptor.dup(image.input.fd).use { pinned ->
-                        NativeBridge.cachePng(pinned.fd, output.absolutePath)
-                    }
-                }
-            return decoded.copy(inserted = decoded.inserted || inserted)
-        } finally {
-            image.close()
         }
     }
 

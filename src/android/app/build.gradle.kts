@@ -72,6 +72,7 @@ val stageTestFixtures by
         fixtures.from(
             rootProject.file("../../test-fixtures/batch-transfer/source.dng"),
             rootProject.file("../../test-fixtures/android/portrait.dng"),
+            rootProject.file("../../test-fixtures/android/camera-preview.dng"),
             rootProject.file("../apple/MapleUITests/Fixtures/layout/rgb-gradient.png"),
             rootProject.file("../../test-fixtures/raster-metadata/avif-validation/srgb-rgb.avif"),
             rootProject.file("../../test-fixtures/android/wide-p3.avif"),

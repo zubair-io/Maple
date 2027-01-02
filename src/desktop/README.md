@@ -43,10 +43,8 @@ window's foot. The path line stays at the foot over the photo: pressing the phot
 - **Loading** goes through `maple-browse` (#6463): each frame the grid names the
   tiles it wants (visible, then a page ahead, then a page behind) and queued work
   nobody wants any more is dropped before it starts; decoded tiles live under a
-  256 MB budget that never evicts what is on screen; thumbnails are kept as small
-  JPEGs in the packed hot tier (`~/.cache/Maple/desktop-thumbs`,
-  `~/Library/Caches/Maple/desktop-thumbs`, `%LOCALAPPDATA%\Maple\desktop-thumbs`;
-  `MAPLE_THUMB_CACHE` overrides it).
+  256 MB budget that never evicts what is on screen; thumbnails are
+  kept only in each folder's `.maple/thumbs`, shared with every Maple app.
 - **Editing** draws through one `EditorCanvas` trait (`src/editor/canvas.rs`).
   The copy-back backend develops each slider tick with `maple-gpu-preview`, the
   resident GPU preview, into a BGRA texture sized for the
@@ -76,14 +74,15 @@ cargo run --release --manifest-path src/desktop/Cargo.toml -- ~/Pictures/shoot
 cargo run --release --manifest-path src/desktop/Cargo.toml --example fixture-folder -- /tmp/fixture 2000 12
 
 # Open it, wait for the first screen of tiles, scroll to the end at 3,000 px/s, write one JSON row, quit.
-MAPLE_THUMB_CACHE=/tmp/thumbs cargo run --release --manifest-path src/desktop/Cargo.toml -- \
+# Delete /tmp/fixture/.maple first for a cold row.
+cargo run --release --manifest-path src/desktop/Cargo.toml -- \
   /tmp/fixture --bench /tmp/bench.json --scroll-speed 3000
 
 # Slider ticks through the editor's canvas on a RAW: frame times per phase as JSON.
 cargo run --release --manifest-path src/desktop/Cargo.toml --example editor-bench -- \
   photo.dng --long-edge 1600 --bench /tmp/editor.json
 
-# Every tile of a folder without a window, cold then warm.
+# Every tile of a folder without a window, twice: the second round reads `.maple/thumbs`.
 cargo run --release --manifest-path src/desktop/Cargo.toml --example tile-throughput -- /tmp/fixture
 ```
 

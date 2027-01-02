@@ -1,19 +1,15 @@
-//! Times producing every grid tile of a folder on N threads, without a window: cold (empty thumbnail pack) then warm.
+//! Times producing every grid tile of a folder on N threads, without a window: first as the folder is, then again from the `.maple/thumbs` it left.
 //!
 //! Usage: tile-throughput <folder> [workers, default: available cores]
 use std::{
     path::PathBuf,
-    sync::{
-        atomic::{AtomicUsize, Ordering},
-        Mutex,
-    },
+    sync::atomic::{AtomicUsize, Ordering},
     time::Instant,
 };
 
-use maple_browse::thumb_pack::{PackLimits, ThumbPack};
-use maple_desktop::{hot_tier, library};
+use maple_desktop::{grid_thumbs, library};
 
-fn round(photos: &[library::Photo], workers: usize, pack: &Mutex<ThumbPack>) -> (f64, usize) {
+fn round(photos: &[library::Photo], workers: usize) -> (f64, usize) {
     let next = AtomicUsize::new(0);
     let failed = AtomicUsize::new(0);
     let started = Instant::now();
@@ -24,7 +20,7 @@ fn round(photos: &[library::Photo], workers: usize, pack: &Mutex<ThumbPack>) -> 
                 let Some(photo) = photos.get(index) else {
                     return;
                 };
-                if hot_tier::thumbnail(photo, Some(pack)).is_err() {
+                if grid_thumbs::thumbnail(photo).is_err() {
                     failed.fetch_add(1, Ordering::Relaxed);
                 }
             });
@@ -49,20 +45,13 @@ fn main() -> Result<(), String> {
         .transpose()?
         .unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |count| count.get()));
     let photos = library::scan(&folder).map_err(|error| error.to_string())?;
-    let cache =
-        std::env::temp_dir().join(format!("maple-desktop-throughput-{}", std::process::id()));
-    std::fs::create_dir_all(&cache).map_err(|error| error.to_string())?;
-    let pack = Mutex::new(
-        ThumbPack::open(&cache, PackLimits::default()).map_err(|error| error.to_string())?,
-    );
-    for label in ["cold", "warm"] {
-        let (millis, failed) = round(&photos, workers, &pack);
+    for label in ["first", "again"] {
+        let (millis, failed) = round(&photos, workers);
         println!(
             "{label}: {} tiles on {workers} threads in {millis:.0} ms ({:.2} ms/tile/thread, {failed} failed)",
             photos.len(),
             millis * workers as f64 / photos.len().max(1) as f64
         );
     }
-    drop(pack);
-    std::fs::remove_dir_all(&cache).map_err(|error| error.to_string())
+    Ok(())
 }

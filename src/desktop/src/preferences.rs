@@ -1,10 +1,7 @@
 //! Settings: the folders in the library, with a way to add and remove them, the choices
-//! that are the app's rather than a folder's, what Maple keeps on this device, and About.
+//! that are the app's rather than a folder's, and About.
 //! It reads top to bottom on one sheet, which scrolls when the window is short.
-use std::{
-    collections::HashSet,
-    path::{Path, PathBuf},
-};
+use std::{collections::HashSet, path::PathBuf};
 
 use gpui::{
     accesskit::{Role, Toggled},
@@ -16,11 +13,11 @@ use gpui::{
 use crate::{
     app::{Browser, Mode},
     chrome::eyebrow,
-    diag, finder,
+    diag,
     folder_menu::name_of,
     icons::icon,
-    info, overlays,
-    settings::{cache_folder, thumbnail_cache, Settings},
+    overlays,
+    settings::Settings,
     theme::{self, Theme},
 };
 
@@ -34,33 +31,9 @@ const VERSION: &str = match option_env!("MAPLE_VERSION") {
 };
 
 pub(crate) struct Preferences {
-    /// None while the folders are being asked and the cache is being measured.
-    measured: Option<Measured>,
-    _measuring: Task<()>,
-}
-
-struct Measured {
-    unreachable: HashSet<PathBuf>,
-    thumbnails: u64,
-}
-
-/// What a folder holds, links and unreadable entries left out.
-fn folder_size(folder: &Path) -> u64 {
-    std::fs::read_dir(folder)
-        .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .filter_map(|entry| Some((entry.path(), entry.metadata().ok()?)))
-        .map(|(path, entry)| {
-            if entry.is_dir() {
-                folder_size(&path)
-            } else if entry.is_file() {
-                entry.len()
-            } else {
-                0
-            }
-        })
-        .sum()
+    /// None while the folders are being asked.
+    unreachable: Option<HashSet<PathBuf>>,
+    _asking: Task<()>,
 }
 
 /// A titled group: its rows on one raised card, divided by hairlines.
@@ -158,24 +131,24 @@ impl Browser {
         self.close_menus();
         self.show(Mode::Browse, cx);
         let roots = self.tree.roots().to_vec();
-        let measuring = cx.background_executor().spawn(async move {
-            Measured {
-                unreachable: roots.into_iter().filter(|root| !root.is_dir()).collect(),
-                thumbnails: thumbnail_cache().map_or(0, |cache| folder_size(&cache)),
-            }
+        let asking = cx.background_executor().spawn(async move {
+            roots
+                .into_iter()
+                .filter(|root| !root.is_dir())
+                .collect::<HashSet<PathBuf>>()
         });
-        let measuring = cx.spawn(async move |this, cx| {
-            let measured = measuring.await;
+        let asking = cx.spawn(async move |this, cx| {
+            let unreachable = asking.await;
             let _ = this.update(cx, |this, cx| {
                 if let Some(preferences) = this.grid_menu.preferences.as_mut() {
-                    preferences.measured = Some(measured);
+                    preferences.unreachable = Some(unreachable);
                     cx.notify();
                 }
             });
         });
         self.grid_menu.preferences = Some(Preferences {
-            measured: None,
-            _measuring: measuring,
+            unreachable: None,
+            _asking: asking,
         });
         cx.notify();
     }
@@ -198,11 +171,15 @@ impl Browser {
         cx.notify();
     }
 
-    fn folders_group(&self, measured: Option<&Measured>, cx: &mut Context<Self>) -> AnyElement {
+    fn folders_group(
+        &self,
+        unreachable: Option<&HashSet<PathBuf>>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = &self.theme;
         let folders = self.tree.roots().iter().map(|root| {
             let name = name_of(root);
-            let missing = measured.is_some_and(|measured| measured.unreachable.contains(root));
+            let missing = unreachable.is_some_and(|unreachable| unreachable.contains(root));
             let path = div()
                 .truncate()
                 .text_ellipsis_middle()
@@ -271,60 +248,20 @@ impl Browser {
         group("Photos", vec![pairs], theme)
     }
 
-    fn storage_group(&self, measured: Option<&Measured>, cx: &mut Context<Self>) -> AnyElement {
-        let theme = &self.theme;
-        let kept = |id: &'static str, label: &'static str, value: String, path: Option<PathBuf>| {
-            let show = path.map(|path| {
-                overlays::text_button(id, finder::REVEAL_LABEL, theme)
-                    .mr(px(-theme::space(1)))
-                    .aria_label(format!("{label}: {}", finder::REVEAL_LABEL))
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        finder::reveal(std::slice::from_ref(&path), cx)
-                    }))
-            });
-            row()
-                .child(text(label, None, theme))
-                .child(quiet(value, theme))
-                .children(show)
-                .into_any_element()
-        };
-        let thumbnails = measured.map_or_else(
-            || "Measuring\u{2026}".to_owned(),
-            |measured| info::file_size(measured.thumbnails),
-        );
-        let log = cache_folder().map(|folder| folder.join("maple.log"));
-        let settings = self
-            .settings
-            .as_ref()
-            .map(|settings| settings.path().to_path_buf());
-        let rows = vec![
-            kept(
-                "show-thumbnails",
-                "Thumbnails",
-                thumbnails,
-                thumbnail_cache(),
-            ),
-            kept("show-log", "Diagnostics log", String::new(), log),
-            kept("show-settings", "Settings file", String::new(), settings),
-        ];
-        group("On this device", rows, theme)
-    }
-
     pub(crate) fn preferences_sheet(
         &self,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let measured = self.grid_menu.preferences.as_ref()?.measured.as_ref();
+        let unreachable = self.grid_menu.preferences.as_ref()?.unreachable.as_ref();
         let theme = &self.theme;
         let version = row()
             .child(text("Maple", None, theme))
             .child(quiet(format!("Version {VERSION}"), theme))
             .into_any_element();
         let groups = vec![
-            self.folders_group(measured, cx),
+            self.folders_group(unreachable, cx),
             self.photos_group(cx),
-            self.storage_group(measured, cx),
             group("About", vec![version], theme),
         ];
         let browser = cx.entity().downgrade();
@@ -332,20 +269,5 @@ impl Browser {
             let _ = browser.update(cx, |this, cx| this.stop_preferences(cx));
         };
         Some(overlays::page(TITLE, groups, theme, window, close).into_any_element())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_folder_measures_its_files_at_every_depth() {
-        let folder = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(folder.path().join("a/b")).unwrap();
-        std::fs::write(folder.path().join("one"), [0u8; 10]).unwrap();
-        std::fs::write(folder.path().join("a/b/two"), [0u8; 32]).unwrap();
-        assert_eq!(folder_size(folder.path()), 42);
-        assert_eq!(folder_size(&folder.path().join("missing")), 0);
     }
 }

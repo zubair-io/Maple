@@ -11,7 +11,7 @@ import kotlinx.coroutines.ensureActive
 internal class ThumbnailTiles(
     val cache: ThumbnailBitmapCache,
     private val queue: WantedLoadQueue = WantedLoadQueue(DECODE_SLOTS),
-    private val decode: suspend (Photo, Int) -> Bitmap?,
+    private val decode: suspend (Photo, Int, early: suspend (Bitmap) -> Unit) -> Bitmap?,
 ) {
     @Volatile private var lastFitted: Pair<TileKey, Bitmap>? = null
 
@@ -25,12 +25,28 @@ internal class ThumbnailTiles(
         lastFitted = key(photo, maxOf(bitmap.width, bitmap.height), revision) to bitmap
     }
 
-    suspend fun load(photo: Photo, edge: Int, revision: String?): Bitmap? {
-        val bitmap = queue.run(photo.uri.toString()) { decode(photo, edge) } ?: return null
+    /** A photo nobody has seen yet hands its picture to [early] before its derivative is saved and returned. */
+    suspend fun load(
+        photo: Photo,
+        edge: Int,
+        revision: String?,
+        early: suspend (Bitmap) -> Unit = {},
+    ): Bitmap? {
+        val bitmap =
+            queue.run(photo.uri.toString()) {
+                decode(photo, edge) { first ->
+                    remember(photo, edge, revision, first)
+                    early(first)
+                }
+            } ?: return null
+        remember(photo, edge, revision, bitmap)
+        return bitmap
+    }
+
+    private suspend fun remember(photo: Photo, edge: Int, revision: String?, bitmap: Bitmap) {
         currentCoroutineContext().ensureActive()
         if (edge == TILE_EDGE) cache.put(key(photo, edge, revision), bitmap)
         else lastFitted = key(photo, edge, revision) to bitmap
-        return bitmap
     }
 
     /**

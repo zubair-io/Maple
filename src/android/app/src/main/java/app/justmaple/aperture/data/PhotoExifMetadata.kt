@@ -49,7 +49,8 @@ private const val PHOTOGRAPHIC_SENSITIVITY_TAG = "PhotographicSensitivity"
 
 suspend fun readPhotoExif(library: PhotoLibrary, photo: Photo): PhotoExifMetadata = withContext(Dispatchers.IO) {
     try {
-        library.withSourceMetadata(photo) { file -> file.inputStream().use { parseExif(ExifInterface(it)) } }
+        readHeaderExif(library, photo).takeIf { it.hasAnyExif }
+            ?: library.withSourceMetadata(photo) { file -> file.inputStream().use { parseExif(ExifInterface(it)) } }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {

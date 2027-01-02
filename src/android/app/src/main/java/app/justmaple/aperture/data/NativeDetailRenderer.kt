@@ -34,7 +34,9 @@ internal class NativeDetailRenderer(
     suspend fun dimensions(photo: Photo): NativeImageSize = mutex.withLock {
         withContext(worker) {
             check(!closed)
-            library.withSourceMetadata(photo) { file ->
+            library.inPlace(photo) { fd ->
+                runCatching { NativeImageSize.unpack(NativeBridge.nativeDimensionsAt(fd, photo.extension)) }.getOrNull()
+            } ?: library.withSourceMetadata(photo) { file ->
                 try { NativeImageSize.unpack(NativeBridge.nativeDimensions(file.path, photo.extension)) }
                 catch (failure: Exception) {
                     if (photo.extension !in setOf("heic", "heif", "avif")) throw failure

@@ -63,10 +63,15 @@ fn capture_sharpening_refines_into_the_decode_and_is_never_reapplied() {
         "the GPU must not run a capture stage over a capture decode"
     );
 
+    assert!(
+        session.sensor.is_some(),
+        "the refine shares the open's decode"
+    );
     let mut preparation = session.preparation().unwrap();
     assert!(preparation.run(&token).unwrap());
     assert!(session.apply_preparation(&mut preparation, &token).unwrap());
     assert!(!session.needs_preparation());
+    assert!(session.sensor.is_none(), "a settled photo holds no decode");
     assert_eq!(session.prefix.capture_sharpening_amount, 80.);
     let sharpened = frame(&mut session);
     assert_ne!(

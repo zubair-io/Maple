@@ -144,6 +144,8 @@ class LocalRawJpegPairTest {
             assertEquals(opened.uri, pair.companion?.parent)
             assertTrue(model.state.value.photos.drop(1).all { it.companion == null })
             compose.onNodeWithTag("browse-grid").assertIsDisplayed()
+            // The grid stays empty until the photos' headers have been read.
+            compose.waitUntil(30_000) { compose.onNodeWithTag("browse-photo-${folded.first()}").isDisplayed() }
             for (name in folded) compose.onNodeWithTag("browse-photo-$name").assertIsDisplayed()
             compose.onNodeWithTag("browse-photo-img_1.jpg").assertDoesNotExist()
             compose

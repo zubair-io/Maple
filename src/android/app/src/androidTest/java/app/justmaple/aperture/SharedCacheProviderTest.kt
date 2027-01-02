@@ -1,13 +1,11 @@
 package app.justmaple.aperture
 
-import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import app.justmaple.aperture.data.*
 import java.io.File
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import org.junit.Assert.*
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class SharedCacheProviderTest {
@@ -202,7 +200,6 @@ class SharedCacheProviderTest {
 
     @Test
     fun sharedHitsReadInPlaceAndWriteNothingPrivately() = runBlocking {
-        assumeTrue("Android 10/11 decode AVIF through a private PNG bridge", SDK_INT >= 31)
         CacheProviderFixture().use { fixture ->
             val photo = fixture.library.list(fixture.root).photos.single()
             val maple = fixture.directory(fixture.root, ".maple")
@@ -220,13 +217,15 @@ class SharedCacheProviderTest {
             )
             val private = File(fixture.context.cacheDir, "thumbnails").apply { mkdirs() }
             val staleMirror = File(private, "shared-stale-mirror.avif").apply { writeBytes(sharedBytes) }
-            val before = private.listFiles().orEmpty().map { it.name }.toSet() - staleMirror.name
+            val stalePng = File(private, "legacy-png-stale.png").apply { writeBytes(sharedBytes) }
+            val before = private.listFiles().orEmpty().map { it.name }.toSet() - setOf(staleMirror.name, stalePng.name)
             val library = PhotoLibrary(fixture.context)
             repeat(2) {
                 assertArrayEquals(sharedBytes, bytes(library, photo, 512))
                 assertArrayEquals(sharedBytes, bytes(library, photo, 2048))
             }
             assertFalse("Pre-#4797 mirror copies are retired", staleMirror.exists())
+            assertFalse("PNG copies for Android 10/11 are retired", stalePng.exists())
             assertEquals(before, private.listFiles().orEmpty().map { it.name }.toSet())
             library.withThumbnail(photo, 512) { file, _ -> assertNull(file) }
             assertArrayEquals(fixture.original, fixture.read(photo.uri))
@@ -330,6 +329,41 @@ class SharedCacheProviderTest {
             )
             assertArrayEquals(finalXml, fixture.read(fixture.find(fixture.root, "photo.xmp")!!))
             assertArrayEquals(fixture.original, fixture.read(photo.uri))
+        }
+    }
+
+    @Test
+    fun aNewRawShowsItsCameraPreviewBeforePublishingAndIsNeverCopied() = runBlocking {
+        CacheProviderFixture().use { fixture ->
+            val raw = fixture.asset("camera-preview.dng")
+            fixture.write(fixture.root, "camera.dng", raw)
+            val photo = fixture.library.list(fixture.root).photos.single { it.name == "camera.dng" }
+            val staged = File(fixture.context.cacheDir, "originals/${PhotoLibrary.digest(photo.key)}.dng")
+            for ((tier, width, height) in
+                listOf(Triple(SharedCacheTier.Thumbnail, 512, 341), Triple(SharedCacheTier.Preview, 960, 640))) {
+                fun published() =
+                    fixture.find(fixture.root, ".maple")
+                        ?.let { fixture.find(it, tier.directory) }
+                        ?.let { fixture.find(it, tier.filename(photo.name)) }
+                val shown = mutableListOf<Pair<Int, Int>>()
+                val saved =
+                    fixture.library.withThumbnail(
+                        photo,
+                        tier.edge,
+                        early = {
+                            assertNull("The picture must not wait for its derivative", published())
+                            shown += it.width to it.height
+                        },
+                    ) { _, input -> input.readBytes() }
+                assertEquals(listOf(width to height), shown)
+                assertArrayEquals(saved, fixture.read(published()!!))
+                fixture.library.withThumbnail(photo, tier.edge, early = { fail("A saved derivative is read") }) { _, _ -> }
+            }
+            val size =
+                fixture.library.inPlace(photo) { NativeImageSize.unpack(NativeBridge.nativeDimensionsAt(it, photo.extension)) }
+            assertNotNull(size)
+            assertFalse("Nothing here may copy the original", staged.exists())
+            assertArrayEquals(raw, fixture.read(photo.uri))
         }
     }
 

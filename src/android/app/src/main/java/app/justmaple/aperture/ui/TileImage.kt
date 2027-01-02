@@ -19,6 +19,13 @@ internal class TileImage(initial: ImageBitmap?) {
     var failed by mutableStateOf(false)
     private var remembered = initial != null
 
+    /** Stands in for the image still being saved, so a failure drops it as it does a remembered one. */
+    fun arrivedEarly(next: ImageBitmap) {
+        remembered = true
+        image = next
+        failed = false
+    }
+
     fun loaded(next: ImageBitmap?) {
         remembered = false
         image = next
@@ -46,7 +53,9 @@ internal fun rememberTileImage(
         }
     LaunchedEffect(photo.key, revision, fit) {
         try {
-            tile.loaded(tiles.load(photo, if (fit) 2048 else ThumbnailTiles.TILE_EDGE, revision)?.asImageBitmap())
+            val edge = if (fit) 2048 else ThumbnailTiles.TILE_EDGE
+            val saved = tiles.load(photo, edge, revision) { tile.arrivedEarly(it.asImageBitmap()) }
+            tile.loaded(saved?.asImageBitmap())
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

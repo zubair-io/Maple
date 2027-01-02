@@ -168,8 +168,16 @@ impl AndroidGrid {
         self.model.next_request()
     }
 
-    pub fn deliver(&mut self, id: u32, rgba: &[u8]) -> bool {
-        match self.model.deliver(id) {
+    /// A picture that is not final stands in while its load goes on, and
+    /// leaves its loading place to the next tile.
+    pub fn deliver(&mut self, id: u32, rgba: &[u8], is_final: bool) -> bool {
+        let slot = if is_final {
+            self.model.deliver(id)
+        } else {
+            self.model.wait(id);
+            self.model.deliver_preview(id)
+        };
+        match slot {
             Some(slot) => self.renderer.upload(&self.ctx.queue, slot, rgba),
             None => false,
         }

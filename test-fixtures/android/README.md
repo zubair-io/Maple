@@ -44,3 +44,13 @@ swift src/android/scripts/generate-large-heif.swift test-fixtures/android/large-
 ```
 
 SHA-256: `5c83a43378e24fc74fec47c308be80326727e0cd1f8549b237d698c1b2800826`.
+
+`camera-preview.dng` is a synthetic grey DNG with a 960×640 JPEG colour ramp as its
+embedded camera preview, the size a DJI 100 MP frame carries. The device test checks that
+a new RAW shows this preview without the original being copied.
+
+Regenerate from the repository root:
+
+```sh
+cargo run --locked --manifest-path src/android/native/Cargo.toml --example generate_preview_fixture
+```
