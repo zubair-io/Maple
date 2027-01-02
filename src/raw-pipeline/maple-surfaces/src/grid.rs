@@ -36,17 +36,13 @@ mod zooming;
 /// a slot.
 pub const SPARE_SLOTS: u32 = 16;
 
-pub const KIND_IMAGE: u32 = 0;
-pub const KIND_LOADING: u32 = 1;
-pub const KIND_FAILED: u32 = 2;
-/// A photo from the texture of whole photos.
-pub const KIND_WHOLE: u32 = 3;
-/// Nothing but the background, over a layout that is fading out.
-pub const KIND_GROUND: u32 = 4;
-/// The outline of a checked photo, and nothing inside it.
-pub const KIND_FRAME: u32 = 5;
-/// One of the host's marks.
-pub const KIND_MARK: u32 = 6;
+pub use crate::contract::KIND_FAILED;
+pub use crate::contract::KIND_FRAME;
+pub use crate::contract::KIND_GROUND;
+pub use crate::contract::KIND_IMAGE;
+pub use crate::contract::KIND_LOADING;
+pub use crate::contract::KIND_MARK;
+pub use crate::contract::KIND_WHOLE;
 
 /// One tile as the shader reads it. `rect` is x, y, width, height in device
 /// pixels from the viewport's top left.

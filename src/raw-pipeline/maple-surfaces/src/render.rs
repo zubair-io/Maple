@@ -132,7 +132,13 @@ impl GridRenderer {
         );
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("grid"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("grid.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(
+                concat!(
+                    include_str!("generated/grid_kinds.wgsl"),
+                    include_str!("grid.wgsl")
+                )
+                .into(),
+            ),
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("grid"),
