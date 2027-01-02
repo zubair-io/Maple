@@ -14,6 +14,7 @@ pub mod atlas;
 #[path = "generated/grid_contract.rs"]
 mod contract;
 pub mod grid;
+pub mod labels;
 pub mod layout;
 pub mod marks;
 pub mod places;

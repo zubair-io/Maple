@@ -7,6 +7,8 @@ use crate::atlas::AtlasShape;
 use crate::atlas::Slot;
 use crate::atlas::Tile;
 use crate::grid::TileInstance;
+use crate::labels::LabelPicture;
+use crate::labels::LabelShape;
 use crate::marks::Mark;
 use crate::marks::MARKS_SIZE;
 use crate::marks::MOST_MARKS;
@@ -34,12 +36,19 @@ struct WholeTexture {
     texture: wgpu::Texture,
 }
 
+/// The texture of the host's labels, made when the first one arrives.
+struct LabelTexture {
+    shape: LabelShape,
+    texture: wgpu::Texture,
+}
+
 pub struct GridRenderer {
     shape: AtlasShape,
     atlas: wgpu::Texture,
     wholes: WholeTexture,
     /// Made when the first mark arrives.
     marks: Option<wgpu::Texture>,
+    labels: Option<LabelTexture>,
     nothing: wgpu::Texture,
     /// Where a photo is laid on its side; kept, so a load allocates nothing.
     turned: Vec<u8>,
@@ -121,6 +130,12 @@ impl GridRenderer {
                     ty: photos,
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 5,
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                    ty: photos,
+                    count: None,
+                },
             ],
         });
         let bind_group = Self::bind_group(
@@ -128,7 +143,7 @@ impl GridRenderer {
             &layout,
             &globals,
             &sampler,
-            [&atlas, &wholes.texture, &nothing],
+            [&atlas, &wholes.texture, &nothing, &nothing],
         );
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("grid"),
@@ -184,6 +199,7 @@ impl GridRenderer {
             atlas,
             wholes,
             marks: None,
+            labels: None,
             nothing,
             turned: Vec::new(),
             pipeline,
@@ -232,7 +248,7 @@ impl GridRenderer {
         layout: &wgpu::BindGroupLayout,
         globals: &wgpu::Buffer,
         sampler: &wgpu::Sampler,
-        [atlas, wholes, marks]: [&wgpu::Texture; 3],
+        [atlas, wholes, marks, labels]: [&wgpu::Texture; 4],
     ) -> wgpu::BindGroup {
         let array = wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -256,6 +272,10 @@ impl GridRenderer {
                 entry(
                     4,
                     wgpu::BindingResource::TextureView(&marks.create_view(&array)),
+                ),
+                entry(
+                    5,
+                    wgpu::BindingResource::TextureView(&labels.create_view(&array)),
                 ),
             ],
         })
@@ -293,6 +313,9 @@ impl GridRenderer {
                 &self.atlas,
                 &self.wholes.texture,
                 self.marks.as_ref().unwrap_or(&self.nothing),
+                self.labels
+                    .as_ref()
+                    .map_or(&self.nothing, |labels| &labels.texture),
             ],
         );
     }
@@ -380,6 +403,41 @@ impl GridRenderer {
         let origin = wgpu::Origin3d { x, y, z: 0 };
         if let Some(marks) = &self.marks {
             Self::write(queue, marks, origin, (mark.width, mark.height), rgba);
+        }
+        true
+    }
+
+    /// Writes a label's picture, as RGBA8 with the colour already multiplied
+    /// by its alpha. `shape` is the model's `label_shape`, and `picture` what
+    /// its `deliver_label` returned. Returns false when `rgba` is the wrong
+    /// size.
+    pub fn upload_label(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        shape: LabelShape,
+        picture: LabelPicture,
+        rgba: &[u8],
+    ) -> bool {
+        let size = (picture.width, picture.height);
+        if rgba.len() != size.0 as usize * size.1 as usize * 4 {
+            return false;
+        }
+        if self.labels.as_ref().map(|labels| labels.shape) != Some(shape) {
+            let side = (shape.width, shape.height);
+            self.labels = Some(LabelTexture {
+                shape,
+                texture: Self::texture(device, "labels", self.srgb, side, shape.layers),
+            });
+            self.rebind(device);
+        }
+        let origin = wgpu::Origin3d {
+            x: 0,
+            y: 0,
+            z: picture.layer,
+        };
+        if let Some(labels) = &self.labels {
+            Self::write(queue, &labels.texture, origin, size, rgba);
         }
         true
     }

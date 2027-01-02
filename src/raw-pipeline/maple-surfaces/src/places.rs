@@ -87,6 +87,11 @@ impl Places {
             .map_or(self.height, |line| line.top)
     }
 
+    /// The first line that is not above `y`.
+    pub(crate) fn line_from(&self, y: f32) -> u32 {
+        self.lines.partition_point(|line| line.top < y) as u32
+    }
+
     pub(crate) fn line_height(&self, line: u32) -> f32 {
         self.lines
             .get(line as usize)

@@ -1,9 +1,6 @@
 package app.justmaple.aperture.ui
 
 import android.view.SurfaceView
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableState
@@ -18,7 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -41,9 +37,9 @@ import app.justmaple.aperture.data.PhotoFacts
 import kotlin.math.roundToInt
 
 /**
- * The folder screen's grid: its folders, then its photos under their headings. The Rust grid draws the
- * photos into a surface; the folders, the headings and what a screen reader finds lie over it and scroll with
- * it. [sections] is null until the folder's photos have been looked at.
+ * The folder screen's grid: its folders, then its photos under their headings. The Rust grid draws them
+ * all into a surface; what touch and a screen reader find lies over it, unseen, and scrolls with it. [sections] is
+ * null until the folder's photos have been looked at.
  */
 @Composable
 internal fun PhotoGrid(
@@ -91,11 +87,26 @@ internal fun PhotoGrid(
         edits + pastedRevisions.mapValues { (uri, pasted) -> listOfNotNull(pasted, edits[uri]).joinToString(":") }
     }
     val across = folderColumns(width)
-    val rows = remember(folders, across) { folders.chunked(across) }
+    val room = if (layout.wide) 180f else ((width.value - 8f * (across - 1)) / across).coerceAtMost(180f)
+    val step = if (layout.wide) 188f else (width.value + 8f) / across
+    val tiles = remember(folders, counts, across, room, step, layout.margin) {
+        folders.mapIndexed { index, folder ->
+            val face = GridLabelFace.FolderTile(folder.name, counts[folder.uri.toString()]?.let { plural(it, "photo") }.orEmpty())
+            GridLabel(face, layout.margin.value + index % across * step, index / across * FOLDER_ROW, room, FOLDER_TILE)
+        }
+    }
+    val head = (folders.size + across - 1) / across * FOLDER_ROW
+    val labels = remember(tiles, plan, head, layout.roomy) {
+        tiles + plan?.headings.orEmpty().map { heading ->
+            val face = GridLabelFace.Heading(
+                heading.section.name, heading.section.detail, heading.beside, slim = !layout.roomy, heading.folded)
+            GridLabel(face, layout.margin.value, head + heading.y, heading.width.coerceAtMost(HEADING_WIDTH), heading.height)
+        }
+    }
     val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val content = GridContent(
         folder?.toString(), plan, looks, GridSize(maxWidth.value, maxHeight.value, density.density, density.fontScale),
-        columns, layout.gap.value, zoom, head = rows.size * FOLDER_ROW,
+        columns, layout.gap.value, zoom, head, labels,
         bottomInset = (keyboard + if (selection.active) 96.dp else 24.dp).value, revisions, position,
     )
     SideEffect {
@@ -112,13 +123,13 @@ internal fun PhotoGrid(
     }
     AndroidView({ SurfaceView(it).apply { holder.addCallback(host) } }, Modifier.fillMaxSize())
     GridTouch(host, open, toggle) {
-        FolderRows(rows, across, counts, host, tall, layout, model::browse)
-        Headings(plan?.headings.orEmpty(), host, rows.size * FOLDER_ROW, tall, layout) { id ->
+        FolderTiles(folders, tiles, host, tall, model::browse)
+        Headings(plan?.headings.orEmpty(), host, head, tall, layout) { id ->
             folded = if (id in folded) folded - id else folded + id
         }
         for (node in host.nodes) key(node.photo.key) {
             val uri = node.photo.uri.toString()
-            PhotoNode(node, culling[uri] ?: PhotoCulling(), (uri in selection.ids).takeIf { selection.active },
+            PhotoNode(node, host.isStill, culling[uri] ?: PhotoCulling(), (uri in selection.ids).takeIf { selection.active },
                 { open(node.photo) }, { toggle(node.photo) })
         }
     }
@@ -197,51 +208,39 @@ private fun rememberNear(host: BrowseGridHost, height: Float, key: Any, count: I
 }
 
 @Composable
-private fun FolderRows(
-    rows: List<List<Folder>>, across: Int, counts: Map<String, Int>, host: BrowseGridHost, height: Float,
-    layout: BrowseLayout, onFolder: (Folder) -> Unit,
+private fun FolderTiles(
+    folders: List<Folder>, tiles: List<GridLabel>, host: BrowseGridHost, height: Float, onFolder: (Folder) -> Unit,
 ) {
-    for (index in rememberNear(host, height, rows, rows.size, { it * FOLDER_ROW }, FOLDER_ROW)) key(rows[index].first().uri) {
-        Row(
-            Modifier.offset(y = (index * FOLDER_ROW).dp).fillMaxWidth().padding(horizontal = layout.margin),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            repeat(across) { place ->
-                val folder = rows[index].getOrNull(place)
-                val room = if (layout.wide) Modifier.width(180.dp) else Modifier.weight(1f)
-                if (folder == null) Spacer(room)
-                else FolderTile(folder, counts[folder.uri.toString()], room) { onFolder(folder) }
-            }
+    for (index in rememberNear(host, height, tiles, tiles.size, { tiles[it].y }, FOLDER_TILE)) {
+        val (folder, tile) = folders[index] to tiles[index]
+        key(folder.uri) {
+            FolderTile(folder, Modifier.offset(tile.x.dp, tile.y.dp).size(tile.width.dp, tile.height.dp)) { onFolder(folder) }
         }
     }
 }
 
-/** The headings stand between the plan's lines, so they are gone at once when a zoom moves the photos off them. */
+/** The headings stand between the plan's lines, so they can't be pressed while a zoom has the photos elsewhere. */
 @Composable
 private fun Headings(
     headings: List<GridHeading>, host: BrowseGridHost, head: Float, height: Float, layout: BrowseLayout,
     onFold: (String) -> Unit,
 ) {
-    val seen by animateFloatAsState(if (host.placed) 1f else 0f, if (host.placed) spring() else snap())
     if (!host.placed) return
     val tallest = headings.maxOfOrNull { it.height } ?: 0f
     for (index in rememberNear(host, height, headings to head, headings.size, { head + headings[it].y }, tallest)) {
         val heading = headings[index]
         key(heading.section.id) {
-            Box(
-                Modifier.offset(layout.margin, (head + heading.y).dp)
-                    .size(heading.width.dp, heading.height.dp)
-                    .graphicsLayer { alpha = seen }
-            ) {
-                BrowseSectionHeading(heading.section, heading.beside, !layout.roomy, heading.folded) { onFold(heading.section.id) }
-            }
+            val place = Modifier.offset(layout.margin, (head + heading.y).dp).size(heading.width.dp, heading.height.dp)
+            BrowseSectionHeading(heading.section, heading.folded, place) { onFold(heading.section.id) }
         }
     }
 }
 
 /** One photo as touch, keyboard and screen reader find it, over its picture. [checked] is null unless selecting. */
 @Composable
-private fun PhotoNode(node: GridNode, marks: PhotoCulling, checked: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun PhotoNode(
+    node: GridNode, isStill: Boolean, marks: PhotoCulling, checked: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit,
+) {
     val photo = node.photo
     Box(
         Modifier.offset(node.x.dp, node.y.dp)
@@ -258,7 +257,7 @@ private fun PhotoNode(node: GridNode, marks: PhotoCulling, checked: Boolean?, on
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (node.failed) Text(photo.extension.uppercase(), color = MapleColors.muted, fontSize = 10.sp)
+        if (node.failed && isStill) Text(photo.extension.uppercase(), color = MapleColors.muted, fontSize = 10.sp)
     }
 }
 
@@ -275,6 +274,9 @@ private fun folderColumns(width: Dp) = ((width + 8.dp) / 188.dp).toInt().coerceA
 
 /** A row of folder tiles and the room under it, in dp. */
 private const val FOLDER_ROW = 72f
+private const val FOLDER_TILE = 64f
+/** The most of a heading's line that its words take. */
+private const val HEADING_WIDTH = 480f
 private val HEADING_ABOVE = 34.sp
 private val HEADING_BESIDE = (44 + 2 * 18).sp
 

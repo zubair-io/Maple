@@ -17,7 +17,7 @@ impl GridModel {
     pub fn keep_items(&mut self, folders: u32, photos: u32, previous: &[i32]) {
         let mut before = std::mem::replace(self, Self::new(self.shape));
         let was_zooming = before.is_zooming();
-        self.set_from(&before, folders, photos);
+        self.set_from(&mut before, folders, photos);
         self.aspects = self.moved_aspects(&before, previous);
         self.relevel(before.layout.width, before.layout.height);
         if self.layout.columns == before.layout.columns {

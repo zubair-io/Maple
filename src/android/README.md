@@ -127,11 +127,13 @@ or marks saved.
 The photos are drawn by the grid every Maple app shares, `maple-surfaces`
 (`src/raw-pipeline/maple-surfaces`), into a `SurfaceView` (`ui/BrowseGridHost.kt`,
 `native/src/grid*.rs`). It takes the plan's places, decides which photos to load, scrolls,
-and zooms under two fingers, from whole photos across the width to small squares. Compose
-draws what lies over the surface and scrolls with it (`ui/BrowsePhotoGrid.kt`): the folder
-tiles, the headings, and a node for each photo on screen, which is what touch, the keyboard,
-TalkBack and the tests find. The marks in a photo's corners (`ui/BrowseGridMarks.kt`) are
-drawn once each and handed to the grid as small pictures. The size in More sets how tall the
+and zooms under two fingers, from whole photos across the width to small squares. The folder
+tiles and headings (`ui/BrowseGridLabels.kt`) and the marks in a photo's corners
+(`ui/BrowseGridMarks.kt`) are drawn once each and handed to the grid as pictures, because
+Compose reaches the screen a frame apart from the surface: text it drew would slide over the
+photos in a fast scroll. Over the surface lie unseen nodes for the folders, the headings and
+each photo on screen (`ui/BrowsePhotoGrid.kt`), which is what touch, the keyboard, TalkBack
+and the tests find. The size in More sets how tall the
 lines are; a pinch keeps its own level until the next size is picked there.
 
 **Move to** asks for a folder with the system picker and moves the checked photos there

@@ -13,6 +13,7 @@ struct Globals {
 @group(0) @binding(2) var atlas_sampler: sampler;
 @group(0) @binding(3) var wholes: texture_2d_array<f32>;
 @group(0) @binding(4) var marks: texture_2d_array<f32>;
+@group(0) @binding(5) var labels: texture_2d_array<f32>;
 
 struct Tile {
     @location(0) rect: vec4<f32>,
@@ -69,6 +70,8 @@ fn vs(@builtin(vertex_index) vertex: u32, tile: Tile) -> Varyings {
         texture = vec2<f32>(textureDimensions(wholes));
     } else if tile.kind == KIND_MARK {
         texture = vec2<f32>(textureDimensions(marks));
+    } else if tile.kind == KIND_LABEL {
+        texture = vec2<f32>(textureDimensions(labels));
     }
     let per_pixel = (tile.uv.zw - tile.uv.xy) / size;
     let per_side = per_pixel * texture;
@@ -95,6 +98,9 @@ fn picture(in: Varyings, offset: vec2<f32>) -> vec4<f32> {
     if in.kind == KIND_MARK {
         return textureSampleLevel(marks, atlas_sampler, uv, 0, 0.0);
     }
+    if in.kind == KIND_LABEL {
+        return textureSampleLevel(labels, atlas_sampler, uv, i32(in.layer), 0.0);
+    }
     return textureSampleLevel(atlas, atlas_sampler, uv, i32(in.layer), 0.0);
 }
 
@@ -118,7 +124,7 @@ fn fs(in: Varyings) -> @location(0) vec4<f32> {
     if in.kind == KIND_GROUND {
         return vec4<f32>(ground * alpha, alpha);
     }
-    if in.kind == KIND_MARK {
+    if in.kind == KIND_MARK || in.kind == KIND_LABEL {
         return sampled(in) * in.blend.y * alpha;
     }
     let half = in.size * 0.5;

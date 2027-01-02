@@ -7,3 +7,4 @@ const KIND_WHOLE: u32 = 3u;
 const KIND_GROUND: u32 = 4u;
 const KIND_FRAME: u32 = 5u;
 const KIND_MARK: u32 = 6u;
+const KIND_LABEL: u32 = 7u;

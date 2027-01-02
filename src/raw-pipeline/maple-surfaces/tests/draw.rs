@@ -11,6 +11,7 @@ use std::task::Waker;
 
 use maple_surfaces::atlas::AtlasShape;
 use maple_surfaces::grid::GridModel;
+use maple_surfaces::labels::Label;
 use maple_surfaces::layout::Spacing;
 use maple_surfaces::marks::Mark;
 use maple_surfaces::marks::TileLook;
@@ -194,6 +195,27 @@ fn photos_marks_and_frames_reach_the_screen_the_right_way_round() {
         g > 250 && (126..=130).contains(&r) && (126..=130).contains(&b),
         "{r} {g} {b}"
     );
+
+    let label = Label {
+        key: 1,
+        rect: Rect {
+            x: 150.0,
+            y: 130.0,
+            width: 60.0,
+            height: 40.0,
+        },
+    };
+    assert!(model.set_labels(vec![label]));
+    let id = model.next_label(true).unwrap();
+    let picture = model.deliver_label(id, 60, 40).unwrap();
+    let shape = model.label_shape().unwrap();
+    assert!(renderer.upload_label(&device, &queue, shape, picture, &quarters(60, 40)));
+    let pixel = draw(&device, &queue, &mut renderer, &model);
+    assert_eq!(pixel(150, 130), RED);
+    assert_eq!(pixel(209, 130), GREEN);
+    assert_eq!(pixel(150, 169), BLUE);
+    assert_eq!(pixel(209, 169), WHITE);
+    assert_eq!(pixel(210, 150), ground, "beside the label");
 
     model.set_zoom(5.0);
     model.set_look(0, TileLook::PLAIN);

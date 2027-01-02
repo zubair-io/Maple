@@ -1,5 +1,5 @@
 // JNI for the Rust browse grid; the C entry points are in
-// native/src/grid_abi.rs, grid_photos.rs and grid_zoom.rs. Every call comes from the main thread.
+// native/src/grid_abi.rs, grid_labels.rs, grid_photos.rs and grid_zoom.rs. Every call comes from the main thread.
 #include <jni.h>
 #include <android/native_window_jni.h>
 #include <cstdint>
@@ -22,6 +22,9 @@ bool maple_android_grid_is_placed(void *);
 void maple_android_grid_set_looks(void *, const uint32_t *, const uint32_t *, size_t);
 void maple_android_grid_set_frame_inset(void *, float);
 bool maple_android_grid_set_mark(void *, uint32_t, uint32_t, uint32_t, const uint8_t *, size_t);
+bool maple_android_grid_set_labels(void *, const int64_t *, const float *, size_t);
+int32_t maple_android_grid_next_label(void *, bool);
+bool maple_android_grid_set_label(void *, uint32_t, uint32_t, uint32_t, const uint8_t *, size_t);
 int maple_android_grid_set_spacing(void *, uint32_t, float, float, float);
 int maple_android_grid_set_bottom_inset(void *, float);
 float maple_android_grid_content_height(void *);
@@ -127,6 +130,24 @@ extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBri
     const jlong length = env->GetDirectBufferCapacity(pixels);
     if (!bytes || length < 0) { fail(env, "Mark pixels must be a direct buffer"); return JNI_FALSE; }
     return maple_android_grid_set_mark(grid(handle)->core, static_cast<uint32_t>(number), static_cast<uint32_t>(width), static_cast<uint32_t>(height), bytes, static_cast<size_t>(length)) ? JNI_TRUE : JNI_FALSE;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetLabels(JNIEnv *env, jobject, jlong handle, jlongArray keys, jfloatArray rects) {
+    const jsize count = env->GetArrayLength(keys);
+    if (env->GetArrayLength(rects) != count * 4) { fail(env, "Every label needs a place"); return JNI_FALSE; }
+    jlong *numbers = env->GetLongArrayElements(keys, nullptr);
+    jfloat *places = env->GetFloatArrayElements(rects, nullptr);
+    const bool drawn = numbers && places &&
+        maple_android_grid_set_labels(grid(handle)->core, reinterpret_cast<const int64_t *>(numbers), places, static_cast<size_t>(count));
+    if (places) env->ReleaseFloatArrayElements(rects, places, JNI_ABORT);
+    if (numbers) env->ReleaseLongArrayElements(keys, numbers, JNI_ABORT);
+    return drawn ? JNI_TRUE : JNI_FALSE;
+}
+extern "C" JNIEXPORT jint JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridNextLabel(JNIEnv *, jobject, jlong handle, jboolean onScreen) { return maple_android_grid_next_label(grid(handle)->core, onScreen == JNI_TRUE); }
+extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetLabel(JNIEnv *env, jobject, jlong handle, jint id, jint width, jint height, jobject pixels) {
+    const auto *bytes = static_cast<const uint8_t *>(env->GetDirectBufferAddress(pixels));
+    const jlong length = env->GetDirectBufferCapacity(pixels);
+    if (!bytes || length < 0) { fail(env, "Label pixels must be a direct buffer"); return JNI_FALSE; }
+    return maple_android_grid_set_label(grid(handle)->core, static_cast<uint32_t>(id), static_cast<uint32_t>(width), static_cast<uint32_t>(height), bytes, static_cast<size_t>(length)) ? JNI_TRUE : JNI_FALSE;
 }
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetSpacing(JNIEnv *, jobject, jlong handle, jint columns, jfloat gap, jfloat padding, jfloat radius) { maple_android_grid_set_spacing(grid(handle)->core, static_cast<uint32_t>(columns), gap, padding, radius); }
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetBottomInset(JNIEnv *, jobject, jlong handle, jfloat inset) { maple_android_grid_set_bottom_inset(grid(handle)->core, inset); }

@@ -27,12 +27,21 @@ const NO_MARGIN: f32 = -1.0;
 
 /// How a tile is drawn over what is there already.
 #[derive(Debug, Clone, Copy)]
-struct Look {
+pub(super) struct Look {
     /// In points, as the margin is.
     radius: f32,
     alpha: f32,
     opacity: f32,
     margin: f32,
+}
+
+impl Look {
+    pub(super) const PLAIN: Self = Self {
+        radius: 0.0,
+        alpha: 1.0,
+        opacity: 1.0,
+        margin: NO_MARGIN,
+    };
 }
 
 struct Scene {
@@ -171,6 +180,7 @@ impl GridModel {
                 self.push_at_rest(tiles, id, scroll);
             }
         }
+        self.push_labels(tiles, scroll);
         let leading = Look {
             radius: scene.radius,
             alpha: 1.0,
@@ -382,7 +392,7 @@ impl GridModel {
         self.selection == Some(id)
     }
 
-    fn instance(
+    pub(super) fn instance(
         &self,
         rect: Rect,
         look: Look,
