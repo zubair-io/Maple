@@ -2,6 +2,7 @@ package app.justmaple.aperture
 
 import android.app.UiAutomation
 import android.graphics.PointF
+import kotlin.math.abs
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -86,12 +87,15 @@ class GridOnScreenTest {
     }
 
     private fun GridScreen.turnAndBack(level: String) {
+        val start = photos()
         for (rotation in listOf(UiAutomation.ROTATION_FREEZE_90, UiAutomation.ROTATION_FREEZE_0)) {
             val before = photos().keys
             turn(rotation)
             val after = photos().keys
             assertTrue("$level: $before, turned: $after", before.first() in after)
         }
+        val moved = photos().mapNotNull { (name, place) -> start[name]?.let { abs(it.y - place.y) } }.max()
+        assertTrue("$level: turned back, the photos lie $moved pixels off", moved <= 2f)
     }
 
     private companion object {
