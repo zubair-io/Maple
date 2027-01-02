@@ -147,7 +147,9 @@ internal fun savePanorama(context: Context, documents: LocalDocuments, merged: F
         val id = DocumentsContract.getDocumentId(target)
         // The storage picks another name when a file took this one since the folder was read.
         val held = documents.list(folder, fresh = true).firstOrNull { DocumentsContract.getDocumentId(it.uri) == id }
-        check(held != null && held.size == merged.length()) { "The panorama was not saved whole" }
+        // A provider may not know a document's size, so one that doesn't match is counted.
+        val whole = held != null && (held.size == merged.length() || savedLength(context, target) == merged.length())
+        check(whole) { "The panorama was not saved whole" }
         return held.name
     } catch (failure: Exception) {
         saved?.let { partial -> runCatching { DocumentsContract.deleteDocument(resolver, partial) } }
@@ -156,6 +158,12 @@ internal fun savePanorama(context: Context, documents: LocalDocuments, merged: F
         documents.invalidateAll()
     }
 }
+
+private fun savedLength(context: Context, saved: Uri): Long? =
+    context.contentResolver.openInputStream(saved)?.use { from ->
+        val buffer = ByteArray(1 shl 16)
+        generateSequence { from.read(buffer).takeIf { it >= 0 } }.fold(0L) { total, read -> total + read }
+    }
 
 /** `<first frame>-pano.png`, then numbered names. */
 internal fun panoramaNames(first: String): Sequence<String> {

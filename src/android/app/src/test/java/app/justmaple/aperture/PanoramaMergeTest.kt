@@ -137,6 +137,17 @@ class PanoramaMergeTest {
     }
 
     @Test
+    fun aFolderThatCannotTellFileSizesKeepsThePanorama() {
+        CountingTree.reportsSize = false
+        val panorama = merge()
+        panorama.begin(photos)
+        panorama.merge()
+        settled(panorama)
+        assertNull(panorama.state.value?.problem)
+        assertEquals("panorama", File(temporary.root, "a-pano.png").readText())
+    }
+
+    @Test
     fun aStoppedMergeSavesNothingAndCanStartAgain() {
         val panorama = merge(waits = true)
         panorama.begin(photos)
