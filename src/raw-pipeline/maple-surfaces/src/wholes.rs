@@ -197,6 +197,14 @@ impl Wholes {
         self.failed.remove(&id);
     }
 
+    /// Every photo held becomes a stand-in for a newer one.
+    pub(crate) fn recheck(&mut self) {
+        self.held
+            .values_mut()
+            .for_each(|whole| whole.is_sharp = false);
+        self.failed.clear();
+    }
+
     /// Follows photos to their new places in a listing; what was being loaded
     /// is asked for again.
     pub(crate) fn moved(self, places: &HashMap<u32, u32>) -> Self {
@@ -253,6 +261,19 @@ mod tests {
         assert_eq!(sharp.layer, quick.layer);
         assert_eq!(wholes.deliver(4, 3, 2, false), None);
         assert_eq!(wholes.next_request(), None);
+    }
+
+    #[test]
+    fn a_rechecked_photo_is_held_and_asked_for_again() {
+        let mut wholes = Wholes::new(WholeShape::for_width(8));
+        wholes.want([4].into_iter());
+        assert_eq!(wholes.next_request(), Some(4));
+        let whole = wholes.deliver(4, 6, 4, true).unwrap();
+        assert_eq!(wholes.next_request(), None);
+        wholes.recheck();
+        assert_eq!(wholes.next_request(), Some(4));
+        assert_eq!(wholes.get(4).unwrap().layer, whole.layer);
+        assert!(wholes.deliver(4, 6, 4, true).is_some());
     }
 
     #[test]

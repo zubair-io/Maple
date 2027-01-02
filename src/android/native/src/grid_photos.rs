@@ -180,3 +180,13 @@ pub unsafe extern "C" fn maple_android_grid_reload(handle: *mut c_void, id: u32)
         Ok(())
     });
 }
+
+/// The photos' files may have changed while the grid was off screen; each is
+/// asked for again and keeps its picture until the new one is delivered.
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_recheck(handle: *mut c_void) {
+    guarded((), || {
+        grid(handle)?.model.recheck();
+        Ok(())
+    });
+}

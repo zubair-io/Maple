@@ -203,6 +203,8 @@ object NativeBridge {
         grid: Long, id: Int, width: Int, height: Int, pixels: java.nio.ByteBuffer, sharp: Boolean): Boolean
     external fun gridFail(grid: Long, id: Int)
     external fun gridReload(grid: Long, id: Int)
+    /** Every photo is asked for again and keeps its picture until the new one is here. */
+    external fun gridRecheck(grid: Long)
     external fun gridRender(grid: Long)
 
     /** Pinch to zoom on the grid (#6876): points in dp, times in seconds. See `grid_zoom.rs`. */

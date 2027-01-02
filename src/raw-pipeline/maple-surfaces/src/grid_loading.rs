@@ -197,6 +197,15 @@ impl GridModel {
         self.dirty = true;
     }
 
+    /// The files behind the photos may have changed while nobody looked; each
+    /// is loaded again when it is wanted, and keeps its picture until then.
+    pub fn recheck(&mut self) {
+        self.previews.extend(self.tile_of.keys());
+        self.failed.clear();
+        self.wholes.recheck();
+        self.cursor = 0;
+    }
+
     /// A decoded tile for `id` arrived; returns the atlas slot to upload its
     /// pixels into, or `None` when it is no longer needed or nothing can be
     /// evicted to make room.

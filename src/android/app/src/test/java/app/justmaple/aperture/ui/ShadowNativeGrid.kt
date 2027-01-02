@@ -106,6 +106,7 @@ class ShadowNativeGrid {
     @Implementation fun gridNextRequest(grid: Long): Int {
         val id = photos().firstOrNull { it !in requested && top(it) < scroll + height } ?: return -1
         requested = requested + id
+        asked += id
         return id
     }
 
@@ -117,6 +118,8 @@ class ShadowNativeGrid {
         reloaded += id
         requested = requested - id
     }
+
+    @Implementation fun gridRecheck(grid: Long) { requested = emptySet() }
 
     companion object {
         /** Attaching fails until the grid is opened anew. */
@@ -137,6 +140,7 @@ class ShadowNativeGrid {
         val looks = HashMap<Int, Int>()
         val marks = HashMap<Int, Pair<Int, Int>>()
         val reloaded = mutableListOf<Int>()
+        val asked = mutableListOf<Int>()
 
         private fun photos() = 0 until rects.size / 4
         private fun stretch() = if (zoom < 0f) 1f else 2f
@@ -158,7 +162,7 @@ class ShadowNativeGrid {
             tall = 0f
             height = 0f
             requested = emptySet()
-            listOf(arrivals, reloaded).forEach { it.clear() }
+            listOf(arrivals, reloaded, asked).forEach { it.clear() }
             labels = emptyList()
             labelTops = emptyList()
             listOf(looks, marks, labelPictures).forEach { it.clear() }

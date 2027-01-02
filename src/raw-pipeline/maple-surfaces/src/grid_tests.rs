@@ -222,6 +222,23 @@ fn a_reloaded_tile_is_asked_for_again() {
 }
 
 #[test]
+fn rechecked_tiles_show_their_picture_until_the_new_one_arrives() {
+    let mut grid = grid(1_000);
+    let first = grid.next_request().expect("a tile is wanted");
+    assert!(grid.deliver(first).is_some());
+    while let Some(id) = grid.next_request() {
+        grid.deliver(id);
+    }
+
+    grid.recheck();
+
+    assert_eq!(grid.next_request(), Some(first));
+    assert_eq!(instances(&grid)[first as usize].kind, KIND_IMAGE);
+    assert!(grid.deliver(first).is_some());
+    assert_ne!(grid.next_request(), Some(first));
+}
+
+#[test]
 fn overscroll_moves_the_drawn_tiles_but_not_the_loading() {
     let mut grid = grid(1_000);
     let resting = instances(&grid);
