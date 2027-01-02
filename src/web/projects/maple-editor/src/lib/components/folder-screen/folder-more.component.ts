@@ -77,8 +77,7 @@ export class FolderMoreComponent {
         this.state.sort.set(choice.sort);
         return TypedStorage.set(STORAGE_KEYS.SORT, choice.sort);
       case 'size':
-        this.state.thumbSize.set(choice.size);
-        return TypedStorage.setRaw(STORAGE_KEYS.THUMB_SIZE, String(choice.size));
+        return this.state.setThumbSize(choice.size);
     }
   }
 }

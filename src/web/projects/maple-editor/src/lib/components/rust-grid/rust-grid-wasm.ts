@@ -19,8 +19,10 @@ export interface RustGrid {
   readonly offset: number;
   readonly isPlaced: boolean;
   rect(id: number): Float32Array | undefined;
-  /** The first photo on screen and the one after the last. */
-  shown(): Uint32Array;
+  /** The first photo on screen and the one after the last, apart so that a
+   * frame allocates nothing to ask. */
+  readonly shownFirst: number;
+  readonly shownEnd: number;
   readonly missing: number;
   setLook(id: number, look: number): void;
   setFrameInset(inset: number): void;

@@ -5,7 +5,7 @@ import type { RustGrid } from './rust-grid-wasm';
  * plan: the folders stay, the photos are where Rust put them, and there are no
  * headings. `origin` is where the plan starts in Rust's page. */
 export function zoomedPieces(
-  grid: Pick<RustGrid, 'rect' | 'shown'>,
+  grid: Pick<RustGrid, 'rect' | 'shownFirst'>,
   plan: GridPlan,
   { top, bottom }: { top: number; bottom: number },
   origin: { x: number; y: number },
@@ -23,7 +23,7 @@ export function zoomedPieces(
     photos.push({ kind: 'photo', key: asset.id, id, asset, place });
     return true;
   };
-  const [first] = grid.shown();
+  const first = grid.shownFirst;
   for (let id = first - 1; add(id); id--);
   photos.reverse();
   for (let id = first; add(id); id++);

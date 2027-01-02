@@ -102,7 +102,7 @@ export class PhotoSurface {
   /** Lets go of photos far from the screen. */
   prune(): void {
     if (this.watches.size <= FOLLOWED * 2) return;
-    const [first, end] = this.grid.shown();
+    const { shownFirst: first, shownEnd: end } = this.grid;
     for (const id of [...this.watches.keys()]) {
       const at = this.places.get(id) ?? -1;
       if (at < first - FOLLOWED || at > end + FOLLOWED) this.stop(id);

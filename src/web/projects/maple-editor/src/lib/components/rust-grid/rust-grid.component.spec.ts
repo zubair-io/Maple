@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Asset } from '../../models/asset';
+import { BrowsePreferencesService } from '../../state/browse-preferences.service';
 import { LibraryStateService } from '../../state/library-state.service';
 import type { GridRow } from '../asset-grid/grid-rows';
 import { gridPlan } from './grid-plan';
@@ -51,10 +52,12 @@ function fakeGrid() {
     }),
     contentHeight: () => grid.head + grid.count * grid.row,
     rect: (id: number) => Float32Array.of(0, grid.head + id * grid.row, grid.row, grid.row),
-    shown: () => [
-      Math.floor(grid.scroll / grid.row),
-      Math.min(grid.count, Math.ceil((grid.scroll + HEIGHT) / grid.row)),
-    ],
+    get shownFirst() {
+      return Math.floor(grid.scroll / grid.row);
+    },
+    get shownEnd() {
+      return Math.min(grid.count, Math.ceil((grid.scroll + HEIGHT) / grid.row));
+    },
     setHead: (head: number) => (grid.head = head),
     setScroll: (scroll: number) => (grid.scroll = scroll),
     setZoom: (zoom: number) => (grid.zoom = zoom),
@@ -236,6 +239,20 @@ describe('RustGridComponent', () => {
     await expect.poll(() => element().querySelector('.is-zooming')).toBeNull();
     expect(TypedStorage.get<number>(STORAGE_KEYS.RUST_GRID_ZOOM)).toBe(-1);
     expect(grid.arrange.mock.calls.length).toBeGreaterThan(arranged);
+  });
+
+  it('ends a pinch when a photo size is picked, the same one too', async () => {
+    TypedStorage.set(STORAGE_KEYS.RUST_GRID_ZOOM, 50);
+    const host = render();
+    await expect.poll(() => host.grid().ready()).toBe(true);
+    const prefs = TestBed.inject(BrowsePreferencesService);
+    for (const _ of [1, 2]) {
+      opened[0].zoom = 50;
+      prefs.setThumbSize(180);
+      fixture.detectChanges();
+      expect(opened[0].zoom).toBe(-1);
+      expect(TypedStorage.get<number>(STORAGE_KEYS.RUST_GRID_ZOOM)).toBe(-1);
+    }
   });
 
   it('goes where the grid put itself, and keeps a scroll made meanwhile', async () => {

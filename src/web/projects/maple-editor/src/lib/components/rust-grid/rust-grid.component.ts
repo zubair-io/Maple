@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 import type { AssetId } from '../../models/asset';
+import { BrowsePreferencesService } from '../../state/browse-preferences.service';
 import { LibraryStateService } from '../../state/library-state.service';
 import { FrameLoop } from './frame-loop';
 import { GridPlan, PlacedPiece, linesBetween, photosBetween, wantedPhotos } from './grid-plan';
@@ -87,6 +88,7 @@ export class RustGridComponent {
   });
 
   private readonly state = inject(LibraryStateService);
+  private readonly prefs = inject(BrowsePreferencesService);
   private readonly openGrid = inject(GRID_OPENER);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -120,6 +122,12 @@ export class RustGridComponent {
       this.surface?.setLooks(this.looks());
       this.loop.wake();
     });
+    const picks = this.prefs.sizePicks();
+    afterRenderEffect(() => {
+      if (this.prefs.sizePicks() === picks) return;
+      this.surface?.grid.setZoom(-1);
+      this.loop.wake();
+    });
   }
 
   /** How far down the scrolled page a photo is. */
@@ -129,13 +137,6 @@ export class RustGridComponent {
     if (id < 0) return undefined;
     const zoomed = this.zoomed() ? this.surface?.grid.rect(id) : undefined;
     return zoomed?.[1] ?? this.box.top + this.inset() + plan.head + plan.rects[id * 4 + 1];
-  }
-
-  /** Back to the rows the page asked for. */
-  resetZoom(): void {
-    TypedStorage.set(STORAGE_KEYS.RUST_GRID_ZOOM, -1);
-    this.surface?.grid.setZoom(-1);
-    this.loop.wake();
   }
 
   protected onKey(event: KeyboardEvent): void {
@@ -355,8 +356,12 @@ export class RustGridComponent {
   /** Has the library load what is on screen first. */
   private rank(top: number): void {
     const plan = this.plan();
-    const [first, end] =
-      this.surface?.grid.shown() ?? photosBetween(plan, top, top + this.box.height);
+    const grid = this.surface?.grid;
+    if (grid) this.rankRange(plan, grid.shownFirst, grid.shownEnd);
+    else this.rankRange(plan, ...photosBetween(plan, top, top + this.box.height));
+  }
+
+  private rankRange(plan: GridPlan, first: number, end: number): void {
     const ranked = this.ranked;
     if (ranked?.plan === plan && ranked.first === first && ranked.end === end) return;
     this.ranked = { plan, first, end };

@@ -40,7 +40,7 @@ describe('pieces of a zoomed grid', () => {
   const rect = (id: number) => Float32Array.of(10 + (id % 2) * 50, 120 + (id >> 1) * 50, 50, 50);
 
   it('puts the photos where Rust has them, without headings', () => {
-    const grid = { rect, shown: () => Uint32Array.of(4, 6) };
+    const grid = { rect, shownFirst: 4 };
     const pieces = zoomedPieces(grid, plan, { top: 50, bottom: 240 }, { x: 10, y: 20 });
     expect(pieces.map(({ key }) => key)).toEqual(['f0', 'p0', 'p1', 'p2', 'p3', 'p4', 'p5']);
     expect(pieces[1].place).toEqual({ x: 0, y: 100, width: 50, height: 50 });

@@ -48,10 +48,16 @@ impl WebGrid {
         Some(Box::new([rect.x, rect.y, rect.width, rect.height]))
     }
 
-    /// The first photo on screen and the one after the last.
-    pub fn shown(&self) -> Box<[u32]> {
-        let shown = self.model.shown_items();
-        Box::new([shown.start, shown.end])
+    /// The first photo on screen.
+    #[wasm_bindgen(getter, js_name = shownFirst)]
+    pub fn shown_first(&self) -> u32 {
+        self.model.shown_items().start
+    }
+
+    /// The photo after the last one on screen.
+    #[wasm_bindgen(getter, js_name = shownEnd)]
+    pub fn shown_end(&self) -> u32 {
+        self.model.shown_items().end
     }
 
     /// Photos on screen that are still without their picture.

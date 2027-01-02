@@ -457,10 +457,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   }
 
   onThumbSizeChange(e: Event): void {
-    const val = Number((e.target as HTMLInputElement).value);
-    this.state.thumbSize.set(val);
-    TypedStorage.setRaw(STORAGE_KEYS.THUMB_SIZE, String(val));
-    this.rustGrid()?.resetZoom();
+    this.state.setThumbSize(Number((e.target as HTMLInputElement).value));
   }
 
   toggleSort(): void {

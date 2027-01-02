@@ -95,6 +95,10 @@ export class LibraryStateService {
   // ── Thumbnail size (grid density) ─────────────────────────────────────────
   readonly thumbSize = this.prefs.thumbSize;
 
+  setThumbSize(size: number): void {
+    this.prefs.setThumbSize(size);
+  }
+
   // ── Sort + filter ─────────────────────────────────────────────────────────
   readonly sort = this.prefs.sort;
   readonly filter = this.prefs.filter;

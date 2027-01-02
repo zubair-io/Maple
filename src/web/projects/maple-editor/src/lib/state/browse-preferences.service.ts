@@ -17,9 +17,9 @@
 // signals are the authoritative in-memory copy; write-back to localStorage
 // lives in three places depending on the field:
 //
-//   * sidebar/inspector/section/folder/viewMode → explicit `setX` /
+//   * thumbSize/sidebar/inspector/section/folder/viewMode → explicit `setX` /
 //     `toggleX` methods on this service write localStorage on each call.
-//   * thumbSize/sort/filter → write-back lives in the components that own
+//   * sort/filter → write-back lives in the components that own
 //     those controls (`asset-grid.component.ts`) — they call
 //     `TypedStorage.set(STORAGE_KEYS.<key>, …)` alongside `signal.set(…)`.
 //   * activeTab → callers do `state.activeTab.set('develop')` directly, so
@@ -54,6 +54,16 @@ export class BrowsePreferencesService {
 
   // ── Thumbnail size (grid density) ─────────────────────────────────────────
   readonly thumbSize = signal<number>(this._loadOrDefault(STORAGE_KEYS.THUMB_SIZE, 140) as number);
+  /** How often a size was picked. Picking the same one again counts too, as it
+   * ends a pinch. */
+  readonly sizePicks = signal(0);
+
+  setThumbSize(size: number): void {
+    this.thumbSize.set(size);
+    TypedStorage.setRaw(STORAGE_KEYS.THUMB_SIZE, String(size));
+    TypedStorage.set(STORAGE_KEYS.RUST_GRID_ZOOM, -1);
+    this.sizePicks.update((picks) => picks + 1);
+  }
 
   // ── Sort + filter ─────────────────────────────────────────────────────────
   readonly sort = signal<SortKey>(this._loadOrDefault(STORAGE_KEYS.SORT, 'date') as SortKey);
