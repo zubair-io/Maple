@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PointF
+import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
@@ -100,6 +101,15 @@ internal class GridScreen(private val scenario: ActivityScenario<MainActivity>) 
         Thread.sleep(millis)
         touch(MotionEvent.ACTION_UP, down, at)
     }
+
+    fun pressButton(name: String) {
+        waitUntil("a button named $name") { button(name) != null }
+        val place = Rect().also(checkNotNull(button(name))::getBoundsInScreen)
+        press(PointF(place.exactCenterX(), place.exactCenterY()))
+    }
+
+    private fun button(name: String) = automation.rootInActiveWindow
+        ?.findAccessibilityNodeInfosByText(name)?.firstOrNull { it.contentDescription?.toString() == name }
 
     /** Two fingers move apart around [center], from [from] to [to] pixels away from it. */
     fun spread(center: PointF, from: Float, to: Float) {
