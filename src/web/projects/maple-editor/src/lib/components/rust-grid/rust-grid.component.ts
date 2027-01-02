@@ -265,9 +265,11 @@ export class RustGridComponent {
     this.fit(grid);
     surface.setLooks(this.looks());
     grid.setZoom(TypedStorage.get<number>(STORAGE_KEYS.RUST_GRID_ZOOM) ?? -1);
-    grid.setScroll(top);
-    this.lastScroll = top;
     this.followGrid(grid);
+    // A grid starts at the top and takes the page there.
+    this.scroller.scrollTop = top;
+    this.lastScroll = this.scroller.scrollTop;
+    grid.setScroll(this.lastScroll);
     this.pinch = new RustGridPinch(this.scroller, canvas, grid, () => this.loop.wake());
   }
 

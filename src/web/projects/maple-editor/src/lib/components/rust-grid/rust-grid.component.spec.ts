@@ -44,8 +44,9 @@ function fakeGrid() {
     get isPlaced() {
       return grid.zoom < 0;
     },
-    arrange: vi.fn((rects: Float32Array) => {
+    arrange: vi.fn((rects: Float32Array, _height: number, previous?: Int32Array) => {
       grid.count = rects.length / 4;
+      if (previous?.every((old) => old < 0)) Object.assign(grid, { scroll: 0, moved: true });
       return true;
     }),
     contentHeight: () => grid.head + grid.count * grid.row,
@@ -95,11 +96,13 @@ describe('RustGridComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
   let opened: ReturnType<typeof fakeGrid>[];
   let isGpuThere: boolean;
+  let gpu: Promise<void>;
   const rankThumbnails = vi.fn();
 
   beforeEach(() => {
     opened = [];
     isGpuThere = true;
+    gpu = Promise.resolve();
     vi.clearAllMocks();
     TypedStorage.set(STORAGE_KEYS.RUST_GRID_ZOOM, -1);
     vi.stubGlobal(
@@ -117,14 +120,15 @@ describe('RustGridComponent', () => {
         { provide: LibraryStateService, useValue: { rankThumbnails } },
         {
           provide: GRID_OPENER,
-          useValue: (pin: HTMLElement): Promise<OpenGrid> => {
-            if (!isGpuThere) return Promise.reject(new Error('no GPU'));
+          useValue: async (pin: HTMLElement): Promise<OpenGrid> => {
+            await gpu;
+            if (!isGpuThere) throw new Error('no GPU');
             const grid = fakeGrid();
             opened.push(grid);
             const canvas = document.createElement('canvas');
             canvas.getContext = () => null;
             pin.prepend(canvas);
-            return Promise.resolve({ grid: grid as unknown as RustGrid, canvas });
+            return { grid: grid as unknown as RustGrid, canvas };
           },
         },
       ],
@@ -168,6 +172,18 @@ describe('RustGridComponent', () => {
     opened[0].missing = 0;
     scrollTo(1);
     await expect.poll(() => host.grid().drawn()).toBe(true);
+  });
+
+  it('keeps the place the page was scrolled to before the canvas came', async () => {
+    let arrive = () => undefined as void;
+    gpu = new Promise((resolve) => (arrive = resolve));
+    const host = render();
+    scrollTo(5000);
+    await expect.poll(keys).toContain('p50');
+    arrive();
+    await expect.poll(() => opened[0]?.scroll).toBe(5000);
+    expect(element().scrollTop).toBe(5000);
+    expect(host.grid().ready()).toBe(true);
   });
 
   it('stays usable without a GPU', async () => {
