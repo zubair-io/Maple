@@ -28,6 +28,8 @@ FLIGHT = {
 }
 BUSY = {**FLIGHT, "PendingFlightSubmission": {"Id": "102"}}
 ACTIVE = {"FlightId": BETA, "Id": "102", "Status": "Certification"}
+NEW = {**BUSY, "LastPublishedFlightSubmission": None}
+EMPTY_DRAFT = {**ACTIVE, "Status": "PendingCommit", "FlightPackages": []}
 
 
 class StoreTests(unittest.TestCase):
@@ -199,6 +201,24 @@ class StoreTests(unittest.TestCase):
         ):
             with self.subTest(current=current):
                 self.respond(APP, BUSY, current)
+                self.assert_blocked()
+
+    def test_fills_the_empty_draft_of_a_new_flight(self):
+        self.respond(APP, NEW, EMPTY_DRAFT)
+        store.submit()
+        self.assertEqual(self.commands()[-1], self.publish + ["--flightId", BETA])
+
+    def test_only_an_untouched_first_draft_can_be_filled(self):
+        for flight, current in (
+            (BUSY, EMPTY_DRAFT),
+            ({**NEW, "LastPublishedFlightSubmission": {"Id": "101"}}, EMPTY_DRAFT),
+            (NEW, {**EMPTY_DRAFT, "FlightPackages": [{"FileName": "a.msixbundle"}]}),
+            (NEW, {**EMPTY_DRAFT, "FlightPackages": None}),
+            (NEW, {**EMPTY_DRAFT, "Status": "CommitFailed"}),
+            (NEW, {**EMPTY_DRAFT, "Id": "103"}),
+        ):
+            with self.subTest(flight=flight, current=current):
+                self.respond(APP, flight, current)
                 self.assert_blocked()
 
     @patch.object(store.time, "sleep")
