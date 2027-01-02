@@ -30,6 +30,11 @@ test.beforeEach(async ({ page }, testInfo) => {
 
 async function openDrawer(page: Page) {
   await page.goto('/');
+  // Opening the page again can cut off the last one's photo grid module download.
+  test.info().annotations.push({
+    type: 'expected-request-failure',
+    description: `GET ${new URL('/pkg/grid/maple_surfaces_web_bg.wasm', page.url()).href} net::ERR_ABORTED`,
+  });
   await page.getByRole('button', { name: /open a folder/i }).click();
   await expect(page).toHaveURL(/\/browse$/);
   await page.getByTestId('source-drawer-toggle').click();
