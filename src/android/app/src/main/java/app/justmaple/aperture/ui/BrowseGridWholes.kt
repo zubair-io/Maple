@@ -29,6 +29,8 @@ internal class BrowseGridWholes(private val tiles: ThumbnailTiles, private val o
     /** Once a frame: hands over at most one photo, each being several megabytes to copy, and starts the next. */
     fun update(grid: Long, scope: CoroutineScope, photoAt: (Int) -> Photo?, revisionOf: (Photo) -> String?) {
         ready.removeFirstOrNull()?.let { next ->
+            // A crop or a turn gives the photo another shape than its file's header says.
+            NativeBridge.gridSetAspect(grid, next.load.id, next.pixels.width.toFloat() / next.pixels.height)
             NativeBridge.gridDeliverWhole(
                 grid, next.load.id, next.pixels.width, next.pixels.height, next.pixels.rgba, next.sharp)
         }
