@@ -19,10 +19,8 @@ impl GridModel {
         let was_zooming = before.is_zooming();
         self.set_from(&mut before, folders, photos);
         self.aspects = self.moved_aspects(&before, previous);
+        self.zoom.landed = before.zoom.landed;
         self.relevel(before.layout.width, before.layout.height);
-        if self.layout.columns == before.layout.columns {
-            self.layout.skip = before.layout.skip;
-        }
         let moved: HashMap<u32, u32> = previous
             .iter()
             .zip(0..self.count)

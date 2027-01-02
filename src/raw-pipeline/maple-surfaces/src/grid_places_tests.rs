@@ -206,6 +206,46 @@ fn turning_the_device_and_back_again_and_again_moves_nothing() {
 }
 
 #[test]
+fn turning_the_device_and_back_keeps_the_columns_a_pinch_landed_in() {
+    let mut skipped = 0;
+    for (scale, scroll) in [
+        (0.5, 5_000.0),
+        (0.5, 7_300.0),
+        (0.2, 5_000.0),
+        (0.2, 7_300.0),
+    ] {
+        for previous in [Vec::new(), (0..400).collect()] {
+            let mut grid = phone(400);
+            grid.set_scroll(scroll);
+            pinch(&mut grid, scale);
+            settle(&mut grid);
+            skipped += grid.layout.skip;
+            let seen = |grid: &GridModel| {
+                let rect = grid.rect(93).unwrap();
+                (rect.x, rect.y - grid.scroll())
+            };
+            let turn = |grid: &mut GridModel, width, height, line| {
+                grid.set_viewport(width, height, 3.0);
+                if previous.is_empty() {
+                    grid.set_places(places(400, line));
+                } else {
+                    grid.arrange(places(400, line), &previous);
+                }
+            };
+            let start = seen(&grid);
+            for _ in 0..3 {
+                turn(&mut grid, HEIGHT, WIDTH, 240.0);
+                turn(&mut grid, WIDTH, HEIGHT, 180.0);
+                let back = seen(&grid);
+                let is_still = (back.0 - start.0).abs() < 0.5 && (back.1 - start.1).abs() < 0.5;
+                assert!(is_still, "{start:?} became {back:?} at {scale}, {scroll}");
+            }
+        }
+    }
+    assert!(skipped > 0, "no pinch left a place empty");
+}
+
+#[test]
 fn a_photo_is_held_only_until_the_reader_moves_on() {
     let mut grid = phone(400);
     grid.set_scroll(5_000.0);

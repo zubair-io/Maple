@@ -93,7 +93,7 @@ class GridOnScreenTest {
         turn(UiAutomation.ROTATION_FREEZE_0)
         val back = photos()
         assertEquals("$level: turned back", start.keys, back.keys)
-        val moved = start.maxOf { (name, place) -> abs(back.getValue(name).y - place.y) }
+        val moved = start.maxOf { (name, place) -> back.getValue(name).let { maxOf(abs(it.x - place.x), abs(it.y - place.y)) } }
         assertTrue("$level: turned back, the photos lie $moved pixels off", moved <= 2f)
     }
 

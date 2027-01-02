@@ -148,6 +148,7 @@ impl GridModel {
                 _ if level == self.zoom.base => Wish::Base,
                 _ => Wish::Squares(self.squares(level)),
             };
+            self.zoom.landed = (layout.columns, skip);
             self.layout = layout.with_skip(skip);
         }
         self.zoom.shown = level;
