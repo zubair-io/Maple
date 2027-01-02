@@ -4,8 +4,11 @@
 //! cells. An atlas of [`AtlasShape::photos`] holds whole photos, each in its
 //! cell's top left corner; a photo taller than wide lies on its side there.
 
+use crate::contract::PHOTO_LONG;
+use crate::contract::PHOTO_SHORT;
+
 /// A whole photo's cell, in pixels.
-pub const PHOTO_CELL: (u32, u32) = (480, 320);
+pub const PHOTO_CELL: (u32, u32) = (PHOTO_LONG, PHOTO_SHORT);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Slot {

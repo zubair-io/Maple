@@ -11,6 +11,8 @@
 //! back decoded tiles through [`grid::GridModel::deliver`].
 
 pub mod atlas;
+#[path = "generated/grid_contract.rs"]
+mod contract;
 pub mod grid;
 pub mod layout;
 pub mod marks;

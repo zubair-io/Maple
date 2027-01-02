@@ -53,6 +53,7 @@
 #   - src/web/projects/maple-editor/src/lib/generated/color-matrices.generated.ts
 #   - src/raw-pipeline/raw-gpu/src/generated/agx_coeffs.wgsl
 #   - src/raw-pipeline/raw-gpu/src/generated/canvas_overlay.{rs,wgsl}
+#   - src/raw-pipeline/maple-surfaces/src/generated/grid_contract.rs
 #   - src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/FilmCatalog+Generated.swift
 #   - src/web/projects/maple-editor/src/lib/generated/film-catalog.generated.ts
 #   - src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/CapabilityRegistry+Generated.swift
@@ -139,6 +140,9 @@ done
 # --- Canvas overlay primitive tags + capacity (#5715) ----------------------
 "$BIN" --schema canvas-overlay --target rust --out "src/raw-pipeline/raw-gpu/src/generated/canvas_overlay.rs"
 "$BIN" --schema canvas-overlay --target wgsl --out "src/raw-pipeline/raw-gpu/src/generated/canvas_overlay.wgsl"
+
+# --- What the shared photo grid and its hosts agree on (#6965) -------------
+"$BIN" --schema grid-contract --target rust --out "src/raw-pipeline/maple-surfaces/src/generated/grid_contract.rs"
 
 "$BIN" --schema white-balance-presets --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/WhiteBalancePresets+Generated.swift"
 "$BIN" --schema white-balance-presets --target ts --out "src/web/projects/maple-editor/src/lib/generated/white-balance-presets.generated.ts"

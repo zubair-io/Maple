@@ -46,6 +46,7 @@ mod export_recipe;
 mod ffi_status;
 mod filename;
 mod film_catalog;
+mod grid_contract;
 mod local_mask_wire;
 mod maple_id;
 mod pano_memory;
@@ -105,6 +106,8 @@ enum Schema {
     LocalMaskWire,
     /// Canvas overlay primitive tags and uniform capacity (#5715).
     CanvasOverlay,
+    /// What the shared photo grid and its hosts agree on (#6965).
+    GridContract,
     /// Auto Profile fit return codes (#5458).
     AutoFitCodes,
     /// maple_id derivation version for device id caches (#5106).
@@ -209,6 +212,10 @@ fn main() {
         (Schema::LocalMaskWire, target) => local_mask_wire::emit(target),
         (Schema::CanvasOverlay, target) => canvas_overlay::emit(target).unwrap_or_else(|| {
             eprintln!("canvas-overlay supports rust / wgsl");
+            std::process::exit(2);
+        }),
+        (Schema::GridContract, target) => grid_contract::emit(target).unwrap_or_else(|| {
+            eprintln!("grid-contract supports rust");
             std::process::exit(2);
         }),
         (Schema::MapleId, Target::Swift) => maple_id::emit_swift(),
@@ -415,7 +422,7 @@ fn main() {
         }
         (_, Target::Rust) => {
             eprintln!(
-                "codegen: --target rust is supported only by local-mask-wire / canvas-overlay"
+                "codegen: --target rust is supported only by local-mask-wire / canvas-overlay / grid-contract"
             );
             std::process::exit(2);
         }

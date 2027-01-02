@@ -144,6 +144,8 @@ pub mod batch_transfer;
 pub mod canvas;
 /// The still the canvas draws until the first render (#5758); outside `canvas` because it needs the colour and view modules.
 pub mod canvas_placeholder;
+/// What the shared photo grid and its hosts agree on, emitted by `tools/codegen.sh`.
+pub mod grid_contract;
 /// Vectorscope statistics (#3272): the CPU producer/parity oracle for the GPU
 /// scope pass — see `raw-gpu/src/scope.rs` and `scope_vectorscope.wgsl`.
 pub mod scope;

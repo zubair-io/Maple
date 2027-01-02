@@ -83,6 +83,7 @@ fn main() -> std::io::Result<()> {
     write_white_balance_presets(&kotlin)?;
     write_local_mask_controls(&kotlin)?;
     write_canvas_zoom_abi(&root, &kotlin)?;
+    write_grid_contract(&kotlin)?;
     write_xmp_subject(&kotlin)?;
     write_transit_tokens(&kotlin)?;
     let mut colors =
@@ -318,6 +319,19 @@ fn canvas_zoom_abi() -> Vec<(String, i32)> {
             (constant.ident.to_string(), value)
         })
         .collect()
+}
+
+fn write_grid_contract(kotlin: &Path) -> std::io::Result<()> {
+    let values = raw_core::grid_contract::GRID_CONTRACT
+        .iter()
+        .map(|(name, value)| format!("    const val {name} = {value}\n"))
+        .collect::<String>();
+    write(
+        &kotlin.join("GridContract.kt"),
+        format!(
+            "{HEADER}package app.justmaple.aperture.generated\n\nobject GridContract {{\n{values}}}\n"
+        ),
+    )
 }
 
 fn write_canvas_zoom_abi(root: &Path, kotlin: &Path) -> std::io::Result<()> {

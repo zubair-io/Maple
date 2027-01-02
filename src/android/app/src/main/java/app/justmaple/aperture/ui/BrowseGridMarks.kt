@@ -10,6 +10,11 @@ import androidx.compose.ui.graphics.toArgb
 import app.justmaple.aperture.R
 import app.justmaple.aperture.data.NativeBridge
 import app.justmaple.aperture.data.Photo
+import app.justmaple.aperture.generated.GridContract.LOOK_CORNER_BITS
+import app.justmaple.aperture.generated.GridContract.LOOK_FRAME_BIT
+import app.justmaple.aperture.generated.GridContract.LOOK_OPACITY_BIT
+import app.justmaple.aperture.generated.GridContract.MARK_HEIGHT
+import app.justmaple.aperture.generated.GridContract.MARK_WIDTH
 import java.nio.ByteBuffer
 import kotlin.math.ceil
 
@@ -42,12 +47,13 @@ internal object GridMarks {
         val pair = if (photo.companion != null) PAIR else 0
         val edited = if (marks.edited) EDITED else 0
         val frame = if (checked == true) 1 else 0
-        return check or (pair shl 6) or (culling(marks.pick, marks.rating) shl 12) or (edited shl 18) or
-            (frame shl 24) or PLAIN
+        return check or (pair shl LOOK_CORNER_BITS) or
+            (culling(marks.pick, marks.rating) shl 2 * LOOK_CORNER_BITS) or (edited shl 3 * LOOK_CORNER_BITS) or
+            (frame shl LOOK_FRAME_BIT) or PLAIN
     }
 
     /** No marks, fully opaque. */
-    const val PLAIN = 100 shl 25
+    const val PLAIN = 100 shl LOOK_OPACITY_BIT
 
     fun upload(grid: Long, context: Context, density: Float, fontScale: Float) {
         val draw = MarkPainter(context, density, fontScale)
@@ -155,8 +161,6 @@ private class MarkPainter(context: Context, private val density: Float, private 
     }
 
     private companion object {
-        const val MARK_WIDTH = 384
-        const val MARK_HEIGHT = 128
         const val CROSS = 14f
         const val PAIR_LABEL = "RAW+JPEG"
         const val REJECTED = "Rejected"
