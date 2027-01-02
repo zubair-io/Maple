@@ -72,6 +72,9 @@ pub(super) struct Zoom {
     /// The level the grid rests at, or settles to.
     pub(super) level: usize,
     pub(super) wish: Wish,
+    /// The columns the last pinch landed in and the places it left empty, for
+    /// when a turned device comes back to as many columns.
+    pub(super) landed: (u32, u32),
     /// The level shown around the photo while it is pinched.
     pub(super) shown: usize,
     /// How far each level has faded in.
@@ -97,6 +100,7 @@ impl Zoom {
             rests: Vec::new(),
             level: 0,
             wish: Wish::Base,
+            landed: (0, 0),
             shown: 0,
             fades: [0.0; MAX_LEVELS],
             photo: 0,
@@ -224,15 +228,12 @@ impl GridModel {
             Wish::Squares(squares) => nearest(squares).unwrap_or(1),
             Wish::Base => self.zoom.base,
         };
-        let skip =
-            if self.zoom.level == level && self.layout.columns == self.zoom.rests[level].columns {
-                self.layout.skip
-            } else {
-                0
-            };
         self.zoom.level = level;
         self.zoom.stop();
-        self.layout = self.level_layout(width, height, level).with_skip(skip);
+        let layout = self.level_layout(width, height, level);
+        let (columns, skip) = self.zoom.landed;
+        let is_as_landed = layout.columns == columns && !layout.is_placed();
+        self.layout = layout.with_skip(if is_as_landed { skip } else { 0 });
     }
 
     fn square_layout(&self, width: f32, height: f32, spacing: Spacing) -> Layout {
