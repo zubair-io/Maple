@@ -90,13 +90,21 @@ fields raw-core rejects for rasters (`AdjustmentFields.rasterRestricted`) are sk
 After a paste the slider values come from the native model for the pasted XMP
 (`PreviewRenderer.modelValues`), so white balance reads on the target camera's scale.
 Browse selects with the head's Select button or a long press, then taps toggle. A bar floats
-over the photos with the count, a rating, a flag, Move to (from 560 dp), Export and Done; More holds Select all of
+over the photos with the count, a rating, a flag, Move to, Merge Panorama, Export and Done. From 560 dp those two
+are words; below that they are icons, and on the narrowest phones Move to is only in More. More holds Select all of
 the filtered photos, Clear, and Paste settings when settings have been copied in the editor.
 Rating and flagging write only that attribute to each sidecar (`SelectionActions.kt`), and no
 photo opens until they are written. Export develops each photo into a folder the reader picks, never over an existing file. The same group picker reviews the
 selection's current → incoming values, marking mixed values explicitly. Selection
 survives layout changes, excludes photos hidden by filters, and resets on a folder
 change. Back cancels selection without opening a photo.
+
+Merge Panorama needs two or more selected RAW photos and dims until there are. Its sheet offers
+the same Weaker photos, Local alignment and Layout choices as the other apps, and a quick preview
+that solves the alignment the full merge then reuses. `native/src/panorama.rs` stitches with
+`maple-pano`'s classical matcher, so nothing is downloaded, and shrinks the canvas to the memory
+that is free. `savePanorama` writes the PNG beside the first photo, under a new name.
+Maple has to stay open while it runs. Drawing seam regions is on the Mac and desktop only.
 
 Batch paste uses `BatchSettingsTransfer` and the same conditional `PhotoLibrary.save`
 sidecar path as the editor. Its durable per-photo ledger stores the exact selected-field

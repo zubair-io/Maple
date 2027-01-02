@@ -78,6 +78,12 @@ private suspend fun MapleViewModel.moveAll(photos: List<Photo>, tree: Uri) {
         report(IllegalStateException("${failed.size} of ${photos.size} photos were not moved.\n${failed.joinToString("\n")}"))
 }
 
+/** Reads the folder again when the panorama landed in the one on screen. */
+internal fun MapleViewModel.showSavedPanorama(first: Photo) {
+    val folder = state.value.folder ?: return
+    if (folder.uri == first.parent) browse(folder)
+}
+
 /** Develops each photo with its saved edits into [tree], a folder the reader picked; names never replace a file. */
 internal fun MapleViewModel.exportSelection(
     photos: List<Photo>,

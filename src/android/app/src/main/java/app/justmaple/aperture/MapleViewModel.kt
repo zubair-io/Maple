@@ -33,6 +33,7 @@ internal constructor(
     constructor(application: Application) : this(application, PhotoLibrary(application), null)
     val renderer: PreviewRenderer = rendererOverride ?: EditorRenderer(library, ::framePresented)
     val browseSelection = app.justmaple.aperture.ui.BrowseSelection()
+    val panorama = PanoramaMerge(application, library, viewModelScope, ::showSavedPanorama)
     internal val browseCulling = app.justmaple.aperture.ui.BrowseCullingScan(library)
     val batchSettings = batchOverride ?: BatchSettingsTransfer(application, library)
     private val preferences = application.getSharedPreferences("maple-ui", 0)
@@ -988,6 +989,7 @@ internal constructor(
     }
 
     override fun onCleared() {
+        panorama.close()
         state.value.nativeDetail?.close()
         nativeDimensionsJob?.cancel()
         nativeDetailJob?.cancel()

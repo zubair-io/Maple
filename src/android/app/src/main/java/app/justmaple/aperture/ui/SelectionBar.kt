@@ -10,9 +10,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.IosShare
+import androidx.compose.material.icons.outlined.PanoramaHorizontal
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,6 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,9 +33,22 @@ import app.justmaple.aperture.*
 import app.justmaple.aperture.data.Photo
 import kotlinx.coroutines.flow.update
 
+/** The narrowest bar that says "12 selected"; a narrower one shows only the number. */
+private val SPELLED_WIDTH = 420.dp
+/** The narrowest bar with room for Move to; on a smaller one it's only in More. */
+private val MOVE_WIDTH = 330.dp
+
 /** Floats over the photos while selecting; what it has no room for is in More. */
 @Composable
-internal fun SelectionBar(model: MapleViewModel, selected: List<Photo>, wide: Boolean, busy: Boolean, onMove: () -> Unit) {
+internal fun SelectionBar(model: MapleViewModel, selected: List<Photo>, wide: Boolean, busy: Boolean, onMove: () -> Unit) =
+    BoxWithConstraints {
+        SelectionBarRow(model, selected, wide, busy, onMove, spelled = wide || maxWidth >= SPELLED_WIDTH, moves = wide || maxWidth >= MOVE_WIDTH)
+    }
+
+@Composable
+private fun SelectionBarRow(
+    model: MapleViewModel, selected: List<Photo>, wide: Boolean, busy: Boolean, onMove: () -> Unit, spelled: Boolean, moves: Boolean,
+) {
     var options by rememberSaveable(stateSaver = ExportOptionsSaver) { mutableStateOf(ExportOptions()) }
     var choosing by remember { mutableStateOf(false) }
     val destination =
@@ -52,8 +70,8 @@ internal fun SelectionBar(model: MapleViewModel, selected: List<Photo>, wide: Bo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "${selected.size} selected",
-            Modifier.padding(end = 12.dp).then(if (wide) Modifier else Modifier.weight(1f)),
+            if (spelled) "${selected.size} selected" else "${selected.size}",
+            Modifier.semantics { text = AnnotatedString("${selected.size} selected") }.padding(end = if (spelled) 12.dp else 0.dp).then(if (wide) Modifier else Modifier.weight(1f)),
             color = MapleColors.ink,
             fontFamily = Lato,
             fontWeight = FontWeight.Bold,
@@ -76,6 +94,11 @@ internal fun SelectionBar(model: MapleViewModel, selected: List<Photo>, wide: Bo
                 }
         }
         if (wide) BarText("Move to", "selection-move", onMove, enabled)
+        else if (moves) MuiIconButton("Move to", Icons.AutoMirrored.Outlined.DriveFileMove, enabled, testTag = "selection-move", onClick = onMove)
+        val merges = enabled && panoramaFrames(selected).isNotEmpty()
+        val merge = { model.panorama.begin(selected) }
+        if (wide) BarText("Merge Panorama", "selection-panorama", merge, merges)
+        else MuiIconButton("Merge Panorama", Icons.Outlined.PanoramaHorizontal, merges, testTag = "selection-panorama", onClick = merge)
         MuiIconButton("Export", Icons.Outlined.IosShare, enabled && export?.running != true) { choosing = true }
         BarText("Done", "browse-selection-cancel", { model.browseSelection.cancel() })
     }
@@ -128,7 +151,7 @@ private fun BarMenu(label: String, icon: ImageVector, enabled: Boolean, rows: @C
 internal fun SelectionMenuRows(
     model: MapleViewModel,
     visible: List<Photo>,
-    anySelected: Boolean,
+    selected: List<Photo>,
     busy: Boolean,
     canPaste: Boolean,
     onPaste: () -> Unit,
@@ -142,9 +165,11 @@ internal fun SelectionMenuRows(
     BrowseMenuHeading("Selected photos")
     BrowseMenuRow("Select all", "browse-select-all", enabled = visible.isNotEmpty(),
         onClick = row { model.browseSelection.selectAll(visible) })
-    BrowseMenuRow("Clear", "browse-select-none", enabled = anySelected, onClick = row { model.browseSelection.clear() })
+    BrowseMenuRow("Clear", "browse-select-none", enabled = selected.isNotEmpty(), onClick = row { model.browseSelection.clear() })
     BrowseMenuRow("Paste settings…", "browse-paste-settings", enabled = canPaste, onClick = row(onPaste))
-    BrowseMenuRow("Move to…", "browse-move", enabled = anySelected && !busy, onClick = row(onMove))
+    BrowseMenuRow("Move to…", "browse-move", enabled = selected.isNotEmpty() && !busy, onClick = row(onMove))
+    BrowseMenuRow("Merge to Panorama…", "browse-merge-panorama", enabled = !busy && panoramaFrames(selected).isNotEmpty(),
+        onClick = row { model.panorama.begin(selected) })
     BrowseMenuDivider()
 }
 
