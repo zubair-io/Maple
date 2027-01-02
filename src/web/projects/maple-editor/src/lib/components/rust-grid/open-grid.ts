@@ -15,7 +15,7 @@ const COLOURS = ['--transit-base', '--transit-raised', '--transit-selected', '--
 const FRAME_INSET = 5;
 
 /** Opens a grid on a canvas of its own, first in `pin`. */
-export async function openGrid(pin: HTMLElement, box: GridBox): Promise<OpenGrid> {
+async function openGrid(pin: HTMLElement, box: GridBox): Promise<OpenGrid> {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   sizeCanvas(canvas, box);

@@ -295,8 +295,18 @@ export class RustGridComponent {
 
   private tick(now: number, seconds: number): boolean {
     if (this.needsMeasure) this.measure();
+    const scrolled = this.followPage();
     const surface = this.surface;
-    const grid = surface?.grid;
+    const isZooming = surface !== null && this.advance(surface.grid, seconds);
+    const offset = surface?.grid.offset ?? this.lastScroll;
+    this.show(offset, !isZooming && !(this.drawn() && scrolled > this.box.height));
+    const hasDrawn = surface !== null && this.draw(surface, now, isZooming);
+    return scrolled > 0 || isZooming || hasDrawn;
+  }
+
+  /** Takes the grid to where the page is now. Returns how far that was. */
+  private followPage(): number {
+    const grid = this.surface?.grid;
     if (grid) this.followGrid(grid);
     const before = this.lastScroll;
     const scroller = this.scroller;
@@ -304,15 +314,15 @@ export class RustGridComponent {
     const top = Math.min(most, Math.max(0, scroller.scrollTop));
     this.lastScroll = top;
     if (top !== before) grid?.setScroll(top);
-    const isZooming = grid ? this.advance(grid, seconds) : false;
-    const offset = grid ? grid.offset : top;
+    return Math.abs(top - before);
+  }
+
+  /** Moves the elements to `offset`, and makes the ones due there. */
+  private show(offset: number, isPlacing: boolean): void {
     const [x, y] = [this.box.left + this.inset(), this.box.top + this.inset()];
     this.layer().nativeElement.style.transform = `translate3d(${x}px, ${y - offset}px, 0)`;
-    const isFast = before >= 0 && Math.abs(top - before) > this.box.height;
-    if (!isZooming && !(isFast && this.drawn())) this.place(offset - y);
+    if (isPlacing) this.place(offset - y);
     this.rank(offset - y);
-    const hasDrawn = surface ? this.draw(surface, now, isZooming) : false;
-    return top !== before || isZooming || hasDrawn;
   }
 
   /** Moves a zoom on, and remembers its level once it rests. */
