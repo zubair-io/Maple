@@ -1,3 +1,5 @@
+import { PHOTO_LONG, PHOTO_SHORT } from '../../generated/grid-contract.generated';
+
 export interface GridPicture {
   readonly pixels: Uint8Array;
   readonly width: number;
@@ -33,13 +35,10 @@ async function draw(
   }
 }
 
-const TILE_LONG = 480;
-const TILE_SHORT = 320;
-
 /** A whole photo small enough for one of the grid's tiles, as RGBA bytes. */
 export function tilePixels(url: string): Promise<GridPicture> {
   return draw(url, (width, height) =>
-    Math.min(TILE_LONG / Math.max(width, height), TILE_SHORT / Math.min(width, height)),
+    Math.min(PHOTO_LONG / Math.max(width, height), PHOTO_SHORT / Math.min(width, height)),
   );
 }
 

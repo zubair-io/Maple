@@ -215,7 +215,7 @@ fn main() {
             std::process::exit(2);
         }),
         (Schema::GridContract, target) => grid_contract::emit(target).unwrap_or_else(|| {
-            eprintln!("grid-contract supports rust / wgsl");
+            eprintln!("grid-contract supports rust / wgsl / ts");
             std::process::exit(2);
         }),
         (Schema::MapleId, Target::Swift) => maple_id::emit_swift(),

@@ -16,6 +16,10 @@ pub fn emit(target: Target) -> Option<String> {
             .iter()
             .map(|(name, value)| format!("const {name}: u32 = {value}u;\n"))
             .collect(),
+        Target::Ts => GRID_CONTRACT
+            .iter()
+            .map(|(name, value)| format!("export const {name} = {value};\n"))
+            .collect(),
         _ => return None,
     };
     Some(format!("{HEADER}{lines}"))
@@ -34,6 +38,8 @@ mod tests {
         let wgsl = emit(Target::Wgsl).unwrap();
         assert_eq!(wgsl.matches("const ").count(), GRID_KINDS.len());
         assert!(wgsl.contains("const KIND_MARK: u32 = 6u;\n"));
+        let ts = emit(Target::Ts).unwrap();
+        assert_eq!(ts.matches("export const ").count(), GRID_CONTRACT.len());
         assert!(emit(Target::Swift).is_none());
     }
 }
