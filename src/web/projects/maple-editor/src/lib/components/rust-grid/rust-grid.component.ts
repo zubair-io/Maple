@@ -20,7 +20,14 @@ import type { Asset, AssetId } from '../../models/asset';
 import { BrowsePreferencesService } from '../../state/browse-preferences.service';
 import { LibraryStateService } from '../../state/library-state.service';
 import { FrameLoop } from './frame-loop';
-import { GridPlan, PlacedPiece, linesBetween, photosBetween, wantedPhotos } from './grid-plan';
+import {
+  GridPlan,
+  PlacedPiece,
+  linesBetween,
+  photoEndingAfter,
+  photoStartingFrom,
+  wantedPhotos,
+} from './grid-plan';
 import { measureGrid, type GridBox } from './grid-box';
 import { moveFocus } from './grid-keys';
 import { PhotoSurface } from './photo-surface';
@@ -373,7 +380,10 @@ export class RustGridComponent {
     const plan = this.plan();
     const grid = this.surface?.grid;
     if (grid) this.rankRange(plan, grid.shownFirst, grid.shownEnd);
-    else this.rankRange(plan, ...photosBetween(plan, top, top + this.box.height));
+    else {
+      const bottom = top + this.box.height;
+      this.rankRange(plan, photoEndingAfter(plan, top), photoStartingFrom(plan, bottom));
+    }
   }
 
   private rankRange(plan: GridPlan, first: number, end: number): void {

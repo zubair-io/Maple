@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Asset } from '../../models/asset';
 import { dayRows } from '../asset-grid/day-rows';
 import { FILTER_EMPTY_ROW, type GridItem, type GridRow } from '../asset-grid/grid-rows';
-import { gridPlan, linesBetween, photosBetween, wantedPhotos } from './grid-plan';
+import {
+  gridPlan,
+  linesBetween,
+  photoEndingAfter,
+  photoStartingFrom,
+  wantedPhotos,
+} from './grid-plan';
 
 const photo = (id: string, day = '2026-03-07'): Asset =>
   ({
@@ -57,8 +63,8 @@ describe('what shows of a plan', () => {
 
   it('finds the lines and photos a range touches', () => {
     expect(linesBetween(plan, 250, 450).map((line) => line.top)).toEqual([200, 300, 400]);
-    expect(photosBetween(plan, 250, 450)).toEqual([2, 5]);
-    expect(photosBetween(plan, 5000, 6000)).toEqual([0, 0]);
+    expect([photoEndingAfter(plan, 250), photoStartingFrom(plan, 450)]).toEqual([2, 5]);
+    expect(photoEndingAfter(plan, 5000)).toBe(plan.photos.length);
   });
 
   it('wants what is on screen, then ahead, then behind with the nearest first', () => {

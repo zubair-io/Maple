@@ -92,26 +92,44 @@ function heightOf(rows: readonly GridRow[]): number {
 
 /** The lines that `top` to `bottom` touches. */
 export function linesBetween(plan: GridPlan, top: number, bottom: number): readonly Line[] {
-  const first = firstWhere(plan.lines.length, (i) => plan.lines[i].bottom > top);
-  const end = firstWhere(plan.lines.length, (i) => plan.lines[i].top >= bottom);
-  return plan.lines.slice(first, end);
+  return plan.lines.slice(lineEndingAfter(plan, top), lineStartingFrom(plan, bottom));
 }
 
-/** The first photo that `top` to `bottom` touches, and the one after the last. */
-export function photosBetween(plan: GridPlan, top: number, bottom: number): [number, number] {
-  const ids = linesBetween(plan, top, bottom).flatMap((line) =>
-    line.pieces.flatMap((piece) => (piece.kind === 'photo' ? [piece.id] : [])),
-  );
-  return ids.length ? [ids[0], ids[ids.length - 1] + 1] : [0, 0];
+/** The first photo in a line that ends below `y`. This and `photoStartingFrom`
+ * run on every frame, so they allocate nothing. */
+export function photoEndingAfter(plan: GridPlan, y: number): number {
+  return photoFrom(plan, lineEndingAfter(plan, y));
 }
 
-/** The first index that `matches`, when all after it do too; else `count`. */
-function firstWhere(count: number, matches: (index: number) => boolean): number {
+/** The first photo in a line that starts at `y` or below it. */
+export function photoStartingFrom(plan: GridPlan, y: number): number {
+  return photoFrom(plan, lineStartingFrom(plan, y));
+}
+
+function photoFrom({ lines, photos }: GridPlan, line: number): number {
+  for (let at = line; at < lines.length; at++) {
+    for (const piece of lines[at].pieces) if (piece.kind === 'photo') return piece.id;
+  }
+  return photos.length;
+}
+
+function lineEndingAfter({ lines }: GridPlan, y: number): number {
   let low = 0;
-  let high = count;
+  let high = lines.length;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if (matches(middle)) high = middle;
+    if (lines[middle].bottom > y) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
+function lineStartingFrom({ lines }: GridPlan, y: number): number {
+  let low = 0;
+  let high = lines.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (lines[middle].top >= y) high = middle;
     else low = middle + 1;
   }
   return low;
