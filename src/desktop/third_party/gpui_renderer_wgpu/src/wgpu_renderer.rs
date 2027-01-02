@@ -1430,6 +1430,9 @@ impl WgpuRendererCore {
         // rely on.
         debug_assert_eq!(instance_bindings.quads.first_instance, 0);
 
+        // Broadcom V3DV can leave out content when a frame's uploads share its submission.
+        self.resources().queue.submit(std::iter::empty());
+
         let mut encoder =
             self.resources()
                 .device
