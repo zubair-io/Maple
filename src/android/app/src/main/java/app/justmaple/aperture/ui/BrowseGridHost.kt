@@ -22,8 +22,8 @@ import kotlinx.coroutines.withContext
 
 internal data class GridSize(val width: Float, val height: Float, val density: Float, val fontScale: Float)
 
-/** How far down a folder the reader was: [photo] stood [offset] dp below the top of the screen. */
-internal data class GridPosition(val photo: String, val offset: Float)
+/** Where the reader was: [photo], or the folder's top if none was on screen, stood [offset] dp below the screen's top. */
+internal data class GridPosition(val photo: String?, val offset: Float)
 
 /** Everything the grid shows. [plan] is null until the folder's photos have been looked at. */
 internal class GridContent(
@@ -182,7 +182,8 @@ internal class BrowseGridHost(
 
     private fun returnTo(position: GridPosition) {
         val id = plan.photos.indexOfFirst { it.uri.toString() == position.photo }
-        rect(id)?.let { NativeBridge.gridSetScroll(grid, it[1] - position.offset) }
+        val top = if (position.photo == null) 0f else rect(id)?.get(1) ?: return
+        NativeBridge.gridSetScroll(grid, top - position.offset)
     }
 
     private fun draw(next: IntArray) {
@@ -367,6 +368,7 @@ internal class BrowseGridHost(
         val top = NativeBridge.gridScroll(grid)
         val first = if (top > 0f) shown.firstOrNull { id -> rect(id)?.let { it[1] + it[3] > top } == true } else null
         position = first?.let { GridPosition(plan.photos[it].uri.toString(), checkNotNull(rect(it))[1] - top) }
+            ?: GridPosition(null, -top).takeIf { top > 0f }
         onPosition(position)
     }
 

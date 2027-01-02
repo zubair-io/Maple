@@ -282,7 +282,7 @@ private val HEADING_BESIDE = (44 + 2 * 18).sp
 
 private val FoldedSaver = listSaver<Set<String>, String>({ it.toList() }, { it.toSet() })
 
-private val PositionSaver = listSaver<GridPosition?, Any>(
+private val PositionSaver = listSaver<GridPosition?, Any?>(
     { it?.let { at -> listOf(at.photo, at.offset) }.orEmpty() },
-    { saved -> if (saved.isEmpty()) null else GridPosition(saved[0] as String, saved[1] as Float) },
+    { saved -> if (saved.isEmpty()) null else GridPosition(saved[0] as String?, saved[1] as Float) },
 )
