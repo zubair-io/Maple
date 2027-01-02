@@ -2,6 +2,8 @@ package app.justmaple.aperture.ui
 
 import android.view.SurfaceView
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableState
@@ -215,14 +217,14 @@ private fun FolderRows(
     }
 }
 
-/** The headings stand between the plan's lines, so they fade while a zoom has the photos anywhere else. */
+/** The headings stand between the plan's lines, so they are gone at once when a zoom moves the photos off them. */
 @Composable
 private fun Headings(
     headings: List<GridHeading>, host: BrowseGridHost, head: Float, height: Float, layout: BrowseLayout,
     onFold: (String) -> Unit,
 ) {
-    val seen by animateFloatAsState(if (host.placed) 1f else 0f)
-    if (!host.placed && seen == 0f) return
+    val seen by animateFloatAsState(if (host.placed) 1f else 0f, if (host.placed) spring() else snap())
+    if (!host.placed) return
     val tallest = headings.maxOfOrNull { it.height } ?: 0f
     for (index in rememberNear(host, height, headings to head, headings.size, { head + headings[it].y }, tallest)) {
         val heading = headings[index]

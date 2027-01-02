@@ -369,3 +369,22 @@ fn the_atlas_grows_no_further_than_the_device_allows() {
     let layers = AtlasShape::photos(160, 2880, 256).layers;
     assert_eq!(narrow_photos().grow(layers), None);
 }
+
+#[test]
+fn a_fling_after_a_small_pinch_keeps_the_photos_between_the_headings() {
+    let mut grid = phone(400);
+    grid.set_scroll(3000.0);
+    pinch(&mut grid, 1.05);
+    let mut placed = 0;
+    for _ in 0..90 {
+        grid.set_scroll(grid.scroll() + 40.0);
+        grid.advance(1.0 / 60.0);
+        if grid.is_placed() {
+            placed += 1;
+            let first = grid.shown_items().start;
+            let drawn = tiles(&grid)[0].rect[1] / 3.0;
+            assert!((drawn - screen_top(&grid, first)).abs() < 0.01);
+        }
+    }
+    assert!(placed > 0);
+}

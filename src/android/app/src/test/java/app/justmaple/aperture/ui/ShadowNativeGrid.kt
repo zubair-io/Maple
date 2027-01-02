@@ -1,12 +1,16 @@
 package app.justmaple.aperture.ui
 
+import android.view.Surface
 import app.justmaple.aperture.data.NativeBridge
 import java.nio.ByteBuffer
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.Resetter
 
-/** The Rust grid as far as the folder screen needs it: photos lie on their rects and scroll; nothing is drawn. */
+/**
+ * The Rust grid as far as the folder screen needs it: photos lie on their rects, twice as far down when zoomed, and
+ * scroll; nothing is drawn.
+ */
 @Implements(NativeBridge::class)
 class ShadowNativeGrid {
     @Implementation fun createRenderer() = 1L
@@ -14,6 +18,10 @@ class ShadowNativeGrid {
     @Implementation fun gridOpen(renderer: Long, screenWidth: Float, screenHeight: Float): Long {
         reset()
         return 1L
+    }
+
+    @Implementation fun gridAttach(grid: Long, surface: Surface) {
+        check(!isLost) { "The graphics driver went away." }
     }
 
     @Implementation fun gridResize(grid: Long, width: Float, height: Float, density: Float) {
@@ -40,7 +48,7 @@ class ShadowNativeGrid {
     @Implementation fun gridContentHeight(grid: Long) = content()
     @Implementation fun gridScroll(grid: Long) = scroll
     @Implementation fun gridVisualScroll(grid: Long) = scroll
-    @Implementation fun gridIsPlaced(grid: Long) = true
+    @Implementation fun gridIsPlaced(grid: Long) = isPlaced
     @Implementation fun gridZoom(grid: Long) = zoom
     @Implementation fun gridSetZoom(grid: Long, next: Float) { zoom = next }
 
@@ -93,6 +101,9 @@ class ShadowNativeGrid {
     }
 
     companion object {
+        /** Attaching fails until the grid is opened anew. */
+        var isLost = false
+        var isPlaced = true
         var rects = FloatArray(0)
         var scroll = 0f
         var zoom = -1f
@@ -107,14 +118,17 @@ class ShadowNativeGrid {
         val reloaded = mutableListOf<Int>()
 
         private fun photos() = 0 until rects.size / 4
-        private fun top(id: Int) = head + rects[id * 4 + 1]
-        private fun content() = head + tall + inset
+        private fun stretch() = if (zoom < 0f) 1f else 2f
+        private fun top(id: Int) = head + rects[id * 4 + 1] * stretch()
+        private fun content() = head + tall * stretch() + inset
         private fun first() = photos().firstOrNull { top(it) + rects[it * 4 + 3] > scroll }
         private fun clamp() { scroll = scroll.coerceIn(0f, (content() - height).coerceAtLeast(0f)) }
 
         @JvmStatic
         @Resetter
         fun reset() {
+            isLost = false
+            isPlaced = true
             rects = FloatArray(0)
             scroll = 0f
             zoom = -1f
