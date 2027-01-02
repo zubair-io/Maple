@@ -92,6 +92,17 @@ def require_published(product):
     return app
 
 
+def is_untouched_first_draft(target, current):
+    # Partner Center opens an empty draft with every new flight, and msstore
+    # publish fills that draft instead of deleting it.
+    return (
+        "LastPublishedFlightSubmission" in target
+        and target["LastPublishedFlightSubmission"] is None
+        and current.get("Status") == "PendingCommit"
+        and current.get("FlightPackages") == []
+    )
+
+
 def wait_for_flight(product, flight):
     # The CLI's "poll" stops after CommitStarted. Wait for Partner Center
     # to clear the pending pointer before allowing publish to replace packages.
@@ -121,6 +132,8 @@ def wait_for_flight(product, flight):
             or current.get("Id") != pending["Id"]
         ):
             raise ValueError("Flight submission changed during preflight")
+        if is_untouched_first_draft(target, current):
+            return
         status = current.get("Status")
         if not isinstance(status, str) or status not in IN_PROGRESS:
             raise ValueError(
