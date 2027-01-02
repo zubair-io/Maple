@@ -13,6 +13,7 @@ import android.view.MotionEvent
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -108,8 +109,13 @@ internal class GridScreen(private val scenario: ActivityScenario<MainActivity>) 
         press(PointF(place.exactCenterX(), place.exactCenterY()))
     }
 
-    private fun button(name: String) = automation.rootInActiveWindow
-        ?.findAccessibilityNodeInfosByText(name)?.firstOrNull { it.contentDescription?.toString() == name }
+    /** Compose answers no search by text, so this looks through the screen. */
+    private fun button(name: String): AccessibilityNodeInfo? {
+        fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+            if (node.contentDescription?.toString() == name) node
+            else (0 until node.childCount).firstNotNullOfOrNull { node.getChild(it)?.let(::find) }
+        return automation.rootInActiveWindow?.let(::find)
+    }
 
     /** Two fingers move apart around [center], from [from] to [to] pixels away from it. */
     fun spread(center: PointF, from: Float, to: Float) {
@@ -168,6 +174,8 @@ internal class GridScreen(private val scenario: ActivityScenario<MainActivity>) 
         fun onFolder(phone: Boolean, count: Int, use: GridScreen.() -> Unit) {
             val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
             forgetZoom()
+            // Without a touch yet, Android gives a photo the keyboard's focus and scrolls to it.
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
             try {
                 if (phone) {
                     shell("wm size 824x1784")

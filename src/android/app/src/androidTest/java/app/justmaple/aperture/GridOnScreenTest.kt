@@ -88,13 +88,12 @@ class GridOnScreenTest {
 
     private fun GridScreen.turnAndBack(level: String) {
         val start = photos()
-        for (rotation in listOf(UiAutomation.ROTATION_FREEZE_90, UiAutomation.ROTATION_FREEZE_0)) {
-            val before = photos().keys
-            turn(rotation)
-            val after = photos().keys
-            assertTrue("$level: $before, turned: $after", before.first() in after)
-        }
-        val moved = photos().mapNotNull { (name, place) -> start[name]?.let { abs(it.y - place.y) } }.max()
+        turn(UiAutomation.ROTATION_FREEZE_90)
+        assertTrue("$level: ${start.keys}, turned: ${photos().keys}", start.keys.first() in photos())
+        turn(UiAutomation.ROTATION_FREEZE_0)
+        val back = photos()
+        assertEquals("$level: turned back", start.keys, back.keys)
+        val moved = start.maxOf { (name, place) -> abs(back.getValue(name).y - place.y) }
         assertTrue("$level: turned back, the photos lie $moved pixels off", moved <= 2f)
     }
 
