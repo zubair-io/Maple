@@ -386,6 +386,8 @@ internal class BrowseGridHost(
             if (grid == 0L) return
             NativeBridge.gridAttach(grid, holder.surface)
         }
+        // Another app or computer may have edited the photos while the grid was away.
+        NativeBridge.gridRecheck(grid)
         labels.draw(grid)
         NativeBridge.gridRender(grid)
         wake()

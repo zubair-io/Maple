@@ -493,7 +493,9 @@ fallback. On Android 10/11, which can't decode AVIF, the core decodes the bounde
 into the displayed bitmap and nothing private is written; the other formats, and
 every format on later versions, use the system decoder.
 Single-file imports retain private caching, and cloud derivatives retain their
-conditional authenticated HTTP cache. `PhotoLibrary.kt` owns the following state:
+conditional authenticated HTTP cache. The folder grid keeps its decoded tiles while it is off
+screen; when it comes back they show at once and are all loaded again through these checks, so
+an edit made elsewhere appears (`BrowseGridHost.surfaceCreated`). `PhotoLibrary.kt` owns the following state:
 
 | Cache                           | Key / identity                                                                                                                                                                                                  | Invalidation / bound                                                                                                                                                                                                                                                                                                                                                                                               |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

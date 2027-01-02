@@ -118,6 +118,25 @@ class PhotoGridTest {
         assertEquals(place, ShadowNativeGrid.scroll, .5f)
     }
 
+    private fun comeBack() {
+        val holder = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SurfaceHolder::class.java)) { _, _, _ ->
+            Surface(SurfaceTexture(0))
+        } as SurfaceHolder
+        compose.runOnIdle {
+            BrowseGridHosts.host(RuntimeEnvironment.getApplication(), model.library.tiles, 360f, 640f).surfaceCreated(holder)
+        }
+    }
+
+    @Test
+    fun photosAreLookedAtAgainWhenTheGridComesBack() {
+        show(folder("Portfolio", 3))
+        compose.waitForIdle()
+        ShadowNativeGrid.asked.clear()
+
+        comeBack()
+        compose.waitUntil(10_000) { compose.runOnIdle { ShadowNativeGrid.asked.toSet() == setOf(0, 1, 2) } }
+    }
+
     @Test
     fun aZoomedGridComesBackToTheSamePhotoWhenTheGraphicsDriverWentAway() {
         RuntimeEnvironment.getApplication().getSharedPreferences("browse-grid", 0).edit().putFloat("zoom", 9f).commit()
@@ -127,12 +146,7 @@ class PhotoGridTest {
         assertTrue(place > 0f)
 
         ShadowNativeGrid.isLost = true
-        val holder = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SurfaceHolder::class.java)) { _, _, _ ->
-            Surface(SurfaceTexture(0))
-        } as SurfaceHolder
-        compose.runOnIdle {
-            BrowseGridHosts.host(RuntimeEnvironment.getApplication(), model.library.tiles, 360f, 640f).surfaceCreated(holder)
-        }
+        comeBack()
         compose.waitForIdle()
         assertFalse(ShadowNativeGrid.isLost)
         assertEquals(place, ShadowNativeGrid.scroll, .5f)
