@@ -410,7 +410,7 @@ impl Browser {
                     .flex()
                     .flex_col()
                     .child(body)
-                    .children(self.selection_bar(cx))
+                    .children(self.selection_bar(self.photos_pane_width(window), cx))
                     .children(self.error_banner(cx)),
             )
             .children(self.context_menu(cx))

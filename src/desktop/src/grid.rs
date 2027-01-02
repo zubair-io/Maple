@@ -69,7 +69,8 @@ const CHECKED_INSET: f32 = 10.0;
 /// How far past the window's edges rows are built, so a fast scroll finds them drawn.
 const OVERDRAW: f32 = 400.0;
 impl Browser {
-    pub(crate) fn grid(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    /// What the sidebar or the Inspect panel leaves of the window for the photos.
+    pub(crate) fn photos_pane_width(&self, window: &Window) -> f32 {
         let beside = if self.inspecting() {
             crate::inspect::WIDTH
         } else if self.sidebar_shown(window) {
@@ -77,11 +78,14 @@ impl Browser {
         } else {
             0.0
         };
+        f32::from(window.viewport_size().width) - beside
+    }
+
+    pub(crate) fn grid(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let gutter = self.day_gutter(window);
         self.day_gutter_shown = gutter;
         let gutter_width = if gutter { GUTTER } else { 0.0 };
-        self.grid_width =
-            f32::from(window.viewport_size().width) - beside - PADDING * 2.0 - gutter_width;
+        self.grid_width = self.photos_pane_width(window) - PADDING * 2.0 - gutter_width;
         let listing = self.grid_menu.list;
         self.drive_bench(window, cx);
         let now = Instant::now();
