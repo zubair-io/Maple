@@ -56,6 +56,7 @@ class PhotoLibrary(
     private val context: Context,
     clock: () -> Long = SystemClock::elapsedRealtime,
 ) {
+    private val photoCounts = ConcurrentHashMap<String, Int>()
 
     private val preferences = context.getSharedPreferences("maple-library", Context.MODE_PRIVATE)
     internal val local = LocalDocuments(context, clock)
@@ -124,6 +125,11 @@ class PhotoLibrary(
     /** How many photos the folder itself shows, without touching the open folder's listing. */
     suspend fun photoCount(folder: Uri): Int =
         withContext(Dispatchers.IO) { photosIn(folder, local.recent(folder)).size }
+            .also { photoCounts[folder.toString()] = it }
+
+    /** What [photoCount] last found in those of [folders] that were counted. */
+    fun knownPhotoCounts(folders: List<Folder>): Map<String, Int> =
+        buildMap { for (folder in folders) folder.uri.toString().let { uri -> photoCounts[uri]?.let { put(uri, it) } } }
 
     suspend fun folders(folder: Uri): List<Folder> = withContext(Dispatchers.IO) { local.folders(folder) }
 

@@ -2,16 +2,20 @@ package app.justmaple.aperture.ui
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Bitmap
 import android.view.SurfaceHolder
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import app.justmaple.aperture.data.NativeBridge
 import app.justmaple.aperture.data.Photo
 import app.justmaple.aperture.data.ThumbnailTiles
 import app.justmaple.aperture.data.wantedPhotos
+import java.nio.ByteBuffer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -103,6 +107,13 @@ internal class BrowseGridHost(
     var isStill by mutableStateOf(true)
         private set
 
+    /** What the surface is about to show, to lie over it until its first frame is on screen. */
+    var standIn by mutableStateOf<ImageBitmap?>(null)
+        private set
+    private var isAttached = false
+    private var isDrawn = false
+    private var framesOnScreen = 0
+
     /** Why this device can't draw photos, if it can't. */
     var failure by mutableStateOf<String?>(null)
         private set
@@ -148,7 +159,23 @@ internal class BrowseGridHost(
         revise(next.revisions)
         publish()
         if (isReplanned || next.size != before?.size || next.head != before.head) settle()
+        if (!isAttached && standIn == null && (next.plan != null || plan !== BrowseGridPlan.EMPTY)) standIn = picture()
         wake()
+    }
+
+    private fun picture(): ImageBitmap? {
+        labels.draw(grid)
+        val size = NativeBridge.gridSize(grid)
+        val (width, height) = (size ushr 32).toInt() to size.toInt()
+        if (width <= 1 || height <= 1) return null
+        val pixels = ByteBuffer.allocateDirect(width * height * 4)
+        try {
+            NativeBridge.gridDrawInto(grid, pixels)
+        } catch (_: IllegalStateException) {
+            return null
+        }
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            .apply { copyPixelsFromBuffer(pixels) }.asImageBitmap()
     }
 
     private fun open(): Boolean {
@@ -287,7 +314,12 @@ internal class BrowseGridHost(
         wholes.update(grid, scope, plan.photos::getOrNull) { revisions[it.uri.toString()] }
         val isDrawingLabels = labels.draw(grid)
         if (wholes.isWaiting || isDrawingLabels) quietFrames = 0
-        NativeBridge.gridRender(grid)
+        if (NativeBridge.gridRender(grid)) isDrawn = true
+        if (standIn != null && isDrawn) {
+            quietFrames = 0
+            framesOnScreen += 1
+            if (framesOnScreen > STAND_IN_FRAMES) standIn = null
+        }
         publish()
     }
 
@@ -391,7 +423,9 @@ internal class BrowseGridHost(
         // Another app or computer may have edited the photos while the grid was away.
         NativeBridge.gridRecheck(grid)
         labels.draw(grid)
-        NativeBridge.gridRender(grid)
+        isDrawn = NativeBridge.gridRender(grid)
+        isAttached = true
+        framesOnScreen = 0
         wake()
     }
 
@@ -405,6 +439,9 @@ internal class BrowseGridHost(
         wholes.stopAll()
         tiles.want(emptyList())
         wanted = IntRange.EMPTY
+        isAttached = false
+        isDrawn = false
+        standIn = null
         if (grid == 0L) return
         NativeBridge.gridSetPull(grid, 0f)
         NativeBridge.gridDetach(grid)
@@ -426,6 +463,8 @@ internal class BrowseGridHost(
         const val BASE_ZOOM = -1f
         private const val FRAME_INSET = 5f
         private const val QUIET_FRAMES = 6
+        /** The compositor shows a finished frame a refresh or two later. */
+        private const val STAND_IN_FRAMES = 3
         private const val NODE_MARGIN = 8
         private const val MOST_NODES = 120
     }

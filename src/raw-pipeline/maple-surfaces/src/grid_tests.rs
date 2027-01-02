@@ -205,7 +205,7 @@ fn cancelled_loads_are_asked_for_again_and_loaded_tiles_are_kept() {
 }
 
 #[test]
-fn a_reloaded_tile_is_asked_for_again() {
+fn a_reloaded_tile_is_asked_for_again_and_keeps_its_picture() {
     let mut grid = grid(1_000);
     let first = grid.next_request().expect("a tile is wanted");
     assert!(grid.deliver(first).is_some());
@@ -218,7 +218,9 @@ fn a_reloaded_tile_is_asked_for_again() {
     grid.reload(first);
 
     assert_eq!(grid.next_request(), Some(first));
-    assert_eq!(instances(&grid)[first as usize].kind, KIND_LOADING);
+    assert_eq!(instances(&grid)[first as usize].kind, KIND_IMAGE);
+    assert!(grid.deliver(first).is_some());
+    assert_eq!(grid.next_request(), None);
 }
 
 #[test]

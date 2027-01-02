@@ -205,7 +205,12 @@ object NativeBridge {
     external fun gridReload(grid: Long, id: Int)
     /** Every photo is asked for again and keeps its picture until the new one is here. */
     external fun gridRecheck(grid: Long)
-    external fun gridRender(grid: Long)
+    /** Whether it drew into the surface. */
+    external fun gridRender(grid: Long): Boolean
+    /** Width in pixels in the upper half, height in the lower. */
+    external fun gridSize(grid: Long): Long
+    /** What the surface would show, into a direct buffer of RGBA at [gridSize]. */
+    external fun gridDrawInto(grid: Long, pixels: java.nio.ByteBuffer)
 
     /** Pinch to zoom on the grid (#6876): points in dp, times in seconds. See `grid_zoom.rs`. */
     external fun gridPinchBegin(grid: Long, x: Float, y: Float): Boolean

@@ -7,6 +7,7 @@ use maple_surfaces::atlas::AtlasShape;
 use maple_surfaces::grid::{slots_needed, GridModel, TileInstance};
 use maple_surfaces::layout::Spacing;
 use maple_surfaces::marks::Mark;
+use maple_surfaces::picture::draw_picture;
 use maple_surfaces::places::Places;
 use maple_surfaces::render::GridRenderer;
 use maple_surfaces::zoom::Rect;
@@ -184,6 +185,24 @@ impl AndroidGrid {
         let (device, queue) = (&self.ctx.device, &self.ctx.queue);
         self.model.set_mark(number, mark)
             && self.renderer.upload_mark(device, queue, number, mark, rgba)
+    }
+
+    /// Width and height in device pixels.
+    pub fn size(&self) -> (u32, u32) {
+        (self.config.width, self.config.height)
+    }
+
+    /// Draws into `pixels`, RGBA8 of [`Self::size`], instead of a window.
+    pub fn draw_into(&mut self, pixels: &mut [u8]) -> Result<(), String> {
+        self.model.fill_instances(&mut self.tiles);
+        draw_picture(
+            &mut self.renderer,
+            (&self.ctx.device, &self.ctx.queue),
+            (self.config.width, self.config.height),
+            self.model.scale(),
+            &self.tiles,
+            pixels,
+        )
     }
 
     /// Draws if anything changed; returns whether it drew. A window that isn't

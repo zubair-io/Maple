@@ -17,6 +17,8 @@ pub mod grid;
 pub mod labels;
 pub mod layout;
 pub mod marks;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod picture;
 pub mod places;
 pub mod render;
 pub mod theme;

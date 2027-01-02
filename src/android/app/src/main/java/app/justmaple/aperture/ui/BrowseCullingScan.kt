@@ -21,6 +21,11 @@ internal class BrowseCullingScan(private val library: PhotoLibrary) {
 
     private val known = ConcurrentHashMap<String, Known>()
 
+    /** What the last scan found, or nothing while any of [photos] hasn't been looked at. */
+    fun known(photos: List<Photo>): Map<String, PhotoCulling> {
+        return photos.associate { it.uri.toString() to (known[it.uri.toString()] ?: return emptyMap()).culling }
+    }
+
     suspend fun scan(photos: List<Photo>): Map<String, PhotoCulling> {
         known.keys.retainAll(photos.mapTo(HashSet()) { it.uri.toString() })
         library.scanSidecars(photos, { known[it.uri.toString()]?.stamp }) { photo, scanned ->
@@ -41,7 +46,7 @@ internal fun rememberBrowseCulling(
     documentLoaded: Boolean,
     marksWritten: Int,
 ): Map<String, PhotoCulling> {
-    var scanned by remember { mutableStateOf(emptyMap<String, PhotoCulling>()) }
+    var scanned by remember { mutableStateOf(scan.known(photos)) }
     LaunchedEffect(photos, selected?.uri, marksWritten) { scanned = withContext(Dispatchers.IO) { scan.scan(photos) } }
     return remember(scanned, selected?.uri, document, documentLoaded) {
         val key = selected?.uri?.toString()

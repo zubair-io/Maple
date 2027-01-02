@@ -18,7 +18,7 @@ import kotlinx.coroutines.CancellationException
 /** Photos directly in each of [folders], as they are counted; a folder that can't be read stays out. */
 @Composable
 internal fun rememberFolderCounts(library: PhotoLibrary, folders: List<Folder>): Map<String, Int> {
-    var counts by remember(folders) { mutableStateOf(emptyMap<String, Int>()) }
+    var counts by remember(folders) { mutableStateOf(library.knownPhotoCounts(folders)) }
     LaunchedEffect(folders) {
         for (folder in folders)
             try {

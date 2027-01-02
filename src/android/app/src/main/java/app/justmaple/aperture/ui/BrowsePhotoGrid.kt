@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -122,6 +123,7 @@ internal fun PhotoGrid(
         if (selection.active) toggle(photo) else model.openFromBrowse(photo, host.photos)
     }
     AndroidView({ SurfaceView(it).apply { holder.addCallback(host) } }, Modifier.fillMaxSize())
+    Spacer(Modifier.fillMaxSize().drawBehind { host.standIn?.let { drawImage(it) } })
     GridTouch(host, open, toggle) {
         FolderTiles(folders, tiles, host, tall, model::browse)
         Headings(plan?.headings.orEmpty(), host, head, tall, layout) { id ->
