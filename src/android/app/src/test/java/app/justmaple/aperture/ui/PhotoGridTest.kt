@@ -1,6 +1,9 @@
 package app.justmaple.aperture.ui
 
+import android.graphics.SurfaceTexture
 import android.net.Uri
+import android.view.Surface
+import android.view.SurfaceHolder
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +18,7 @@ import app.justmaple.aperture.data.NATIVE_BRIDGE
 import app.justmaple.aperture.data.Photo
 import app.justmaple.aperture.data.PhotoLibrary
 import app.justmaple.aperture.data.XmpDocument
+import java.lang.reflect.Proxy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -109,6 +113,49 @@ class PhotoGridTest {
         process.emulateSavedInstanceStateRestore()
         awaitPhoto("090.dng")
         assertEquals(place, ShadowNativeGrid.scroll, .5f)
+    }
+
+    @Test
+    fun aZoomedGridComesBackToTheSamePhotoWhenTheGraphicsDriverWentAway() {
+        RuntimeEnvironment.getApplication().getSharedPreferences("browse-grid", 0).edit().putFloat("zoom", 9f).commit()
+        show(folder("Portfolio", 200))
+        scrollTo(90)
+        val place = ShadowNativeGrid.scroll
+        assertTrue(place > 0f)
+
+        ShadowNativeGrid.isLost = true
+        val holder = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SurfaceHolder::class.java)) { _, _, _ ->
+            Surface(SurfaceTexture(0))
+        } as SurfaceHolder
+        compose.runOnIdle {
+            BrowseGridHosts.host(RuntimeEnvironment.getApplication(), model.library.tiles, 360f, 640f).surfaceCreated(holder)
+        }
+        compose.waitForIdle()
+        assertFalse(ShadowNativeGrid.isLost)
+        assertEquals(place, ShadowNativeGrid.scroll, .5f)
+    }
+
+    @Test
+    fun headingsAreGoneAsSoonAsAZoomMovesThePhotos() {
+        show(folder("Portfolio", 40))
+        fun headings() = compose.onAllNodes(isHeading() and hasContentDescription("No date, 40 photos")).fetchSemanticsNodes().size
+        compose.waitUntil(10_000) { headings() == 1 }
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            ShadowNativeGrid.isPlaced = false
+            BrowseGridHosts.current?.scrollBy(1f)
+        }
+        compose.mainClock.advanceTimeBy(32)
+        assertEquals(0, headings())
+
+        compose.mainClock.autoAdvance = true
+        compose.runOnUiThread {
+            ShadowNativeGrid.isPlaced = true
+            BrowseGridHosts.current?.scrollBy(-1f)
+        }
+        compose.waitForIdle()
+        assertEquals(1, headings())
     }
 
     @Test

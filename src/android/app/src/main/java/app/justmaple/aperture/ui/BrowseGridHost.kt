@@ -128,13 +128,13 @@ internal class BrowseGridHost(
         val isReplanned = planned !== plan || !isSameFolder
         if (!isSameFolder) returning = next.start ?: position.takeIf { plan === BrowseGridPlan.EMPTY }
         if (isReplanned) place(planned, isSameFolder)
-        if (next.plan != null) {
-            returning?.let(::returnTo)
-            returning = null
-        }
         if (next.zoom != zoomed) {
             zoomed = next.zoom
             NativeBridge.gridSetZoom(grid, zoomed)
+        }
+        if (next.plan != null) {
+            returning?.let(::returnTo)
+            returning = null
         }
         if (next.plan != null) draw(next.looks)
         revise(next.revisions)
