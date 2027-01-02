@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use super::zooming::Wish;
 use super::GridModel;
 use crate::marks::Mark;
 use crate::marks::TileLook;
@@ -10,11 +9,12 @@ use crate::marks::MOST_MARKS;
 use crate::places::Places;
 use crate::zoom::Rect;
 
-/// A photo on screen, and how far its top is below the viewport's.
+/// A photo on screen, its height, and how far its top is below the viewport's.
 #[derive(Debug, Clone, Copy)]
-struct Held {
+pub(super) struct Held {
     id: u32,
     top: f32,
+    height: f32,
 }
 
 impl GridModel {
@@ -44,14 +44,11 @@ impl GridModel {
             return;
         }
         let held = self.held(Some);
-        let is_base = matches!(self.zoom.wish, Wish::Base);
         self.places = Some(Arc::new(places));
         self.relevel(self.layout.width, self.layout.height);
         self.zoom.stop();
         self.start_over_rows();
-        if is_base {
-            self.hold(held);
-        }
+        self.hold(held);
     }
 
     /// Room above the photos for what the host scrolls with them. The photos
@@ -78,7 +75,7 @@ impl GridModel {
 
     /// The topmost photo on screen that `place` still has an id for; none
     /// while the grid is at its top, where it stays.
-    fn held(&self, place: impl Fn(u32) -> Option<u32>) -> Option<Held> {
+    pub(super) fn held(&self, place: impl Fn(u32) -> Option<u32>) -> Option<Held> {
         if self.scroll <= 0.0 || self.zoom.is_pinching() {
             return None;
         }
@@ -92,16 +89,24 @@ impl GridModel {
                 Some(Held {
                     id: place(id)?,
                     top: self.layout.origin(id, self.count).1 - self.scroll,
+                    height: self.layout.size(id, self.count).1,
                 })
             })
     }
 
-    fn hold(&mut self, held: Option<Held>) {
+    /// Scrolls a photo back to where it was; one cut off at the top stays cut
+    /// at the same place in its picture.
+    pub(super) fn hold(&mut self, held: Option<Held>) {
         let Some(held) = held.filter(|held| held.id < self.count) else {
             return;
         };
         let top = self.layout.origin(held.id, self.count).1;
-        let scroll = (top - held.top).clamp(0.0, self.layout.max_scroll(self.count));
+        let grown = if held.top < 0.0 {
+            self.layout.size(held.id, self.count).1 / held.height
+        } else {
+            1.0
+        };
+        let scroll = (top - held.top * grown).clamp(0.0, self.layout.max_scroll(self.count));
         self.moved = true;
         if scroll != self.scroll {
             self.scroll = scroll;

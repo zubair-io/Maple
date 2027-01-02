@@ -165,6 +165,28 @@ fn a_taller_head_and_other_places_keep_the_photo_on_screen() {
 }
 
 #[test]
+fn turning_the_device_keeps_the_photo_on_screen_at_every_zoom() {
+    for zoom in [0.0, -1.0, 5.0, 9.0] {
+        let mut grid = phone(400);
+        grid.set_zoom(zoom);
+        let top = grid.rect(90).unwrap();
+        grid.set_scroll(top.y + top.height / 2.0);
+        let upright = grid.zoom();
+
+        grid.set_viewport(HEIGHT, WIDTH, 3.0);
+        grid.set_places(places(400, 240.0));
+        grid.set_head(HEAD / 2.0);
+
+        assert!(grid.take_moved());
+        let turned = grid.rect(90).unwrap();
+        let middle = turned.y + turned.height / 2.0 - grid.scroll();
+        // Squares share a row with others, which the photo may trade places with.
+        let slack = if zoom > 0.0 { turned.height + GAP } else { 1.0 };
+        assert!(middle.abs() < slack, "{middle} at zoom {upright}");
+    }
+}
+
+#[test]
 fn starting_and_ending_a_pinch_in_place_moves_nothing() {
     let mut grid = phone(400);
     grid.set_scroll(5_000.0);

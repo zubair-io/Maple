@@ -236,6 +236,7 @@ impl GridModel {
         if (width, height, scale) == (self.layout.width, self.layout.height, self.scale) {
             return;
         }
+        let held = self.held(Some).filter(|_| self.places.is_some());
         self.scale = scale;
         self.relevel(width, height);
         self.labels.fit(height, scale);
@@ -246,17 +247,20 @@ impl GridModel {
         self.scroll = self.scroll.clamp(0.0, self.layout.max_scroll(self.count));
         self.shown_rows = 0..0;
         self.refresh();
+        self.hold(held);
     }
 
     /// How photo tiles sit in the grid. A fixed column count is capped at
     /// what the atlas can hold on screen at once.
     pub fn set_spacing(&mut self, spacing: Spacing) {
+        let held = self.held(Some).filter(|_| self.places.is_some());
         self.spacing = spacing;
         self.relevel(self.layout.width, self.layout.height);
         self.scroll = self.scroll.clamp(0.0, self.layout.max_scroll(self.count));
         self.shown_rows = 0..0;
         self.dirty = true;
         self.refresh();
+        self.hold(held);
     }
 
     /// The viewport size in device pixels.
