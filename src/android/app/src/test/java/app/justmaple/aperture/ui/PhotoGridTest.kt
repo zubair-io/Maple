@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import app.justmaple.aperture.MapleState
 import app.justmaple.aperture.MapleViewModel
+import app.justmaple.aperture.data.CountingTree
 import app.justmaple.aperture.data.Folder
 import app.justmaple.aperture.data.NATIVE_BRIDGE
 import app.justmaple.aperture.data.Photo
@@ -31,7 +32,9 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -42,6 +45,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36], qualifiers = "w360dp-h640dp-mdpi", instrumentedPackages = [NATIVE_BRIDGE], shadows = [ShadowNativeGrid::class])
 class PhotoGridTest {
     @get:Rule val compose = createComposeRule()
+    @get:Rule val temporary = TemporaryFolder()
     private lateinit var model: MapleViewModel
     private var state by mutableStateOf(MapleState())
     private var mounted by mutableStateOf(true)
@@ -195,6 +199,24 @@ class PhotoGridTest {
         compose.onNode(isHeading() and hasContentDescription("No date, 40 photos")).performClick()
         compose.waitUntil(10_000) { compose.runOnIdle { ShadowNativeGrid.labels.last().let { it != heading && it in ShadowNativeGrid.labelPictures } } }
         assertEquals(tile, ShadowNativeGrid.labels.first())
+    }
+
+    @Test
+    fun aFoldersTileIsDrawnAgainOnceItsPhotosAreCounted() {
+        CountingTree.resetFlags()
+        CountingTree.directory = temporary.root
+        Robolectric.setupContentProvider(CountingTree::class.java, CountingTree.AUTHORITY)
+        listOf("1.dng", "2.dng").forEach(temporary::newFile)
+        val gate = CountingTree.Gate(CountingTree.ROOT)
+        CountingTree.listingGate = gate
+        show(folder("Portfolio", 3, listOf(Folder(CountingTree.folder, "Trip"))))
+        compose.waitForIdle()
+        val uncounted = ShadowNativeGrid.labels.first()
+
+        gate.release.countDown()
+        compose.waitUntil(10_000) {
+            compose.runOnIdle { ShadowNativeGrid.labels.first().let { it != uncounted && it in ShadowNativeGrid.labelPictures } }
+        }
     }
 
     private fun hasInk(picture: Bitmap) =
