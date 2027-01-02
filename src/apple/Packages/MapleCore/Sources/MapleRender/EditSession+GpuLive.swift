@@ -166,18 +166,25 @@ extension EditSession {
       return false
     }
 
-    // Local adjustments (#355): raw-core evaluates masks in FULL-FRAME
-    // normalized coordinates and the CPU refine / export apply the crop
-    // AFTER the chain, but `decoded` arrives here already cropped and
-    // straightened (#1617), so the wgpu chain's (x, y) are crop-normalized.
-    // Re-express every layer through the crop's affine so the live canvas
-    // places each mask exactly where the refine and the export do. An
-    // identity `appliedCrop` passes the stack through untouched.
-    let frame = MaskAffine.cropToFullFrame(appliedCrop, nativeSize: nativeImageSize)
-    let m = await renderModel(remappedThrough: frame)
+    // `decoded` is the whole frame. A cropped photo uploads the kept part of
+    // it plus the filters' margin (#6936), so masks stay where they are
+    // authored: in full-frame coordinates (#355).
+    let m = renderModel
     let pipeline = self.pipeline
+    let uploadIdentity = GpuUploadIdentity(decodeGeneration: decodeGeneration, crop: appliedCrop)
+    let cutRequest = GpuCutRequest(
+      crop: appliedCrop, decoded: decoded.extent.size, nativeSize: nativeImageSize,
+      targetSize: targetSize, model: m)
+    // A tick on an upload that serves it asks raw-core for nothing.
+    let servedCut = cutRequest.flatMap {
+      driver.isOpen(covering: $0, identity: uploadIdentity) ? driver.uploadedCut : nil
+    }
+    let cut = servedCut ?? cutRequest?.cut()
 
-    let dims = Self.gpuTargetDims(for: decoded, targetSize: targetSize, pipeline: pipeline)
+    let dims =
+      cutRequest == nil
+      ? Self.gpuTargetDims(for: decoded, targetSize: targetSize, pipeline: pipeline)
+      : cut.map { (width: $0.size.x, height: $0.size.y) }
     guard let dims else {
       editSessionLogger.notice(
         "GPU-TRACE reject nil-dims decoded.extent=\(decoded.extent.width)x\(decoded.extent.height) target=\(targetSize.map { "\($0.width)x\($0.height)" } ?? "nil")"
@@ -194,21 +201,28 @@ extension EditSession {
       guard gen == (await renderActor.currentGeneration()), !Task.isCancelled else { return true }
     }
     guard !Task.isCancelled else { return true }
+    let uploadFrame = cut?.frame ?? SIMD2(dims.width, dims.height)
     let uploadNrSamplingScale = NoiseSamplingScale.reduced(
       nrSamplingScale, from: decoded.extent.size,
-      to: CGSize(width: dims.width, height: dims.height))
-    let uploadIdentity = GpuUploadIdentity(decodeGeneration: decodeGeneration, crop: appliedCrop)
-    if !driver.isOpen(coveringWidth: dims.width, height: dims.height, identity: uploadIdentity) {
+      to: CGSize(width: uploadFrame.x, height: uploadFrame.y))
+    let uploadOrigin = cut.map { SIMD2(Int32($0.origin.x), Int32($0.origin.y)) } ?? .zero
+    let isServed =
+      cut == nil
+      ? driver.isOpen(coveringWidth: dims.width, height: dims.height, identity: uploadIdentity)
+      : servedCut != nil
+    if !isServed {
       do {
         try await driver.open(
           width: dims.width, height: dims.height,
           inputShape: inputShape, identity: uploadIdentity,
           noiseProfile: noiseProfile, iso: iso, whitesAnchorEv: whitesAnchorEv,
-          nrSamplingScale: uploadNrSamplingScale, nrGridOrigin: nrGridOrigin,
-          filmCrop: frame, wbFrame: resolvedIsRaw ? wbFrame : nil
+          nrSamplingScale: uploadNrSamplingScale, nrGridOrigin: nrGridOrigin &+ uploadOrigin,
+          cut: cut, wbFrame: resolvedIsRaw ? wbFrame : nil
         ) {
           try Task.checkCancellation()
-          guard let buf = pipeline.sceneLinearFloats(from: decoded, targetSize: targetSize) else {
+          let upload = cut?.image(of: decoded) ?? decoded
+          let uploadTarget = cut == nil ? targetSize : nil
+          guard let buf = pipeline.sceneLinearFloats(from: upload, targetSize: uploadTarget) else {
             throw GpuLiveError(message: "GPU pixel readback failed")
           }
           try Task.checkCancellation()

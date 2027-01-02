@@ -107,11 +107,9 @@ extension EditSession {
     // output at possibly-unchanged dims, so identity must fold it in
     // rather than relying on dims alone.
     let appliedCrop = applyCrop ? crop : Crop.identity
-    // #1617: the GPU live present crops the decoded scene-linear buffer
-    // itself (a geometry op before the f32 readback), so it opens the
-    // session at the CROPPED dims and needs the un-upscaled canvas target —
-    // the cropped buffer already IS the kept region. Capture it before the
-    // CPU-path upscale shadows `targetSize` just below. (#2143's
+    // #1617: the GPU live present shows only the kept part, so it needs the
+    // un-upscaled canvas target. Capture it before the CPU-path upscale
+    // shadows `targetSize` just below. (#2143's
     // delivered-extent caps are applied per-branch below, once the decode
     // extent is actually known — see `ImageEditPipeline.cappedToDelivered`
     // for why the ceiling can't be predicted up front.)
@@ -200,14 +198,11 @@ extension EditSession {
         // Returns false (CPU fallback) when off / no layer / non-RAW /
         // readback fails. See EditSession+GpuLive.swift.
         //
-        // #1617: crop the decoded scene-linear buffer before the GPU
-        // readback so the live session opens at the cropped dims and
-        // presents the kept region — the GPU path no longer forces the
-        // CPU path for cropped frames (#638 lifted). `gpuTargetSize` is
-        // the un-upscaled canvas target (the cropped buffer is already
-        // the kept region). The CPU fallback below still develops the
-        // full frame and trims via `CropImageStage.apply` when the
-        // present is declined (flag off / no layer / readback fail).
+        // #6936: the present takes the whole frame and uploads the kept
+        // part with its margin. `gpuTargetSize` is the canvas target of
+        // the kept part. The CPU fallback below develops the full frame
+        // and trims via `CropImageStage.apply` when the present is
+        // declined (flag off / no layer / readback fail).
         // #2143: bound both presentation targets at the DELIVERED
         // extent of the cached decode (`snapshot.rawResolution` — the
         // `decoded.extent.size` before canvas scaling, already
@@ -225,16 +220,12 @@ extension EditSession {
         let processTarget = targetSize.map {
           ImageEditPipeline.cappedToDelivered($0, delivered: delivered)
         }
-        let gpuCached =
-          applyCrop ? CropImageStage.apply(crop, to: cached, nativeSize: cropNativeSize) : cached
         if await presentViaGpuLive(
-          decoded: gpuCached, targetSize: gpuTarget, gen: gen,
+          decoded: cached, targetSize: gpuTarget, gen: gen,
           decodeGeneration: snapshot.decodeGeneration, appliedCrop: appliedCrop,
           noiseProfile: cachedNoiseProfile, iso: cachedISO, whitesAnchorEv: snapshot.whitesAnchorEv,
           nrSamplingScale: snapshot.nrSamplingScale,
-          nrGridOrigin: CropImageStage.nrGridOrigin(
-            frameOrigin: snapshot.nrGridOrigin, crop: crop, bufferSize: cached.extent.size,
-            nativeSize: cropNativeSize),
+          nrGridOrigin: snapshot.nrGridOrigin,
           wbFrame: cachedWbFrame
         ) {
           return
@@ -360,24 +351,18 @@ extension EditSession {
         }
         // wgpu live present on the fresh decode (epic #925, P4b-apple) —
         // same runtime-gated parallel path as the cached branch above.
-        // #1617: crop the decoded buffer before the GPU readback (as the
-        // cached branch) so cropped frames present on the GPU too.
-        let gpuDecoded =
-          applyCrop ? CropImageStage.apply(crop, to: decoded, nativeSize: cropNativeSize) : decoded
         // Read early (before the GPU present attempt below, #2342) —
         // both branches need the pair, and `presentViaGpuLive`
         // forwards it to `driver.open` on an actual (re-)open.
         let freshNoiseProfile = freshSnapshot.noiseProfile
         let (freshISO, freshWbFrame) = (freshSnapshot.iso, freshSnapshot.wbFrame)
         if await presentViaGpuLive(
-          decoded: gpuDecoded, targetSize: gpuTarget, gen: gen,
+          decoded: decoded, targetSize: gpuTarget, gen: gen,
           decodeGeneration: freshSnapshot.decodeGeneration, appliedCrop: appliedCrop,
           noiseProfile: freshNoiseProfile, iso: freshISO,
           whitesAnchorEv: freshSnapshot.whitesAnchorEv,
           nrSamplingScale: freshSnapshot.nrSamplingScale,
-          nrGridOrigin: CropImageStage.nrGridOrigin(
-            frameOrigin: freshSnapshot.nrGridOrigin, crop: crop,
-            bufferSize: decoded.extent.size, nativeSize: cropNativeSize),
+          nrGridOrigin: freshSnapshot.nrGridOrigin,
           wbFrame: freshWbFrame
         ) {
           return

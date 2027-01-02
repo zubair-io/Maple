@@ -89,24 +89,6 @@ final class MaskGroupTests: XCTestCase {
     XCTAssertEqual(LocalAdjustmentFlat.fromFlat(invalid, rasterDigests: [:]), [])
   }
 
-  func testCompositionSurvivesCropAndStraightenRemapping() throws {
-    let mask = try group(.subtract, opacity: 0.6, inverted: true)
-    let affine = MaskAffine.cropToFullFrame(
-      Crop(top: 0.1, left: 0.2, bottom: 0.8, right: 0.9, angle: 7),
-      nativeSize: CGSize(width: 6000, height: 4000))
-    let remapped = MaskRemap.remappedGeometry(
-      [LocalAdjustment(mask: mask, adjustments: PartialAdjustments())],
-      through: affine)[0].mask
-    for y in stride(from: 0.0, through: 1.0, by: 0.1) {
-      for x in stride(from: 0.0, through: 1.0, by: 0.1) {
-        let source = affine.apply(MaskPoint(x: x, y: y))
-        XCTAssertEqual(
-          MaskWeight.evaluate(remapped, x: x, y: y),
-          MaskWeight.evaluate(mask, x: source.x, y: source.y), accuracy: 1e-9)
-      }
-    }
-  }
-
   func testActualLightroomGroupsRoundTripThroughTemporarySidecars() throws {
     let root = try MaskGroupFixture.root()
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(

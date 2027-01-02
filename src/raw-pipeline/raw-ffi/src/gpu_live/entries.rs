@@ -51,7 +51,7 @@ pub unsafe extern "C" fn maple_gpu_live_render(
 
     // Panic barrier (#1079) — see `maple_gpu_live_open`.
     catch_panic_rc("gpu_live_render", || {
-        let inputs = match params::inputs_from_params(p) {
+        let inputs = match inner.inputs(p) {
             Ok(inputs) => inputs,
             Err(e) => {
                 set_last_error(format!("gpu_live_render: {e}"));
@@ -82,7 +82,8 @@ pub unsafe extern "C" fn maple_gpu_live_render(
         // REAL length check (#1079; was debug_assert_eq! only): a short buffer
         // here would under- or over-run the host's `3*w*h` allocation in release
         // builds. Bail with an rc instead of copying.
-        let expected = (inner.width as usize) * (inner.height as usize) * 3;
+        let (width, height) = inner.session.dims();
+        let expected = (width as usize) * (height as usize) * 3;
         if out.len() != expected {
             set_last_error(format!(
                 "gpu_live_render: internal: dither output len {} != expected {expected}",

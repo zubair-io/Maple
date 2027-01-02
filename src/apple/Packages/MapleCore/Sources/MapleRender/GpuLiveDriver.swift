@@ -82,6 +82,8 @@ public final class GpuLiveDriver {
   /// whose requested identity doesn't match this, even at covered dims,
   /// forces a re-open (see `GpuUploadIdentity`).
   var uploadedIdentity: GpuUploadIdentity?
+  /// The part of the frame the upload holds for a cropped photo (#6936).
+  var uploadedCut: GpuUploadCut?
   /// The capture decode's frame and creative stage for the uploaded pixels
   /// (#5377): every tick renders them through it, so it is set with them.
   package var uploadedWbFrame: WbSliderFrame?
@@ -229,18 +231,22 @@ public final class GpuLiveDriver {
     identity: GpuUploadIdentity, noiseProfile: [Float]? = nil, iso: UInt32 = 0,
     whitesAnchorEv: Float = .nan,
     nrSamplingScale: Float = 1,
-    nrGridOrigin: SIMD2<Int32> = .zero, filmCrop: MaskAffine = .identity,
+    nrGridOrigin: SIMD2<Int32> = .zero, cut: GpuUploadCut? = nil,
     wbFrame: WbSliderFrame? = nil,
     pixels: @escaping @Sendable () throws -> [Float]
   ) async throws {
     try Task.checkCancellation()
-    guard !isOpen(coveringWidth: width, height: height, identity: identity) else { return }
+    if let cut {
+      guard !isOpen(covering: cut.request, identity: identity) else { return }
+    } else {
+      guard !isOpen(coveringWidth: width, height: height, identity: identity) else { return }
+    }
     let exports = GpuUploadExports(
       noiseProfile: noiseProfile, iso: iso, whitesAnchorEv: whitesAnchorEv,
       nrSamplingScale: nrSamplingScale, nrGridOrigin: nrGridOrigin)
     if try await replaceUploadedImage(
       width: width, height: height, inputShape: inputShape, identity: identity,
-      exports: exports, wbFrame: wbFrame, pixels: pixels)
+      cut: cut, exports: exports, wbFrame: wbFrame, pixels: pixels)
     {
       return
     }
@@ -260,7 +266,7 @@ public final class GpuLiveDriver {
       let prepared = try GpuLiveSession(
         pixels: data, width: width, height: height, noiseProfile: noiseProfile, iso: iso,
         whitesAnchorEv: whitesAnchorEv, nrSamplingScale: nrSamplingScale,
-        nrGridOrigin: nrGridOrigin, filmCrop: filmCrop)
+        nrGridOrigin: nrGridOrigin, cut: cut)
       if Task.isCancelled {
         await prepared.close()
         throw CancellationError()
@@ -290,7 +296,8 @@ public final class GpuLiveDriver {
     }
     sessionPreparation = nil
     self.session = s
-    self.sessionDims = (width, height)
+    self.sessionDims = cut.map { ($0.shown.x, $0.shown.y) } ?? (width, height)
+    self.uploadedCut = cut
     self.uploadedIdentity = identity
     self.uploadedWbFrame = wbFrame
     self.autoProfileFit = nil
@@ -314,6 +321,7 @@ public final class GpuLiveDriver {
     sessionPreparation = nil
     session = nil
     sessionDims = nil
+    uploadedCut = nil
     uploadedIdentity = nil
     uploadedWbFrame = nil
     uploadedPrescale = nil
@@ -549,6 +557,11 @@ public final class GpuLiveDriver {
       openDims: sessionDims, uploadedIdentity: uploadedIdentity,
       requestWidth: width, requestHeight: height, requestIdentity: identity
     )
+  }
+
+  /// As `isOpen(coveringWidth:height:identity:)`, for a cropped photo's cut.
+  func isOpen(covering request: GpuCutRequest, identity: GpuUploadIdentity) -> Bool {
+    session != nil && uploadedIdentity == identity && uploadedCut?.request.covers(request) == true
   }
 
   /// The current session dims, if open.

@@ -106,7 +106,7 @@ pub unsafe extern "C" fn maple_gpu_present_chain(
             Ok(shared) => shared,
             Err(rc) => return rc,
         };
-        let inputs = match params::inputs_from_params(p) {
+        let inputs = match inner.inputs(p) {
             Ok(inputs) => inputs,
             Err(e) => {
                 set_last_error(format!("gpu_present_chain: {e}"));

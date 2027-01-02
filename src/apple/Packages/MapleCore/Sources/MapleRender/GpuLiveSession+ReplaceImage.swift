@@ -9,7 +9,7 @@ extension GpuLiveSession {
   /// Whether pixels with these dims and exports can replace the upload:
   /// nothing else the session was opened with may differ.
   func accepts(width: Int, height: Int, exports: GpuUploadExports) -> Bool {
-    handle != nil && width == self.width && height == self.height
+    handle != nil && SIMD2(width, height) == uploadDims
       && (exports.noiseProfile ?? []) == noiseProfile && exports.iso == iso
       && exports.whitesAnchorEv.bitPattern == whitesAnchorEv.bitPattern
       && exports.nrSamplingScale == nrSamplingScale && exports.nrGridOrigin == nrGridOrigin

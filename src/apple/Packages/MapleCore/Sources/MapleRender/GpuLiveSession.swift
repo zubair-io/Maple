@@ -74,6 +74,9 @@ public actor GpuLiveSession {
   var colorCurveBuffers = GpuColorCurveBuffers()
   public let width: Int
   public let height: Int
+  /// The size of the uploaded pixels: larger than the rendered one for a cut,
+  /// which also holds the margin the filters read.
+  let uploadDims: SIMD2<Int>
 
   /// Flat `(slope, offset)` pairs from the DNG NoiseProfile tag (#2342,
   /// finishes #1714 on Apple) — the same value `RenderActor+DecodedCache`
@@ -94,7 +97,6 @@ public actor GpuLiveSession {
   package let whitesAnchorEv: Float
   package let nrSamplingScale: Float
   /// The upload's chroma NR grid origin in the developed frame (#6246).
-  private let filmCrop: MaskAffine
   package let nrGridOrigin: SIMD2<Int32>
 
   /// The per-image Auto Profile artifacts (fit once via `fitAutoProfile`); `nil`
@@ -159,16 +161,16 @@ public actor GpuLiveSession {
     pixels: [Float], width: Int, height: Int, noiseProfile: [Float]? = nil, iso: UInt32 = 0,
     whitesAnchorEv: Float = .nan,
     nrSamplingScale: Float = 1,
-    nrGridOrigin: SIMD2<Int32> = .zero, filmCrop: MaskAffine = .identity
+    nrGridOrigin: SIMD2<Int32> = .zero, cut: GpuUploadCut? = nil
   ) throws {
-    self.width = width
-    self.height = height
+    self.width = cut?.shown.x ?? width
+    self.height = cut?.shown.y ?? height
+    self.uploadDims = SIMD2(width, height)
     self.noiseProfile = noiseProfile ?? []
     self.iso = iso
     self.whitesAnchorEv = whitesAnchorEv
     self.nrSamplingScale = nrSamplingScale
     self.nrGridOrigin = nrGridOrigin
-    self.filmCrop = filmCrop
     let expected = width * height * 4
     guard pixels.count == expected, width > 0, height > 0 else {
       throw GpuLiveError(
@@ -177,7 +179,11 @@ public actor GpuLiveSession {
     }
     var h = MapleGpuLiveSession()
     let rc = pixels.withUnsafeBufferPointer { buf in
-      maple_gpu_live_open(buf.baseAddress, UInt32(width), UInt32(height), &h)
+      guard let cut else {
+        return maple_gpu_live_open(buf.baseAddress, UInt32(width), UInt32(height), &h)
+      }
+      var (request, window) = (cut.request.ffi, cut.ffi)
+      return maple_gpu_live_open_window(buf.baseAddress, &request, &window, &h)
     }
     guard rc == 0 else {
       throw GpuLiveError(message: Self.lastError() ?? "maple_gpu_live_open rc=\(rc)")
@@ -322,15 +328,13 @@ public actor GpuLiveSession {
     guard var h = handle else {
       throw GpuLiveError(message: "present: session is closed")
     }
-    var params = PipelineRenderer.makeGpuLiveParams(
+    let params = PipelineRenderer.makeGpuLiveParams(
       from: model, asShotCCT: asShotCCT, asShotTint: asShotTint,
       inputShape: inputShape, wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv,
       nrSamplingScale: nrSamplingScale, nrGridOrigin: nrGridOrigin,
       targetColorSpace: targetColorSpace,
       scopeEnabled: scopeEnabled, scopeLayer: scopeLayer
     )
-    params.film_crop = (Float(filmCrop.a), Float(filmCrop.b), Float(filmCrop.c),
-                        Float(filmCrop.d), Float(filmCrop.tx), Float(filmCrop.ty))
     let layerPtr = Unmanaged.passUnretained(layer).toOpaque()
     let cancelPtr = cancel?.pointer
 
@@ -387,7 +391,7 @@ public actor GpuLiveSession {
     guard let h = handle else {
       throw GpuLiveError(message: "renderToBuffer: session is closed")
     }
-    var params = PipelineRenderer.makeGpuLiveParams(
+    let params = PipelineRenderer.makeGpuLiveParams(
       from: model,
       asShotCCT: asShotCCT,
       asShotTint: asShotTint,
@@ -395,8 +399,6 @@ public actor GpuLiveSession {
       wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv, nrSamplingScale: nrSamplingScale,
       nrGridOrigin: nrGridOrigin, targetColorSpace: targetColorSpace
     )
-    params.film_crop = (Float(filmCrop.a), Float(filmCrop.b), Float(filmCrop.c),
-                        Float(filmCrop.d), Float(filmCrop.tx), Float(filmCrop.ty))
     var out = [UInt8](repeating: 0, count: width * height * 3)
     let rc = withGpuLiveParams(params, curves: model) { pp in
       withUnsafePointer(to: h) { hp in

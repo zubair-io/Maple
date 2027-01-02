@@ -157,10 +157,28 @@ pub use repr::MapleGpuLiveParams;
 /// decode dims) must not tear either down.
 struct LiveHandleInner {
     session: LiveSession,
+    /// The upload's size, which the shown one is smaller than for a cut.
     width: u32,
     height: u32,
+    /// Where the upload sits in the developed frame (#6936).
+    window: Option<raw_gpu::FrameWindow>,
     #[cfg(target_os = "windows")]
     exposure_prepared: bool,
+}
+
+impl LiveHandleInner {
+    /// The chain inputs of `p`, placed where this session's upload sits.
+    ///
+    /// # Safety
+    /// `p` valid, including its array pointers, for the returned borrow.
+    unsafe fn inputs<'a>(
+        &self,
+        p: &'a MapleGpuLiveParams,
+    ) -> Result<raw_gpu::FullChainInputs<'a>, String> {
+        let mut inputs = params::inputs_from_params(p)?;
+        inputs.window = self.window;
+        Ok(inputs)
+    }
 }
 
 /// Opaque handle to a GPU-resident live-render session. Allocate via
@@ -205,6 +223,19 @@ pub unsafe extern "C" fn maple_gpu_live_open(
     if handle_out.is_null() {
         return -1;
     }
+    open_session(pixels, (width, height), None, handle_out)
+}
+
+/// The body of both open entries. `cut` places the upload in a larger frame.
+///
+/// # Safety
+/// As [`maple_gpu_live_open`], with `handle_out` non-null.
+unsafe fn open_session(
+    pixels: *const f32,
+    (width, height): (u32, u32),
+    cut: Option<(raw_gpu::FrameWindow, raw_gpu::ShownPart)>,
+    handle_out: *mut MapleGpuLiveSession,
+) -> i32 {
     // Always write a null handle first so the caller can rely on the out-param.
     (*handle_out).inner = std::ptr::null_mut();
     if pixels.is_null() {
@@ -242,7 +273,11 @@ pub unsafe extern "C" fn maple_gpu_live_open(
         }
         let ctx = &shared.as_ref().expect("initialized above").ctx;
         // Validates dims against the device's REAL limits before allocating.
-        let session = match LiveSession::new(ctx, px, width, height) {
+        let opened = match cut {
+            Some((_, shown)) => LiveSession::new_showing(ctx, px, (width, height), shown),
+            None => LiveSession::new(ctx, px, width, height),
+        };
+        let session = match opened {
             Ok(s) => s,
             Err(e) => {
                 set_last_error(format!("gpu_live_open: {e}"));
@@ -254,6 +289,7 @@ pub unsafe extern "C" fn maple_gpu_live_open(
             session,
             width,
             height,
+            window: cut.map(|(window, _)| window),
             #[cfg(target_os = "windows")]
             exposure_prepared: false,
         });
@@ -266,6 +302,8 @@ mod capture_refine;
 mod entries;
 mod inspection;
 pub use inspection::*;
+mod window;
+pub use window::*;
 // The moved entries are `#[no_mangle] extern "C"` and reach the C ABI by symbol,
 // so the lib target never names them — the re-export exists so this module's own
 // test children still resolve them unqualified after the split.
@@ -307,6 +345,9 @@ mod gpu_live_airlight_tests;
 #[cfg(test)]
 #[path = "gpu_live_p3_tests.rs"]
 mod gpu_live_p3_tests;
+#[cfg(test)]
+#[path = "gpu_live_window_tests.rs"]
+mod gpu_live_window_tests;
 // Shared fixtures/param builders for the gpu_live test family — split from
 // gpu_live_tests.rs for the 600-LOC budget (canonical import path stays
 // `super::gpu_live_tests::{..}` via re-exports there).

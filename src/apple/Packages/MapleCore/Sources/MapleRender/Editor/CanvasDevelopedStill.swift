@@ -52,10 +52,8 @@ extension EditSession {
     let isRaw = await renderActor.resolvedIsRaw(for: asset.id) ?? asset.isRaw
     let identity = GpuUploadIdentity(
       decodeGeneration: snapshot.decodeGeneration, crop: wanted.crop)
-    // As the live present draws them: masks in place on the cropped upload,
-    // the ones switched off left out.
-    let shown = await renderModel(
-      remappedThrough: .cropToFullFrame(wanted.crop, nativeSize: nativeImageSize))
+    // As the live present draws them: the masks switched off left out.
+    let shown = renderModel
     // The upload outlives a decode that failed: only one made for this model
     // shows its edits (as `refreshThumbnailFromCurrentGpuFrame` checks too).
     guard model == wanted, snapshot.image != nil, snapshot.isFresh,

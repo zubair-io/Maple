@@ -67,20 +67,16 @@ extension EditSession {
     guard !sidecarWritesDisabled, model == capturedModel, liveSession === driver.session else {
       return
     }
-    // The upload is already cropped, so the masks move into its frame (#6884).
-    // One switched off in the panel stays in: that lasts only for the session,
-    // and the saved picture has to match the sidecar.
-    var saved = capturedModel
-    saved.localAdjustments = await remappedLocalAdjustments(
-      capturedModel.localAdjustments,
-      through: .cropToFullFrame(capturedModel.crop, nativeSize: nativeImageSize))
+    // The captured model, not `renderModel`: a mask switched off in the panel
+    // stays in. That lasts only for the session, and the saved picture has to
+    // match the sidecar (#6884).
     // Same WB anchor as the live present; readback reruns that chain.
     let anchor = wbDeltaAnchor
     let cct = resolvedIsRaw ? (anchor?.temperature ?? asShotCCT) : 6500.0
     let tint = resolvedIsRaw ? (anchor?.tint ?? asShotTint) : 0.0
     guard
       let frame = await driver.renderCurrentFrameBytes(
-        model: saved,
+        model: capturedModel,
         asShotCCT: cct,
         asShotTint: tint
       )
@@ -138,7 +134,9 @@ extension EditSession {
   /// opaque) and tags **sRGB** to match the chain output, so the cache's sRGB
   /// JPEG encode is an identity colour conversion. Pure → unit-testable; returns
   /// `nil` on a degenerate size or a `count != width·height·3` mismatch.
-  package nonisolated static func ciImageFromGpuRgb(_ rgb: [UInt8], width: Int, height: Int) -> CIImage? {
+  package nonisolated static func ciImageFromGpuRgb(_ rgb: [UInt8], width: Int, height: Int)
+    -> CIImage?
+  {
     let pixelCount = width * height
     guard width > 0, height > 0, rgb.count == pixelCount * 3,
       let space = CGColorSpace(name: CGColorSpace.sRGB)

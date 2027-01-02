@@ -1,6 +1,10 @@
 use super::*;
+use raw_core::gpu_host::live_geometry::display_dims;
+use raw_core::gpu_host::live_window::{margin, SAMPLING_MARGIN_PX};
 use raw_core::pipeline::{scene_linear_chain_window_reach_px, ChainWindow};
+use raw_core::stages::crop::CropPresentation;
 use raw_core::types::{Crop, PartialAdjustments};
+use raw_gpu::FrameWindow;
 
 const TARGET: u32 = 2560;
 /// 24, 50 and 100 MP, landscape and portrait.

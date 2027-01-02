@@ -2,6 +2,7 @@
 //! the filters can read, and copy nothing to find out.
 use super::*;
 use crate::gpu_render::tests_zero_alloc::allocations;
+use raw_core::gpu_host::live_window::{margin, SAMPLING_MARGIN_PX};
 use raw_core::pipeline::{scene_linear_chain_window_reach_px, ChainWindow};
 use raw_core::types::local_adjustment::{BrushDab, Mask};
 use raw_core::types::retouch::{RetouchKind, RetouchSpot};

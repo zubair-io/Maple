@@ -16,11 +16,9 @@ extension EditSession {
     }
     let resolvedIsRaw = await renderActor.resolvedIsRaw(for: asset.id) ?? asset.isRaw
     let anchor = wbDeltaAnchor
-    let shown = await renderModel(
-      remappedThrough: .cropToFullFrame(effectiveCrop, nativeSize: nativeImageSize))
     guard
       let frame = await driver.renderCurrentFrameBytes(
-        model: shown,
+        model: renderModel,
         asShotCCT: resolvedIsRaw ? (anchor?.temperature ?? asShotCCT) : 6500,
         asShotTint: resolvedIsRaw ? (anchor?.tint ?? asShotTint) : 0)
     else { return nil }

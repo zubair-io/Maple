@@ -43,7 +43,7 @@ final class MaskGroupRasterLifecycleTests: EditorTestCase {
     return asset
   }
 
-  func testReopenRegistersEveryComponentAndCropCachesEachDerivedRaster() async throws {
+  func testReopenRegistersEveryComponent() async throws {
     let asset = try await staged()
     defer { try? FileManager.default.removeItem(at: asset.deletingLastPathComponent()) }
     let session = EditSession(asset: AssetRef(url: asset))
@@ -57,38 +57,5 @@ final class MaskGroupRasterLifecycleTests: EditorTestCase {
     let scope = try await EditSession.renderScopeSample(
       asset: session.asset, model: session.model, layerIndex: 0)
     XCTAssertGreaterThan(scope.total, 0)
-    let affine = MaskAffine.cropToFullFrame(
-      Crop(top: 0.1, left: 0.1, bottom: 0.9, right: 0.8, angle: 7),
-      nativeSize: CGSize(width: 640, height: 480))
-    let first = await session.remappedLocalAdjustments([layer], through: affine)
-    let derived = first[0].mask.bitmapMasks.map(\.rasterId)
-    XCTAssertEqual(Set(derived).count, 2)
-    XCTAssertFalse(derived.contains(0))
-    XCTAssertTrue(Set(derived).isDisjoint(with: Set(ids)))
-    let again = await session.remappedLocalAdjustments([layer], through: affine)
-    XCTAssertEqual(again[0].mask, first[0].mask)
-    XCTAssertEqual(first[0].adjustments, layer.adjustments)
-  }
-
-  func testMissingSourceDuringCropMakesInvertedGroupInert() async throws {
-    let id = try XCTUnwrap(
-      MaskRasterRegistry.register(digest: "f123456789abcdef", width: 2, height: 1, bytes: [255, 0]))
-    defer { MaskRasterRegistry.release(id) }
-    let recipe = BitmapRecipe(
-      person: 0, facialSkin: true, bodySkin: true, model: "vision", digest: "f123456789abcdef")
-    let mask = LocalMask.group(
-      MaskGroup(
-        components: [
-          try XCTUnwrap(MaskComponent(mask: .everywhere)),
-          try XCTUnwrap(
-            MaskComponent(mask: .bitmap(recipe: recipe, rasterId: id), combine: .subtract)),
-        ], invert: true))
-    let session = EditSession.preview()
-    let layers = await session.remappedLocalAdjustments(
-      [
-        LocalAdjustment(mask: mask, adjustments: PartialAdjustments(exposure: 1))
-      ], through: MaskAffine(a: 0.5, b: 0, c: 0, d: 1, tx: 0.1, ty: 0))
-    XCTAssertEqual(layers[0].mask.bitmapMasks.map(\.rasterId), [0])
-    XCTAssertEqual(MaskWeight.evaluate(layers[0].mask, x: 0.5, y: 0.5), 0)
   }
 }

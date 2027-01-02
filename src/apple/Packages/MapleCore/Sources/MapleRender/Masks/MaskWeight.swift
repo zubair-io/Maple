@@ -2,14 +2,8 @@
 // (`stages::local_adjustments::mask`, #355).
 //
 // Pure functions of `(mask, x, y)` in normalized full-frame coordinates,
-// `x ∈ [0, 1]` left→right, `y ∈ [0, 1]` top→bottom. Two consumers:
-//
-// - `MaskRemapTests` asserts the remap identity — the remapped mask at a
-//   buffer point must weigh exactly what the original weighs at the
-//   corresponding full-frame point — and needs the evaluator to state it.
-// - `MaskRemapRasterCache.resample` re-expresses a bitmap raster in a
-//   buffer's space with the same bilinear rule raw-core's `MaskRaster
-//   ::sample` reads by, so the derived raster and the original agree.
+// `x ∈ [0, 1]` left→right, `y ∈ [0, 1]` top→bottom. `MaskCoveragePreview`
+// paints a mask's coverage with it.
 //
 // Not a render path: the chain evaluates masks on the Rust side. Keep this
 // in lockstep with `mask.rs` / `raster.rs`; the tests here pin the shape,

@@ -46,7 +46,7 @@ impl LiveSession {
         mut encoder: wgpu::CommandEncoder,
         cut_frame: Option<CutFrame>,
     ) -> Result<(Vec<u8>, wgpu::SubmissionIndex), String> {
-        let dims = self.image.dims();
+        let dims = self.dims();
         let packed_byte_len = (dims.0 as u64) * (dims.1 as u64) * std::mem::size_of::<u32>() as u64;
         encoder.copy_buffer_to_buffer(&self.dither_out, 0, &self.readback, 0, packed_byte_len);
         let submission = ctx.queue.submit(Some(encoder.finish()));
@@ -154,6 +154,11 @@ impl LiveSession {
             self.haze.abandoned();
             self.cut.abandoned(frame);
         }
-        (frame, sink.index)
+        let index = sink.index;
+        let index = match &self.shown {
+            Some(part) => index.map(|index| part.encode(ctx, encoder, index)),
+            None => index,
+        };
+        (frame, index)
     }
 }

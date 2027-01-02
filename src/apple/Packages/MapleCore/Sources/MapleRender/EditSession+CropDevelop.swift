@@ -3,9 +3,9 @@
 //
 // The crop is cut from the whole developed frame, so a frame developed at the
 // window's size leaves the kept part with only the crop's share of the pixels
-// the canvas shows. The frame is developed larger instead. What is uploaded
-// stays the kept part at the canvas's size, so a slider tick costs what it
-// does for an uncropped photo.
+// the canvas shows. The frame is developed larger instead, and
+// `GpuUploadCut` uploads only the part around the crop, so a slider tick costs
+// about what it does for an uncropped photo.
 
 import CoreGraphics
 
